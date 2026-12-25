@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	The left half of the lobby: when the dark comes, a list of words, and the name of the game chalked underneath.
+	The left half of the lobby: when the dark comes, a list of words, and the name of the game scratched underneath.
 	Screens are a board pulled down over all of it, built on opening and destroyed on closing.
 ]]
 local GuiService = game:GetService("GuiService")
@@ -54,6 +54,7 @@ local aside -- coins and level, shared by the front page and the screens
 local page, pageMaid, handle -- the open screen
 local invitable = nil -- nil while asking
 local lastTick = 0
+local nextPulse = 0
 
 function Menu:Init(services)
 	S = services
@@ -337,14 +338,14 @@ local function buildHome()
 		listBottom = listTop + perColumn * pitch
 		local wordX = L.X + L.Pick(30, 0)
 
-		-- A margin line, like the one in an exercise book, and a stick of your own chalk that points at the live word.
+		-- A margin line, like the one in an exercise book, and a mark that points at the live word.
 		if not L.Compact then
 			Kit.Rule(frame, { Name = "Margin", Vertical = true, Width = perColumn * pitch - 6, Position = UDim2.fromOffset(L.X + 6, listTop) })
 			parts.needle = Kit.Line({
 				Name = "Needle",
 				Position = UDim2.fromOffset(L.X - 14, listTop + pitch * 0.5 - 3),
 				Size = UDim2.fromOffset(30, 6),
-				BackgroundColor3 = Palette.Get(S.State.Me.colour),
+				BackgroundColor3 = Theme.Color.Text,
 				ZIndex = 3,
 				Parent = frame,
 			})
@@ -362,7 +363,7 @@ local function buildHome()
 				Width = L.Pick(178, 236),
 				Height = pitch,
 				Position = UDim2.fromOffset(x, y),
-				Accent = Palette.Get(S.State.Me.colour),
+				Accent = Theme.Color.Text,
 			})
 			parts.buttons[index] = button
 			parts.notes[index] = Kit.Text({
@@ -463,6 +464,9 @@ local function buildHome()
 	homeMaid:Give(S.State.LobbyPing:Connect(function(id)
 		parts.mark1:Kick(20)
 		parts.mark2:Kick(34)
+		parts.mark1.Lettering:Pulse(0.5)
+		parts.mark2.Lettering:Pulse(0.7)
+		Fx.Wave(frame, Vector2.new(L.W * 0.68, L.H * 0.55))
 		if parts.Pinged then
 			parts:Pinged(id)
 		end
@@ -522,7 +526,7 @@ local function refreshAside()
 		aside.coins.Text = Fx.Commas(profile.coins or 0) .. (if profile.coins == 1 then " coin" else " coins")
 		aside.level.Text = ("level %d"):format(level)
 		aside.bar.Size = UDim2.new(math.clamp(into / math.max(1, need), 0, 1), 0, 0, 3)
-		aside.bar.BackgroundColor3 = Palette.Get(S.State.Me.colour)
+		aside.bar.BackgroundColor3 = Theme.Color.Text
 	end
 end
 
@@ -544,7 +548,7 @@ function Menu:Refresh()
 		local rule = Modifiers.Resolve(round.modifier)
 		home.rule.Text = ("This week: %s. %s"):format(rule.name, rule.blurb)
 		if home.needle then
-			home.needle.BackgroundColor3 = Palette.Get(S.State.Me.colour)
+			home.needle.BackgroundColor3 = Theme.Color.Text
 		end
 	end
 end
@@ -597,7 +601,7 @@ function Menu:Open(id: string)
 		Cap = L.Pick(56, 56),
 		Position = UDim2.fromOffset(L.HeadX, L.Pick(88, 48)),
 	})
-	title:Write()
+	title:Write(0.6, 0.1)
 	Fx.SandLine(content, {
 		Position = UDim2.fromOffset(L.HeadX, L.Pick(126, 84)),
 		Width = L.Pick(L.Right - L.HeadX, L.W * 0.62 - L.HeadX),
@@ -610,7 +614,7 @@ function Menu:Open(id: string)
 		Width = L.Pick(70, 120),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(L.X, L.H - L.Pick(L.Touch + 20, L.Touch + 14)),
-		Accent = Palette.Get(S.State.Me.colour),
+		Accent = Theme.Color.Text,
 	})
 	back.Pressed:Connect(function()
 		self:Back()
@@ -640,6 +644,7 @@ function Menu:Open(id: string)
 	handle = result
 	Fx.Sound("Open")
 	Fx.Settle(content)
+	Fx.Wave(page, Kit.Pressed or Vector2.new(0, L.H))
 	focusOn(handle.Focus or back.Instance)
 end
 
@@ -867,6 +872,12 @@ function Menu:Step()
 	end
 	if home.status.Text ~= status then
 		home.status.Text = status
+	end
+	-- Every few seconds something goes through the name of the game.
+	if os.clock() >= nextPulse then
+		nextPulse = os.clock() + 4.6
+		home.mark1.Lettering:Pulse(0.8)
+		home.mark2.Lettering:Pulse(1.1)
 	end
 	-- The last five seconds hit the wordmark harder each time, in step with the plate.
 	if round.phase == "Lobby" then

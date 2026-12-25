@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	The interface kit. Everything on screen is one of a few things you can do with a stick of chalk: write a word,
+	The interface kit. Everything on screen is one of a few marks on the dark: scratch a word,
 	rule a line, drag a ring, rub a block, shake sand into a figure. Colours, fonts and sizes come from Theme.
 ]]
 local GuiService = game:GetService("GuiService")
@@ -16,8 +16,6 @@ local Theme = require(script.Parent.Theme)
 
 local Kit = {}
 
-Kit.Hand = Theme.Hand
-Kit.Print = Theme.Print
 
 Kit.Base = Vector2.new(1280, 720) -- the canvas every offset is designed against
 Kit.Scale = 1
@@ -25,6 +23,8 @@ Kit.Compact = false -- true on phone-sized screens
 Kit.Viewport = Kit.Base
 Kit.Resized = Signal.new() -- (viewport, scale)
 Kit.ReducedFlash = false
+
+Kit.Pressed = nil -- where the last button was pressed, in canvas units: the next page arrives from there
 
 local steppers = {}
 local screens = {}
@@ -136,7 +136,7 @@ end
 
 function Kit.Text(props)
 	local defaults = {
-		FontFace = Theme.Hand,
+		FontFace = Theme.Text,
 		TextColor3 = Theme.Color.Text,
 		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -193,8 +193,9 @@ function Spring:Kick(velocity: number)
 end
 
 --[[
-	Chalk lettering. A word is written with Alphabet's strokes, and a stroke is a bundle of dry streaks side by side: solid in
-	the middle, faint and broken at the edges. Still until something shakes it, so a page of headlines costs nothing.
+	Scratched lettering. A word is made of Alphabet's strokes, and a stroke is a bundle of scratches side by side: solid in the
+	middle, faint and broken at the edges, a few running on past where they should have stopped. A flash passes through it when
+	it arrives, and again whenever :Pulse() is called. Still until something shakes it, so a page of headlines costs nothing.
 	options: Text, Cap (capital height in pixels), Color, Ground (what is behind it), Position, AnchorPoint, ZIndex, LayoutOrder,
 	Weight, Amp (resting shake in pixels)
 ]]
@@ -243,9 +244,10 @@ local function streaks(count: number, seed: number)
 		local rim = count > 3 and (index == 1 or index == count)
 		out[index] = {
 			across = across,
-			from = if rim then a * 0.3 else a * 0.035,
-			to = if rim then 1 - b * 0.35 else 1 - b * 0.035,
-			fade = if rim then 0.3 + c * 0.25 else c * 0.2 + edge * 0.08,
+			from = if rim then a * 0.42 else a * 0.05,
+			to = if rim then 1 - b * 0.45 else 1 - b * 0.05,
+			past = if a > 0.6 then 0.04 + c * 0.09 else 0, -- how far it overshoots, in capital heights
+			fade = if rim then 0.5 + c * 0.3 else c * 0.34 + edge * 0.12,
 		}
 	end
 	return out
@@ -276,7 +278,7 @@ function Lettering:_layout()
 	for index, stroke in strokes do
 		-- No two letters sit quite level.
 		local seed = stroke.letter * 7.3 + #self.Text
-		local lean = (hash(seed) - 0.5) * 0.05
+		local lean = (hash(seed) - 0.5) * 0.09
 		local lift = (hash(seed + 3) - 0.5) * 0.045 * cap
 		local points = stroke.points
 		local whole = #points / 2
@@ -298,6 +300,7 @@ function Lettering:_layout()
 		end
 		stroke.normals, stroke.length, stroke.starts = normals, length, total
 		stroke.streaks = streaks(count, seed + index * 1.3)
+		stroke.at = points[1] / math.max(self.Width, 1)
 		total += length
 		local paths = self._pool[index]
 		if not paths then
@@ -329,10 +332,21 @@ function Lettering:_layout()
 	self:_draw(0)
 end
 
+local WHITE = Color3.new(1, 1, 1)
+
+-- At rest a word is dimmer than its colour. Behind the front it burns, and cools.
 function Lettering:_paint()
+	local front = self._front
 	for _, stroke in self._strokes do
+		local heat = 0
+		if front then
+			local behind = front - stroke.at
+			heat = if behind >= 0 then math.exp(-behind * 4.2) else 0
+		end
+		local rest = self.Color:Lerp(self.Ground, 0.2 * (1 - heat))
+		local color = rest:Lerp(WHITE, heat * 0.75)
 		for index, streak in stroke.streaks do
-			stroke.paths[index].Color3 = self.Color:Lerp(self.Ground, streak.fade)
+			stroke.paths[index].Color3 = color:Lerp(self.Ground, streak.fade * (1 - 0.6 * heat))
 		end
 	end
 	if self._label then
@@ -341,7 +355,7 @@ function Lettering:_paint()
 end
 
 -- Draws one streak from `from` to `to`, both parts of the stroke's length.
-local function drag(path, stroke, across: number, from: number, to: number, amp: number, seed: number)
+local function drag(path, stroke, across: number, from: number, to: number, amp: number, seed: number, past: number)
 	local points, normals = stroke.points, stroke.normals
 	local whole = #points / 2
 	local control = {}
@@ -363,6 +377,13 @@ local function drag(path, stroke, across: number, from: number, to: number, amp:
 		put(at)
 	end
 	put(last)
+	if past > 0 then
+		local a, b = points[whole * 2 - 3], points[whole * 2 - 2]
+		local dx, dy = points[whole * 2 - 1] - a, points[whole * 2] - b
+		local size = math.max(math.sqrt(dx * dx + dy * dy), 1e-3)
+		local stop = control[#control].Position
+		table.insert(control, Path2DControlPoint.new(stop + UDim2.fromOffset(dx / size * past, dy / size * past)))
+	end
 	path:SetControlPoints(control)
 end
 
@@ -382,7 +403,7 @@ function Lettering:_draw(amp: number)
 			local visible = to > streak.from + 0.01
 			path.Visible = visible
 			if visible then
-				drag(path, stroke, streak.across * spread, streak.from, to, amp, seed)
+				drag(path, stroke, streak.across * spread, streak.from, to, amp, seed, if shown >= 1 then streak.past * self.Cap else 0)
 			end
 		end
 	end
@@ -395,10 +416,19 @@ function Lettering:_step(dt)
 	if self._writing then
 		self._writing += dt
 		self._to = math.clamp(self._writing / self._writeTime, 0, 1)
+		self._front = self._to
 		if self._to >= 1 then
 			self._writing = nil
+			self._pace = 1 / self._writeTime
 		end
+		self:_paint()
 		self:_draw(0)
+	elseif self._front then
+		self._front += dt * math.min(self._pace, 1.6)
+		if self._front > 2.2 then
+			self._front = nil
+		end
+		self:_paint()
 	end
 	self._kick *= math.exp(-dt * 5)
 	local amp = math.min(self.Amp + self._kick * (if Kit.ReducedFlash then 0.25 else 1), self.Cap * 0.09)
@@ -422,14 +452,22 @@ end
 function Lettering:Write(seconds: number?, delay: number?)
 	self._from = 0
 	if Kit.ReducedFlash then
-		self._to, self._writing = 1, nil
+		self._to, self._writing, self._front = 1, nil, nil
+		self:_paint()
 	else
 		self._writing, self._writeTime, self._to = -(delay or 0), seconds or Theme.Motion.Write, 0
 	end
 	self:_draw(0)
 end
 
--- How much an eraser has taken off, from the left: 0 none, 1 all.
+-- Sends a flash through the word without moving it.
+function Lettering:Pulse(seconds: number?)
+	if not self._writing and not Kit.ReducedFlash then
+		self._front, self._pace = 0, 1 / (seconds or 0.9)
+	end
+end
+
+-- How much the dark has taken, from the left: 0 none, 1 all.
 function Lettering:Wipe(amount: number)
 	if amount ~= self._from then
 		self._from = amount
@@ -626,7 +664,7 @@ end
 
 --[[
 	A word you can press. Kind "Word" (the default) and "Tab" have a line underneath that shakes on hover or selection; a tab
-	keeps its line while chosen. Kind "Primary" is a block rubbed with the side of the chalk, and is what the screen is for.
+	keeps its line while chosen. Kind "Primary" is a block scraped white, and is what the screen is for.
 	Works with mouse, touch and gamepad selection. Presses sink a little and come back.
 ]]
 function Kit.WordButton(parent: Instance, options)
@@ -648,14 +686,14 @@ function Kit.WordButton(parent: Instance, options)
 	local label = Kit.Text({
 		Text = options.Text,
 		TextSize = size,
-		TextColor3 = if primary then options.LabelColor or Theme.Color.OnChalk else options.Color or Theme.Color.Text,
+		TextColor3 = if primary then options.LabelColor or Theme.Color.OnBlock else options.Color or Theme.Color.Text,
 		TextXAlignment = if primary then Enum.TextXAlignment.Center else options.Align or Enum.TextXAlignment.Left,
 		Size = if primary then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 1, -6),
 		ZIndex = 3,
 		Parent = button,
 	})
 	local accent = options.Accent or Theme.Color.Text
-	local onBlock = options.LabelColor or Theme.Color.OnChalk
+	local onBlock = options.LabelColor or Theme.Color.OnBlock
 	-- The block is a few broad strokes laid side by side, so its ends are ragged.
 	local rubbed = {}
 	if primary then
@@ -727,6 +765,7 @@ function Kit.WordButton(parent: Instance, options)
 		if self.Enabled then
 			energy = 1.6
 			press = 1
+			Kit.Pressed = (button.AbsolutePosition + button.AbsoluteSize / 2) / Kit.Scale
 			self.Pressed:Fire()
 		end
 	end)

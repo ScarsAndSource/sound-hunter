@@ -66,7 +66,7 @@ function Locker.Open(ctx)
 			Width = tabWidth - L.Pick(18, 30),
 			Height = L.Touch,
 			Position = UDim2.fromOffset(L.X + (index - 1) * tabWidth, L.Pick(144, 108)),
-			Accent = Palette.Get(colour),
+			Accent = Theme.Color.Text,
 		})
 		tabs[name] = tab
 	end
@@ -131,7 +131,7 @@ function Locker.Open(ctx)
 		Width = L.Pick(270, 420),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(0, L.Pick(148, 150)),
-		Accent = Palette.Get(colour),
+		Accent = Theme.Color.Text,
 	})
 	local status = Kit.Text({
 		TextSize = L.Small,
@@ -407,7 +407,7 @@ function Locker.Open(ctx)
 			Align = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromOffset(L.Right - (#offers - index) * L.Pick(150, 250), L.Pick(144, 108)),
-			Accent = Palette.Get(colour),
+			Accent = Theme.Color.Text,
 		})
 		buy.Pressed:Connect(function()
 			Net.Fire("Act", "BuyCoins", amount)

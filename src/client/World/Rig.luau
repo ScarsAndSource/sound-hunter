@@ -18,7 +18,7 @@ local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
 local IDENTITY = CFrame.identity
 local PARK = CFrame.new(0, 6000, 0)
 local TAU = 2 * math.pi
-local SKIN = Color3.fromRGB(17, 18, 21)
+local SKIN = Color3.fromRGB(6, 7, 8)
 local STANCE = Config.Stance
 
 ---------------------------------------------------------------- description
@@ -356,6 +356,7 @@ function Rig.new(kind: string, colour: number, options)
 		_offset = {},
 		_frames = {},
 		_glow = {},
+		_marks = {}, -- the lit pieces that carry the wearer's own hue
 		_dots = {},
 		_seed = math.random() * 40,
 		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, hold = 1 },
@@ -392,7 +393,7 @@ function Rig.new(kind: string, colour: number, options)
 		local part = newPart(if piece.wedge then "WedgePart" else "Part", if piece.glow then "Line" else "Facet", piece.size, piece.glow == true)
 		local index = add(part, owner, piece.cf)
 		if piece.glow then
-			table.insert(self._glow, part)
+			table.insert(if piece.mark then self._marks else self._glow, part)
 		end
 		if options.motors ~= false then
 			local weld = Instance.new("Weld")
@@ -413,7 +414,7 @@ function Rig.new(kind: string, colour: number, options)
 	end
 	if spec.dots > 0 and not options.simple then
 		for _ = 1, spec.dots do
-			local index, weld = attach({ cf = IDENTITY, size = V(0.06, 0.06, 0.06), glow = true }, 2)
+			local index, weld = attach({ cf = IDENTITY, size = V(0.06, 0.06, 0.06), glow = true, mark = true }, 2)
 			table.insert(self._dots, { index = index, weld = weld })
 		end
 	end
@@ -431,6 +432,7 @@ end
 function Rig:SetColour(colour: number)
 	self.Colour = colour
 	self._ramp = Ramp.Get(colour, 1)
+	self._markRamp = Ramp.Mark(colour)
 	self._level = 0
 	self:SetGlow(self.Glow)
 	-- The wearer's sigil, in grains between the shoulder blades, where the follow camera sees it.
@@ -451,12 +453,15 @@ end
 -- 0 is an unlit body, 1 is fully lit. Skips the white-hot end of the ramp unless pushed past 1.
 function Rig:SetGlow(glow: number)
 	self.Glow = glow
-	local level = math.clamp(math.floor(4 + (1 - glow) * (Ramp.Steps - 4) + 0.5), 1, Ramp.Steps)
+	local level = math.clamp(math.floor(1 + (1 - glow) * (Ramp.Steps - 1) + 0.5), 1, Ramp.Steps)
 	if level ~= self._level then
 		self._level = level
 		local color = self._ramp[level]
 		for _, part in self._glow do
 			part.Color = color
+		end
+		for _, part in self._marks do
+			part.Color = self._markRamp[level]
 		end
 	end
 end
@@ -585,6 +590,7 @@ function Rig:Destroy()
 	self.Model:Destroy()
 	table.clear(self._parts)
 	table.clear(self._glow)
+	table.clear(self._marks)
 	table.clear(self._motors)
 end
 

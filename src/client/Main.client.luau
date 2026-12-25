@@ -24,6 +24,7 @@ local ORDER = {
 	{ "Ghost", root.Controllers },
 	{ "Replay", root.Controllers },
 	{ "Tutorial", root.Controllers },
+	{ "Dread", root.UI },
 	{ "Hud", root.UI },
 	{ "Touch", root.UI },
 	{ "Banner", root.UI },

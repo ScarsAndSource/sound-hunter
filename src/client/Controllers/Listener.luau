@@ -2,8 +2,7 @@
 -- The Listener as a client knows it: a run of footfalls. It is drawn between the last two and not a stud further.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
-local Kit = script.Parent.Parent.World
-local Ramp = require(Kit.Ramp)
+local Palette = require(Shared.Palette)
 
 local Listener = {
 	Proximity = 0, -- 0 to 1: how close it last sounded. Drives the HUD, the drone and the heartbeat
@@ -83,7 +82,7 @@ end
 function Listener:Start()
 	rig = S.Phantoms.NewListenerRig({ motors = false, parent = S.Phantoms.Folder })
 	highlight = S.Phantoms.Outline(rig)
-	highlight.FillColor = Color3.fromRGB(26, 0, 3)
+	highlight.FillColor = Color3.new()
 	highlight.Enabled = false
 	rig:Park()
 	self.Rig = rig
@@ -153,13 +152,16 @@ function Listener:Step(dt)
 	local speed = if t < 1 then (to - from).Magnitude / moveTime else 0
 	local screaming = math.max(0, 1 - (clock - screamAt) / 0.9)
 	local shudder = if screaming > 0 then Vector3.new(math.sin(clock * 91), 0, math.cos(clock * 83)) * 0.12 * screaming else Vector3.zero
-	rig:Pose(CFrame.new(position + ROOT + shudder) * CFrame.Angles(0, turn(fromYaw, toYaw, t), 0), stance, speed, dt)
-	-- It burns brightest as the foot lands and gutters out before the next one, unless the next one comes.
-	local fade = math.clamp(1 - (quiet - 0.12) / (LINGER - 0.12), 0, 1)
-	rig:SetGlow(fade ^ 1.4 + 0.12 * screaming)
-	highlight.OutlineTransparency = 1 - fade ^ 0.8
-	highlight.FillTransparency = 0.25 + 0.75 * (1 - fade)
-	highlight.OutlineColor = Ramp.Get(13, 1)[if screaming > 0.5 then 1 else 4]
+	-- You never see it move. Each step shows it for an instant, standing where the foot came down, and the next one shows it
+	-- nearer. `Position` still glides underneath, because the camera and the dread want to know where it really is.
+	rig:Pose(CFrame.new(to + ROOT + shudder) * CFrame.Angles(0, toYaw, 0), stance, speed, dt)
+	local fade = math.clamp(1 - (quiet - 0.1) / (LINGER - 0.1), 0, 1)
+	local seen = math.max(fade ^ 3.2, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
+	rig:SetGlow(seen)
+	highlight.OutlineTransparency = 1 - seen
+	-- Black, not transparent: it is a hole in whatever the wave lights up behind it.
+	highlight.FillTransparency = 0.02 + 0.98 * (1 - fade) ^ 2
+	highlight.OutlineColor = Palette.Listener
 end
 
 return Listener

@@ -1,5 +1,6 @@
 --!nonstrict
--- Sound made visible. A noise is a chalk ring, and every edge it washes over is drawn for a second and wiped off.
+-- Sound made visible. A noise is a front that crosses the building: it flashes on every surface it lands on (World/Sonar),
+-- catches the edges as it goes by, and leaves the dark to close behind it.
 -- Everything is pooled: after start-up nothing here creates or destroys an instance until the quality tier changes.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -9,6 +10,7 @@ local Marks = require(Kit.Marks)
 local Quality = require(Kit.Quality)
 local Ramp = require(Kit.Ramp)
 local Ring = require(Kit.Ring)
+local Sonar = require(Kit.Sonar)
 
 local Echo = {
 	TimeScale = 1, -- the replay slows rings down together with the bodies
@@ -24,8 +26,8 @@ local PARK = Ring.Park
 local AMBER = 14
 local BUCKETS = 160 -- one per stud travelled; the longest radius is 95
 local SCORE_BINS = 64
-local CHALK = 0.42 -- how bright a ring is next to the old numbers below; chalk reflects, it does not glow
-local THIN = 0.72
+local FAINT = 0.3 -- how bright a ring is next to the numbers below: the surfaces are the picture, the ring only leads the eye
+local THIN = 0.5
 
 --[[
 	The figure each noise draws. rings = { delay, speed, width, brightness, wobble, mode }. Modes:
@@ -95,7 +97,7 @@ local waves, idleWaves = {}, {}
 local pending = {} -- rings waiting for their delay
 
 -- Stroke class by ramp level: pressed hard at the wavefront, then thin, then half wiped.
-local THICK = { 0.17, 0.13, 0.1, 0.07, 0.045 }
+local THICK = { 0.085, 0.07, 0.05, 0.04, 0.03 }
 local REACH = { 1, 1, 1, 0.95, 0.76 }
 local CLASS = table.create(LAST)
 for level = 1, LAST do
@@ -398,7 +400,7 @@ local function stepWaves()
 		while wave.next <= wave.count and at[wave.next] <= front do
 			local segment = order[wave.next]
 			local far = at[wave.next] / wave.radius
-			local strength = wave.reveal * (1 - 0.55 * far)
+			local strength = wave.reveal * (1 - 0.55 * far) * 0.86
 			local first = 1 + math.floor((1 - strength) * 11)
 			local band = 1 + math.min(Ramp.Bands - 1, math.floor(far * Ramp.Bands))
 			local ramp = if segHazard[segment] then Ramp.Get(AMBER, 1) else Ramp.Get(wave.colour, band)
@@ -428,7 +430,7 @@ local function startRing(pool, spec, origin, radius, yaw, colour, gain)
 	if not slot then
 		return
 	end
-	local faint = gain * spec[4] * CHALK
+	local faint = gain * spec[4] * FAINT
 	if slot.live and slot.gain * (1 - slot.x) > faint then
 		return -- every ring on screen matters more than this one
 	end
@@ -497,7 +499,7 @@ local function pulse(origin: Vector3, colour: number, radius: number, strength: 
 	best.live = true
 	best.born = clock
 	best.reach = math.min(radius * 0.9, 58)
-	best.peak = strength * 1.7 * (if reducedFlash then 0.35 else 1)
+	best.peak = strength * 1.5 * (if reducedFlash then 0.35 else 1)
 	best.now = best.peak
 	best.attachment.Position = origin + Vector3.new(0, 1.7, 0)
 	best.light.Color = Ramp.Get(colour, 2)[4]
@@ -510,7 +512,7 @@ local function stepLights()
 	for _, slot in lights do
 		if slot.live then
 			local age = clock - slot.born
-			slot.now = slot.peak * math.exp(-age * 5.5)
+			slot.now = slot.peak * math.exp(-age * 9) -- it leaves with the front; the middle is the first place to go dark
 			if slot.now < 0.03 then
 				slot.live = false
 				slot.light.Enabled = false
@@ -580,6 +582,7 @@ local function build(tier)
 		slot.light.Shadows = index <= tier.shadows
 	end
 	Marks.Resize(folder, tier)
+	Sonar.Resize(folder, Echo.LightHost, tier)
 end
 
 function Echo:Start()
@@ -607,6 +610,7 @@ function Echo:Start()
 			reducedFlash = settings.reducedFlash == true
 			palette = settings.palette
 			Ramp.Reset(reducedFlash)
+	Sonar.SetSoft(reducedFlash)
 		end
 		if settings.quality ~= self._quality then
 			self._quality = settings.quality
@@ -615,6 +619,7 @@ function Echo:Start()
 	end
 	reducedFlash = S.State.Settings.reducedFlash == true
 	Ramp.Reset(reducedFlash)
+	Sonar.SetSoft(reducedFlash)
 	applySettings()
 	build(Quality.Tier)
 	Quality.Changed:Connect(build)
@@ -674,9 +679,27 @@ function Echo:Ping(event)
 	end
 	launch(origin + Vector3.new(0, 1, 0), radius, SPEED, math.floor(limit * figure.share), colour, figure.reveal, Config.Echo.Fade * figure.fade, 0)
 	pulse(origin, colour, radius, figure.light)
+	self:Sound(origin, radius, colour, figure)
 	if event.k == KIND.Flare then
 		self:RevealAll(Config.Item.FlareReveal, colour, origin)
 	end
+end
+
+-- The front itself, on everything it can reach. The lobby uses it too, where there are no edges to light.
+function Echo:Sound(origin: Vector3, radius: number, colour: number, figure)
+	local tier = Quality.Tier
+	local loud = math.clamp(figure.light / 1.5, 0.15, 1)
+	Sonar.Cast(origin, {
+		radius = radius,
+		speed = SPEED,
+		count = math.floor(tier.dashes * math.clamp(0.12 + figure.share * 0.75, 0.1, 0.8)),
+		runners = math.max(1, math.floor(tier.runners * (if loud > 0.6 then 1 else 0.5))),
+		reveal = math.clamp(0.55 + figure.reveal * 0.45, 0, 1),
+		life = figure.fade * 1.05,
+		light = 1.1 + loud * 2.2,
+		ramp = Ramp.Get(colour, 1),
+		tint = Palette.Echo(colour),
+	})
 end
 
 -- What a Steps cosmetic sounds and prints like: { sound, pitch, print }, or nil.
@@ -729,6 +752,7 @@ function Echo:Clear()
 	end
 	if folder then
 		Marks.Clear()
+		Sonar.Clear()
 	end
 end
 
@@ -742,7 +766,7 @@ function Echo:Stats()
 			end
 		end
 	end
-	return { edges = activeCount, edgePool = #parts, rings = liveRings, ringPool = #rings + #jags, lights = #lights, waves = #waves, segments = segmentCount, marks = Marks.Live() }
+	return { edges = activeCount, edgePool = #parts, rings = liveRings, ringPool = #rings + #jags, lights = #lights, waves = #waves, segments = segmentCount, marks = Marks.Live(), dashes = (Sonar.Live()) }
 end
 
 function Echo:Step(dt)
@@ -762,6 +786,7 @@ function Echo:Step(dt)
 	stepRings(jags)
 	stepLights()
 	Marks.Step(dt)
+	Sonar.Step(dt)
 end
 
 return Echo

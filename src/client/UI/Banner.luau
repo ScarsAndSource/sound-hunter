@@ -1,7 +1,7 @@
 --!nonstrict
 --[[
-	The loud moments, chalked across the dark. Every line of a banner has the same width, and the block fits inside a 9:16
-	crop of the screen because that is where clips end up. With the lights on they are written on a slip of paper instead.
+	The loud moments, scratched across the dark. Every line of a banner has the same width, and the block fits inside a 9:16
+	crop of the screen because that is where clips end up. With the lights on they sit on a black slip instead.
 	One at a time; the rest wait or go stale.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -191,7 +191,7 @@ function Banner:_show(entry)
 	end
 end
 
--- Chalk in the dark; ink on a slip of paper once the lights are on, because nothing pale reads against a lit floor.
+-- Straight on the dark; on a black slip once the lights are on, because nothing pale reads against a lit floor.
 function Banner:_ink(entry)
 	local paper = entry.lit == true or (S.World ~= nil and S.World.LightsOn == true)
 	if paper == self._paper then
@@ -209,7 +209,7 @@ function Banner:_ink(entry)
 	self.Note.TextStrokeColor3 = if paper then Theme.Color.Paper else Palette.Void
 	if entry.colour then
 		for _, grain in self._sand do
-			grain.dot.BackgroundColor3 = if paper then Palette.Get(entry.colour):Lerp(Palette.Ink, 0.35) else Palette.Get(entry.colour)
+			grain.dot.BackgroundColor3 = if paper then Palette.Get(entry.colour):Lerp(Palette.Bone, 0.35) else Palette.Get(entry.colour)
 		end
 	end
 end
@@ -306,7 +306,7 @@ function Banner:Step(dt)
 		return math.sin(x * math.pi) * math.sin(x * math.pi * 9) * math.sin(clock * 38) * ring
 	end)
 	local accent = entry.accent or Palette.Bone
-	self.String:SetColor(if self._paper then Theme.Color.Paper:Lerp(accent:Lerp(Palette.Ink, 0.35), alpha) else Hud.Dim(accent, alpha * 0.8))
+	self.String:SetColor(if self._paper then Theme.Color.Paper:Lerp(accent:Lerp(Palette.Bone, 0.35), alpha) else Hud.Dim(accent, alpha * 0.8))
 	if entry.colour then
 		self:_stepSand(dt, clock)
 	end
@@ -437,7 +437,7 @@ function Banner:_eliminated(elim)
 			lines = { line("ELIMINATED BY", Palette.Bone, 60), line(name, color, 150) },
 			accent = color,
 			note = note,
-			hold = if over then 1.1 else 2.8, -- the winner is waiting
+			hold = (if over then 1.1 else 2.8) + (if elim.cause == "Listener" then 0.9 else 0), -- the winner is waiting, but the bite covers the start
 			priority = 5,
 		})
 	elseif elim.alive == 2 and not over then
@@ -609,9 +609,9 @@ function Banner:_clip(clip)
 			key = "Clip",
 			clip = clip,
 			lines = {
-				line(name, Palette.Ink, 26),
-				line(final, Palette.Ink, 124, if #final > 3 then "00.0" else "0.0"),
-				line("STUDS FROM DEATH", Palette.Ink, 60),
+				line(name, Palette.Bone, 26),
+				line(final, Palette.Bone, 124, if #final > 3 then "00.0" else "0.0"),
+				line("STUDS FROM DEATH", Palette.Bone, 60),
 			},
 			accent = color,
 			place = "Low",
@@ -635,7 +635,7 @@ function Banner:_clip(clip)
 		self:Push({
 			key = "Clip",
 			clip = clip,
-			lines = if clip.b then { line("FINAL", Palette.Ink), line("KILL", Palette.Ink) } else { line("LAST", Palette.Ink), line("ONE OUT", Palette.Ink) },
+			lines = if clip.b then { line("FINAL", Palette.Bone), line("KILL", Palette.Bone) } else { line("LAST", Palette.Bone), line("ONE OUT", Palette.Bone) },
 			accent = color,
 			note = self:_finalNote(clip, killer),
 			place = "Low",

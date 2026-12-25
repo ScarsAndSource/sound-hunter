@@ -1,69 +1,59 @@
-# Art direction: Lines
+# Art direction: Heard, not seen
 
-**The school is a blackboard. Sound is chalk. The dark is the eraser.**
+**It is completely dark. You see the way a bat does, or Daredevil: only where a sound lands, and only while it does.**
 
-You are kept behind in an abandoned school. Every noise draws a little of the building in chalk, and a second later it is
-wiped off. The only thing in the building that is not chalk is the Listener. It is the teacher's red pen.
+A step sends out a front that travels. It flashes on the floor, the lockers, a doorframe, somebody's back, and the dark closes behind
+it. You are always looking at something that has already stopped being true. The Listener is the one red thing in the building.
 
-**Signature element: the chalk stroke.** Headlines are not set in a font. They are written, stroke by stroke, with the alphabet
-in `src/client/UI/Alphabet.luau`. The same stroke draws rules, rings, gauges, buttons and the edges of the building. It is never
-quite straight, its ends miss each other, and it has a dry streak down the middle. Everything else stays quiet so that it can be loud.
+**Signature: the travelling flash.** The same front crosses the school when you step, crosses the lobby every few seconds, passes
+through the headlines, and carries a new menu page in from wherever you pressed. If something moves on screen, a sound moved it.
 
-## Colour
+## Colour: there is none
 
-All of it is in `src/shared/Palette.luau`. `src/client/UI/Theme.luau` gives the interface colours their jobs. No other file may
-contain a raw colour for interface work.
+`src/shared/Palette.luau` holds every value, `src/client/UI/Theme.luau` gives the interface ones their jobs.
 
-| Token | RGB | Job |
-| --- | --- | --- |
-| Board | 25 34 30 | Surface behind every menu |
-| Void | 17 19 18 | The dark in the world, after grading. Lines fade towards this, never towards pure black |
-| Bone | 238 234 222 | White chalk: text, and anything you did |
-| Ash | 150 160 152 | Secondary text |
-| Soot | 58 70 63 | Rules and resting underlines |
-| Paper | 233 224 200 | The school report, and nothing else |
-| Hazard | 243 178 72 | Orange chalk: something in the building will make a noise |
-| Gilt | 232 208 138 | Coins and the season pass |
-| Listener | 233 52 43 | Red pen: the Listener, and the remark on your report. Never decoration |
+| Token | Job |
+| --- | --- |
+| Void, Board | Black, and a black you can put writing on |
+| Wave | Any sound, whoever made it: cold white |
+| Bone, Ash, Soot | Text, quiet text, lines |
+| Listener | Red. The Listener, being near it, and being killed by it. Nothing else, ever |
 
-Players are twelve sticks of coloured chalk: dusty, never neon. A Chladni figure repeats what the colour says.
+A player's hue is a muted tint. It is strong enough to read only on the marks that say who somebody was: footprints, the diamond on the chest,
+names, sigils. That is a rule of the game (Mimic, decoys), not decoration.
 
-## Type
+## The world
 
-- **Lettering**: our own capitals, for headlines, place numbers and announcements. 24 px and up.
-- **Patrick Hand**: everything written on the board. Body 18, small 16, never under 14 px on a real screen.
-- **Merriweather**: only what the school printed, which means the form headings on the report.
+- `World/Sonar` casts rays from the noise. Where one lands, a short dash lies on the surface across the way the sound was going, lit when the
+  front gets there. Walls stop it. A few small lights run out on the same front and die against what stops them.
+- Edges (`Echo`) are the second reading: hair-thin, dimmer than the surfaces.
+- `Ramp` is the life of anything lit: a hard flash, a drop to a third, a long time going out.
+- The front travels at `Config.Echo.WaveSpeed`, slow enough to watch it come.
+- People are black shapes with a lit rim, for about a second. The Listener is seen only as each foot lands: never moving, always nearer.
+- The lobby is the detention room under one failing lamp. The replay looks like what a security camera would have kept.
 
-Nothing else. No monospace, no condensed grotesque.
+## Fear
 
-## Shape
+`UI/Dread`: sight narrows as the Listener nears and gives on each heartbeat; a scream leaves an after-image; when it takes you, it takes the
+screen. It repeats only what the player can already hear, so it is never an advantage or a cheat. The middle of the screen always stays clear.
 
-- No rounded panels, cards, pills, drop shadows or outer glow. A surface is a board or a sheet of paper.
-- One stroke weight per size: a tenth of the letter height, never thinner than 1.6 px.
-- Three kinds of button. *Primary* is a block rubbed with the side of the chalk, and a screen has at most one. *Word* is a word
-  with a line under it. *Tab* is the same, and the chosen one keeps its line.
+## Interface
 
-## World
+- Headlines are scratched, with the strokes in `UI/Alphabet`, 24 px and up. Everything else is Titillium Web SemiBold, never under 14 real px.
+- Flat black, thin rules, wide space. No cards, pills, shadows, gradients as decoration, emoji or icons in colour.
+- *Primary* buttons are a white block and a screen has at most one. *Word* and *Tab* have a line underneath.
+- Touch targets at least 44 px, clear of the thumbstick and Roblox's own buttons.
 
-- `LightingStyle` Realistic. No sky, no sun until the replay. Black is lifted to slate by `ColorCorrectionEffect`, evenly, so it gives nobody away.
-- Edges are strokes: thin, slightly crooked, overshooting their corners. The strongest get a second line beside them.
-- Bloom is nearly off. If a line glows, it is too bright.
-- Rings on the floor are chalk dragged round in a circle: broken, not solid.
-- The lobby is the detention room, with lines on the board and one lamp over the plate.
-- When the lights come on for the replay, it is late afternoon and ordinary. That is the joke.
+## Motion
 
-## Motion and sound
-
-- Things are *written* in and *wiped* off. Nothing slides in for decoration, bounces or pulses.
-- A noise shakes the chalk. The shake moves at 12 frames a second, like drawn animation, and stops.
-- Interface sounds are one family: chalk tick, chalk press, eraser.
-- `Settings.reducedFlash` and `GuiService.ReducedMotionEnabled` both cut shake to a quarter and skip the writing.
+- Arrive by the front, leave by the dark. Nothing bounces, slides or pulses for its own sake.
+- `Settings.reducedFlash` and the device's reduced motion turn flashes down, stop the lamp flickering, and replace the bite with a fade.
 
 ## Copy
 
-Short, dry, slightly unkind: the voice of a school report. Plain words. It never explains a joke.
+Short, dry, slightly unkind. Never explains a joke, never says "scary".
 
 ## Never
 
-Neon, cyan on black, glitch text, scan lines, monospace captions, purple gradients, emoji, stock particles, a red that is not the Listener or
-the pen, fake timers, or a purchase prompt nobody pressed for.
+Outlines in player colours, neon, warm light in the dark, blood, stock jump-scare faces, a second use of red, or a sound the player could not
+have heard shown as if they could.

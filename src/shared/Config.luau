@@ -110,7 +110,7 @@ Config.Ghost = { Fakes = 2, FakeRadius = 24, FakeCooldown = 3, PredictReward = 1
 Config.Replay = { Rate = 12, Length = 6, NearMissMax = 14, SlowMotion = 0.28 }
 
 Config.Echo = {
-	WaveSpeed = 95, -- studs per second the ring travels
+	WaveSpeed = 52, -- studs per second a sound is seen to travel. Slow enough to watch it come
 	Fade = 1.05,
 	SegmentLength = 7,
 	PoolHigh = 420,

@@ -2,12 +2,12 @@
 
 Every sound you make shows where you are. Six to eight players hunt each other through a pitch-black school where noise is the only light.
 
-![The lobby: detention, with lines on the board and chalk dust on a vibrating plate](docs/images/lobby.jpg)
+![The lobby: detention, under one failing lamp](docs/images/lobby.jpg)
 
 | | |
 | --- | --- |
-| ![A clap draws the corridor in chalk and catches two people moving](docs/images/clap.jpg) | ![The Listener](docs/images/listener.jpg) |
-| ![The lights-on replay freezes on the closest miss](docs/images/near-miss.jpg) | ![Results: a school report, marked in red pen](docs/images/results.jpg) |
+| ![A clap crosses the corridor and catches two people moving](docs/images/clap.jpg) | ![The Listener](docs/images/listener.jpg) |
+| ![The lights-on replay freezes on the closest miss](docs/images/near-miss.jpg) | ![Results](docs/images/results.jpg) |
 
 These are renders from `tools/preview`, which runs the real client code outside Roblox. Lighting and fonts differ a little in the engine.
 
@@ -72,8 +72,9 @@ This was built on a machine without Roblox Studio. The code has been run in a si
 Check these first:
 
 - **Sound rings.** They are flat `Beam`s, and the docs do not say which way a beam's width points when `FaceCamera` is off.
-- **Look and mix.** Brightness of the slate, the lamp in the lobby, volume, and whether each built-in sound file still exists.
-- **Chalk lettering.** Headlines are many thin `Path2D` lines. Check they are crisp on a phone, and that opening a menu does not stutter.
+- **Look and mix.** How bright the travelling flash is, the lamp in the lobby, volume, and whether each built-in sound file still exists.
+- **The sonar.** Up to 720 small parts and 12 small lights on High, 150 and 3 on Low. Watch the frame rate when somebody claps.
+- **Lettering.** Headlines are many thin `Path2D` lines. Check they are crisp on a phone, and that opening a menu does not stutter.
 - **The blackboard.** It is a `SurfaceGui` with `LightInfluence` 1. The preview draws it, but only the engine lights it for real.
 - **Feel.** Listener speed, bot difficulty and movement tolerance. The numbers are all in `src/shared/Config.luau`.
 - **Frame rate on a phone.** Quality steps down by itself below about 40 fps, but nobody has measured it.

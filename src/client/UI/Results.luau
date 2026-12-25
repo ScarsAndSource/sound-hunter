@@ -1,5 +1,5 @@
 --!nonstrict
--- What the round came to: a school report on paper, marked in red pen, and your place in class chalked up beside it.
+-- What the round came to: a school report, and your place in class scratched up beside it.
 local GuiService = game:GetService("GuiService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -102,8 +102,8 @@ local function build(settled: boolean)
 	local won = place == 1
 	local heard = not won and death and death.cause == "Listener"
 	local mine = Palette.Get(S.State.Me.colour)
-	local chalk = if won then mine elseif heard then Palette.Listener else Theme.Color.Text
-	local inked = Fx.Mix(mine, Palette.Ink, 0.42) -- chalk colours are too pale for paper
+	local tone = if heard then Palette.Listener else Theme.Color.Text
+	local inked = Fx.Mix(mine, Palette.Bone, 0.35)
 
 	local frame = Kit.New("Frame", { Name = "Results", Size = UDim2.fromScale(1, 1), Parent = root })
 	view = { frame = frame, L = L, lines = {} }
@@ -121,7 +121,7 @@ local function build(settled: boolean)
 		ZIndex = 0,
 		Parent = frame,
 	})
-	Kit.New("Frame", { Name = "Margin", Position = UDim2.fromOffset(pad - 14, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundTransparency = 0.55, BackgroundColor3 = Theme.Color.Pen, Parent = paper })
+	Kit.New("Frame", { Name = "Margin", Position = UDim2.fromOffset(pad - 14, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundTransparency = 0, BackgroundColor3 = Theme.Color.PaperRule, Parent = paper })
 
 	-- Your place in class, on the board beside the paper.
 	local boardFrom = paperX + width + pad * 2
@@ -134,7 +134,7 @@ local function build(settled: boolean)
 		Weight = 0.085,
 		Position = UDim2.new(),
 		Amp = if heard then 3 else 0,
-		Color = chalk,
+		Color = tone,
 	})
 	view.numeral = numeral
 	numeral:Place(UDim2.fromOffset(middle - numeral.Width * 0.5 - L.Pick(24, 30), L.H * 0.5))
@@ -143,7 +143,7 @@ local function build(settled: boolean)
 		Text = Results.Suffix(place),
 		Cap = L.Pick(54, 60),
 		Position = UDim2.fromOffset(shoulder, L.H * 0.5 - numeral.Cap * 0.5 + L.Pick(27, 30)),
-		Color = chalk,
+		Color = tone,
 	})
 	Kit.Text({
 		Name = "Heading",
@@ -178,7 +178,6 @@ local function build(settled: boolean)
 		for index, text in { "SCHOOL REPORT", "ROUND " .. tostring(S.State.Round.round or 1) } do
 			Kit.Text({
 				Name = "Printed" .. index,
-				FontFace = Kit.Print,
 				Text = text,
 				TextSize = 16,
 				TextColor3 = Theme.Color.PaperMuted,
@@ -195,7 +194,7 @@ local function build(settled: boolean)
 		Cap = L.Pick(38, 42),
 		Width = left + width - headX,
 		Position = UDim2.fromOffset(headX, L.Pick(92, 48)),
-		Color = Theme.Color.Pen,
+		Color = if heard then Theme.Color.Pen else Theme.Color.Text,
 		Ground = Theme.Color.Paper,
 		Weight = 0.105,
 	})
@@ -218,7 +217,7 @@ local function build(settled: boolean)
 	end
 	if result.winner then
 		local colour = math.max(1, result.winnerColour or 1)
-		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = colour, Color = Fx.Mix(Palette.Get(colour), Palette.Ink, 0.42) })
+		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = colour, Color = Fx.Mix(Palette.Get(colour), Palette.Bone, 0.2) })
 	end
 	Kit.Text({
 		Text = line,

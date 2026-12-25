@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	What a living player sees: a chalk line that your own noise shakes, a tally of the living at the top, a ring for the
+	What a living player sees: a line that your own noise shakes, a tally of the living at the top, a ring for the
 	thing you carry, and a clock. Path2D has no transparency, so lines fade by darkening towards the board.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -233,7 +233,7 @@ function Hud:_stepStrings(dt)
 		local angle = entry.swing:Step(dt)
 		entry.pivot.Visible = length > 0.5
 		if entry.pivot.Visible then
-			local color = Palette.Get(entry.colour)
+			local color = Palette.Echo(entry.colour, 0.25)
 			entry.pivot.Size = UDim2.fromOffset(4, length * 2)
 			entry.pivot.Position = UDim2.fromOffset(x, TALLY * k)
 			entry.pivot.Rotation = math.clamp(angle + entry.lean, -48, 48)
@@ -251,7 +251,7 @@ function Hud:_stepStrings(dt)
 				entry.shard.Size = UDim2.fromOffset(3.5 * k, entry.fallLength)
 				entry.shard.Position = UDim2.fromOffset(x + entry.drift * t, (TALLY + 5) * k + entry.fallLength / 2 + 420 * t * t)
 				entry.shard.Rotation = entry.spin * t
-				entry.shard.BackgroundColor3 = Palette.Get(entry.colour)
+				entry.shard.BackgroundColor3 = Palette.Echo(entry.colour, 0.25)
 				entry.shard.BackgroundTransparency = math.clamp(t / 1.1, 0, 1) ^ 2
 			end
 		else

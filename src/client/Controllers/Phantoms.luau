@@ -54,7 +54,7 @@ function Phantoms.Outline(rig, color: Color3?): Highlight
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.FillColor = Color3.new()
 	highlight.FillTransparency = 0.35
-	highlight.OutlineColor = color or Palette.Get(rig.Colour)
+	highlight.OutlineColor = color or Palette.Echo(rig.Colour, 0.3)
 	highlight.Adornee = rig.Model
 	highlight.Parent = rig.Model
 	return highlight
@@ -103,7 +103,7 @@ function Phantoms:Flash(position: Vector3, yaw: number, stance: number?, colour:
 		rig._actTime = 0.17
 	end
 	rig:Pose(CFrame.new(position) * CFrame.Angles(0, yaw or 0, 0), stance, SPEEDS[stance] or 0, 0)
-	slot.highlight.OutlineColor = Palette.Get(colour)
+	slot.highlight.OutlineColor = Palette.Echo(colour, 0.3)
 	slot.highlight.OutlineTransparency = 0
 	slot.highlight.FillTransparency = 0.3
 	slot.highlight.Enabled = true
@@ -185,12 +185,12 @@ function Phantoms:Step(dt)
 				local fall = math.clamp((x - SOLID) / (1 - SOLID), 0, 1)
 				-- White-hot as the wave crosses it, settled a blink later, then dust.
 				local flash = if reducedFlash then 0 else math.max(0, 1 - x / 0.1) * 0.17
-				slot.rig:SetGlow((1 + flash) * (1 - fall) ^ 1.3)
+				slot.rig:SetGlow((1 + flash) * (1 - fall) ^ 1.8)
 				if fall > 0 then
 					slot.rig:Dissolve(fall)
 				end
-				slot.highlight.OutlineTransparency = fall ^ 0.6
-				slot.highlight.FillTransparency = 0.3 + 0.7 * fall
+				slot.highlight.OutlineTransparency = fall ^ 0.45
+				slot.highlight.FillTransparency = 0.05 + 0.95 * fall
 			end
 		end
 	end

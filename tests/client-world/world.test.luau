@@ -233,6 +233,38 @@ return {
 		expectEq(Echo:Stats().edges, 0)
 	end,
 
+	["a sound lands on what it can reach, in order, and leaves nothing behind"] = function()
+		local r = world()
+		local Echo = r.S.Echo
+		Echo:Clear()
+		local function lit()
+			local list = {}
+			for _, part in Echo.Folder:GetChildren() do
+				if part.Name == "Dash" and part.Position.Y < 1000 then
+					table.insert(list, part.Position)
+				end
+			end
+			return list
+		end
+		Echo:Ping(noise(KIND.Clap, { r = 60 }))
+		r.run(0.12)
+		local early = lit()
+		expect(#early > 10, "nothing near was lit: " .. #early)
+		for _, at in early do
+			expect((at - Vector3.new(0, 1.7, 0)).Magnitude < 0.16 * Config.Echo.WaveSpeed + 1, "ahead of the front")
+		end
+		r.run(0.4)
+		local late = lit()
+		expect(#late > #early)
+		for _, at in late do
+			-- The test map has a wall at x = 20, from z = -20 to 20. Nothing straight behind it can have heard.
+			expect(not (at.X > 21 and math.abs(at.Z) < 6 and at.Y < 11), "through the wall")
+		end
+		r.run(6)
+		expectEq(#lit(), 0)
+		expectEq(Echo:Stats().dashes, 0)
+	end,
+
 	["low quality shrinks every pool"] = function()
 		local r = world()
 		r.State.Settings.quality = "Low"
@@ -332,9 +364,10 @@ return {
 		expectEq(Phantoms:Count(), 0)
 		-- Clap echoes wait for the wave.
 		r.State.NoiseHeard:Fire(noise(KIND.Clap, { w = true, e = { { p = Vector3.new(38, 3, 0), y = 0, s = 2, c = 5 } } }))
-		r.run(0.2)
+		local arrives = 38 / Config.Echo.WaveSpeed
+		r.run(arrives * 0.7)
 		expectEq(Phantoms:Count(), 0)
-		r.run(0.3)
+		r.run(arrives * 0.3 + 0.1)
 		expectEq(Phantoms:Count(), 1)
 		r.run(2)
 		local highlights = 0

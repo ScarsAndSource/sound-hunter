@@ -1,7 +1,6 @@
 --!nonstrict
 -- The season as one long recording. The part you have played glows; the rest is waiting to be heard.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Cosmetics = require(Shared.Cosmetics)
 local Progression = require(Shared.Progression)
@@ -41,7 +40,7 @@ end
 
 function Season.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local tint = Palette.Get(State.Me.colour)
+	local tint = Theme.Color.Text
 	local tiers = Progression.Season.tiers
 	local function season()
 		return State.Profile and State.Profile.season
@@ -159,7 +158,7 @@ function Season.Open(ctx)
 			})
 			for index, track in { "free", "premium" } do
 				cell[track] = Kit.Text({
-					TextSize = L.Pick(24, 37),
+					TextSize = L.Pick(21, 32),
 					TextWrapped = true,
 					TextYAlignment = if index == 1 then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Top,
 					Position = UDim2.fromOffset(4, if index == 1 then 0 else middle + reach + 4),

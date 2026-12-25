@@ -290,7 +290,7 @@ Config.Ghost = { Fakes = 2, FakeRadius = 24, FakeCooldown = 3, PredictReward = 1
 Config.Replay = { Rate = 12, Length = 6, NearMissMax = 14, SlowMotion = 0.28 }
 
 Config.Echo = {
-	WaveSpeed = 95, -- studs per second the ring travels
+	WaveSpeed = 52, -- studs per second a sound is seen to travel. Slow enough to watch it come
 	Fade = 1.05,
 	SegmentLength = 7,
 	PoolHigh = 420,
@@ -3139,43 +3139,43 @@ return Net
 				<Properties>
 					<string name="Name">Palette</string>
 					<ProtectedString name="Source"><![CDATA[--!nonstrict
--- World and interface colour: sticks of chalk on a blackboard. Chalk hues belong to players, red pen to the Listener,
--- orange chalk to hazards. Never mix them. See docs/art-direction.md.
+-- World and interface colour, of which there is almost none: you do not see, you hear. A sound is cold white. The Listener
+-- is the only red thing there is. A player's hue survives as a tint on the marks that say who it was. See docs/art-direction.md.
 local Palette = {}
 
 local rgb = Color3.fromRGB
 
-Palette.Void = rgb(17, 19, 18) -- black as it looks after grading: the board with nothing on it
-Palette.Board = rgb(25, 34, 30)
-Palette.Ink = rgb(30, 33, 40)
-Palette.Bone = rgb(238, 234, 222)
-Palette.Ash = rgb(150, 160, 152)
-Palette.Soot = rgb(58, 70, 63)
+Palette.Void = rgb(3, 4, 5) -- where no sound has been
+Palette.Wave = rgb(214, 226, 236) -- what a sound looks like, whoever made it
+Palette.Board = rgb(7, 8, 10)
+Palette.Ink = rgb(9, 11, 13)
+Palette.Bone = rgb(228, 234, 238)
+Palette.Ash = rgb(128, 137, 145)
+Palette.Soot = rgb(40, 45, 51)
 Palette.Signal = Palette.Bone
-Palette.Listener = rgb(233, 52, 43)
-Palette.Hazard = rgb(243, 178, 72)
-Palette.Gilt = rgb(232, 208, 138)
-Palette.Neutral = rgb(206, 208, 198)
-Palette.Paper = rgb(233, 224, 200)
-Palette.PaperRule = rgb(178, 190, 190)
-Palette.PaperAsh = rgb(104, 102, 98)
-Palette.Wood = rgb(112, 80, 52)
+Palette.Listener = rgb(214, 20, 28)
+Palette.Hazard = rgb(208, 188, 150)
+Palette.Gilt = rgb(214, 208, 190)
+Palette.Neutral = rgb(196, 206, 214)
+Palette.Paper = rgb(12, 14, 17)
+Palette.PaperRule = rgb(34, 38, 43)
+Palette.PaperAsh = rgb(128, 137, 145)
 
 -- Colour indexes sent over the network: 0 neutral, 1-12 players, 13 Listener, 14 hazard.
 -- `mode` is the Chladni figure (n, m) that identifies the colour without relying on hue.
 Palette.Players = {
-	{ name = "Cyan", color = rgb(118, 212, 222), mode = { 2, 5 } },
-	{ name = "Mint", color = rgb(142, 226, 176), mode = { 1, 3 } },
-	{ name = "Violet", color = rgb(170, 140, 232), mode = { 2, 3 } },
-	{ name = "Azure", color = rgb(98, 152, 230), mode = { 1, 4 } },
-	{ name = "Orchid", color = rgb(238, 150, 210), mode = { 1, 2 } },
-	{ name = "Frost", color = rgb(228, 238, 240), mode = { 3, 4 } },
-	{ name = "Lime", color = rgb(204, 228, 112), mode = { 1, 5 } },
-	{ name = "Indigo", color = rgb(124, 116, 226), mode = { 3, 5 } },
-	{ name = "Lagoon", color = rgb(62, 176, 160), mode = { 2, 4 } },
-	{ name = "Iris", color = rgb(206, 186, 242), mode = { 4, 5 } },
-	{ name = "Fern", color = rgb(112, 196, 112), mode = { 1, 6 } },
-	{ name = "Glacier", color = rgb(160, 204, 238), mode = { 3, 6 } },
+	{ name = "Cyan", color = rgb(143, 202, 208), mode = { 2, 5 } },
+	{ name = "Mint", color = rgb(162, 214, 183), mode = { 1, 3 } },
+	{ name = "Violet", color = rgb(166, 147, 204), mode = { 2, 3 } },
+	{ name = "Azure", color = rgb(116, 149, 197), mode = { 1, 4 } },
+	{ name = "Orchid", color = rgb(217, 163, 200), mode = { 1, 2 } },
+	{ name = "Frost", color = rgb(231, 237, 238), mode = { 3, 4 } },
+	{ name = "Lime", color = rgb(206, 220, 148), mode = { 1, 5 } },
+	{ name = "Indigo", color = rgb(126, 122, 190), mode = { 3, 5 } },
+	{ name = "Lagoon", color = rgb(92, 162, 152), mode = { 2, 4 } },
+	{ name = "Iris", color = rgb(203, 191, 225), mode = { 4, 5 } },
+	{ name = "Fern", color = rgb(131, 183, 131), mode = { 1, 6 } },
+	{ name = "Glacier", color = rgb(173, 200, 221), mode = { 3, 6 } },
 }
 Palette.ListenerIndex = 13
 Palette.HazardIndex = 14
@@ -3207,6 +3207,16 @@ function Palette.Get(index: number?): Color3
 	end
 	local set = alternatives[Palette.Mode]
 	return if set then set[index] else entry.color
+end
+
+-- What a colour index looks like once it is sound: white with a breath of who it was. The Listener stays what it is.
+function Palette.Echo(index: number?, tint: number?): Color3
+	if index == Palette.ListenerIndex then
+		return Palette.Listener
+	elseif index == nil or index == 0 then
+		return Palette.Wave
+	end
+	return Palette.Wave:Lerp(Palette.Get(index), tint or 0.1)
 end
 
 function Palette.Name(index: number?): string
@@ -9156,8 +9166,8 @@ return Bottle
 						<Properties>
 							<string name="Name">Chamber</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- The lobby set: the detention room. Desks pushed back, chairs up, lines on the board, one lamp over a steel plate that
--- somebody left on its driver. Everything is built around the origin and moved to `centre` as it is placed.
+-- The lobby set: the detention room, with the light all but gone. Desks pushed back, chairs up, lines on the board, one failing
+-- lamp over a steel plate that somebody left on its driver. Sound shows the rest of it. Everything is built around the origin and moved to `centre` as it is placed.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 
@@ -9172,20 +9182,20 @@ local PIXELS = 40 -- of the board's surface, per stud
 local LINE = "I must not make a sound."
 
 local rgb = Color3.fromRGB
-local BOARDS = rgb(104, 76, 52)
-local PAINT = rgb(74, 98, 86) -- the gloss green every school bought in the same year
-local PLASTER = rgb(168, 160, 138)
-local OAK = rgb(128, 92, 58)
+local BOARDS = rgb(62, 64, 67)
+local PAINT = rgb(54, 57, 60)
+local PLASTER = rgb(104, 108, 112)
+local OAK = rgb(72, 74, 77)
 local STEEL = rgb(92, 96, 98)
 local IRON = rgb(40, 42, 44)
-local SLATE = rgb(36, 50, 44)
-local GLASS = rgb(74, 92, 110)
+local SLATE = rgb(20, 22, 24)
+local GLASS = rgb(60, 68, 76)
 
 local function part(class: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance)
 	local instance = Instance.new(class)
 	instance.Anchored = true
 	instance.CanCollide = false
-	instance.CanQuery = false
+	instance.CanQuery = size.Magnitude > 2 -- the waves need something to land on
 	instance.CanTouch = false
 	instance.CastShadow = false
 	instance.Size = size
@@ -9249,9 +9259,9 @@ local function blackboard(centre: Vector3, parent: Instance, rng: Random)
 	end
 	part("Part", Vector3.new(30, 0.16, 0.9), CFrame.new(at + Vector3.new(0, -4.85, 0.6)), OAK, Enum.Material.Wood, parent)
 	for index, colour in { 6, 5, 7, 3 } do
-		part("Part", Vector3.new(0.9, 0.2, 0.2), CFrame.new(at + Vector3.new(2 + index * 1.7, -4.68, 0.7)), Palette.Get(colour), Enum.Material.SmoothPlastic, parent)
+		part("Part", Vector3.new(0.9, 0.2, 0.2), CFrame.new(at + Vector3.new(2 + index * 1.7, -4.68, 0.7)), Palette.Echo(colour, 0.3), Enum.Material.SmoothPlastic, parent)
 	end
-	part("Part", Vector3.new(1.5, 0.45, 0.6), CFrame.new(at + Vector3.new(-3, -4.55, 0.7)), rgb(70, 62, 56), Enum.Material.Fabric, parent)
+	part("Part", Vector3.new(1.5, 0.45, 0.6), CFrame.new(at + Vector3.new(-3, -4.55, 0.7)), rgb(48, 50, 52), Enum.Material.Fabric, parent)
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Lines"
@@ -9288,7 +9298,7 @@ end
 local function clock(centre: Vector3, parent: Instance)
 	local at = centre + Vector3.new(1, 15.4, BACK + 0.2)
 	local turned = CFrame.Angles(0, math.pi / 2, 0) -- cylinders lie along X
-	for _, ring in { { 0.3, 2.3, IRON }, { 0.4, 2, rgb(214, 206, 184) } } do
+	for _, ring in { { 0.3, 2.3, IRON }, { 0.4, 2, rgb(150, 156, 160) } } do
 		local face = part("Part", Vector3.new(ring[1], ring[2], ring[2]), CFrame.new(at) * turned, ring[3], Enum.Material.SmoothPlastic, parent)
 		face.Shape = Enum.PartType.Cylinder
 	end
@@ -9366,7 +9376,7 @@ function Chamber.Build(centre: Vector3)
 	rod(Vector3.new(0, hang, 0), Vector3.new(0, HEIGHT + 4, 0), 0.08, IRON, centre, folder)
 	drum(hang + 0.35, 0.5, 1.1, IRON)
 	drum(hang, 0.3, 3.4, IRON)
-	drum(hang - 0.22, 0.16, 1.1, rgb(255, 232, 186))
+	drum(hang - 0.22, 0.16, 1.1, rgb(190, 204, 214))
 
 	local function light(class: string, frame: CFrame, props): Light
 		local anchor = part("Part", Vector3.new(0.2, 0.2, 0.2), frame + centre, Color3.new(), Enum.Material.SmoothPlastic, folder)
@@ -9379,9 +9389,9 @@ function Chamber.Build(centre: Vector3)
 		lamp.Parent = anchor
 		return lamp
 	end
-	local lamp = light("SpotLight", CFrame.lookAt(Vector3.new(0, hang - 0.5, 0), Vector3.zero, Vector3.xAxis), { Range = 40, Angle = 124, Brightness = 3.4, Color = rgb(255, 222, 170) })
-	light("SpotLight", CFrame.lookAt(Vector3.new(1, 16, BACK + 9), Vector3.new(1, 8.4, BACK)), { Range = 26, Angle = 130, Brightness = 1.3, Color = rgb(255, 228, 188) })
-	light("SpotLight", CFrame.lookAt(Vector3.new(-SIDE + 1, 13, 0), Vector3.new(4, 0, -2)), { Range = 52, Angle = 80, Brightness = 1.6, Color = rgb(142, 172, 208) })
+	local lamp = light("SpotLight", CFrame.lookAt(Vector3.new(0, hang - 0.5, 0), Vector3.zero, Vector3.xAxis), { Range = 22, Angle = 78, Brightness = 1.5, Color = rgb(196, 212, 226) })
+	light("SpotLight", CFrame.lookAt(Vector3.new(1, 16, BACK + 9), Vector3.new(1, 8.4, BACK)), { Range = 26, Angle = 130, Brightness = 0.34, Color = rgb(190, 206, 220) })
+	light("SpotLight", CFrame.lookAt(Vector3.new(-SIDE + 1, 13, 0), Vector3.new(4, 0, -2)), { Range = 52, Angle = 80, Brightness = 0.5, Color = rgb(150, 176, 204) })
 	local glow = light("PointLight", CFrame.new(0, top + 2.2, 0), { Range = 14, Brightness = 0.4, Color = Palette.Bone })
 	return { Folder = folder, Plate = plate, PlateRest = rest, Glow = glow, Lamp = lamp }
 end
@@ -10821,6 +10831,8 @@ local crouchOnly = false
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
+local heard = 0 -- how recently, and how loudly, you made a noise
+
 function Character:Init(services)
 	S = services
 end
@@ -10908,7 +10920,7 @@ function Character:_crumble(rig)
 			table.insert(parts, part)
 		end
 	end
-	Crumble.Burst(parts, Palette.Get(S.State.Me.colour), self.Position.Y - ROOT_HEIGHT, if Quality.Level == 1 then 70 else 180, workspace)
+	Crumble.Burst(parts, Palette.Echo(S.State.Me.colour), self.Position.Y - ROOT_HEIGHT, if Quality.Level == 1 then 70 else 180, workspace)
 end
 
 function Character:Teleport(position: Vector3, yaw: number?)
@@ -10948,6 +10960,11 @@ function Character:_free(): boolean
 end
 
 function Character:Start()
+	S.State.NoiseHeard:Connect(function(event)
+		if event.w then
+			heard = math.max(heard, math.clamp(event.r / 40, 0.45, 1))
+		end
+	end)
 	S.State.Corrected:Connect(function(position)
 		if self.Active and typeof(position) == "Vector3" then
 			self:Teleport(position)
@@ -11078,6 +11095,9 @@ function Character:Step(dt)
 	-- A crouched body looks crouched even while it waits.
 	local pose = if self.Stance == STILL and S.Input.WantCrouch and free then Config.Stance.Crouch else self.Stance
 	self.Rig:Animate(self.Speed, pose, dt)
+	-- You are drawn by your own noise like everybody else, and never quite lose sight of your hands.
+	heard = math.max(0, heard - dt * 1.5)
+	self.Rig:SetGlow(0.8 + 0.2 * heard)
 	self:_send(dt)
 end
 
@@ -11089,7 +11109,8 @@ return Character
 						<Properties>
 							<string name="Name">Echo</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- Sound made visible. A noise is a chalk ring, and every edge it washes over is drawn for a second and wiped off.
+-- Sound made visible. A noise is a front that crosses the building: it flashes on every surface it lands on (World/Sonar),
+-- catches the edges as it goes by, and leaves the dark to close behind it.
 -- Everything is pooled: after start-up nothing here creates or destroys an instance until the quality tier changes.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -11099,6 +11120,7 @@ local Marks = require(Kit.Marks)
 local Quality = require(Kit.Quality)
 local Ramp = require(Kit.Ramp)
 local Ring = require(Kit.Ring)
+local Sonar = require(Kit.Sonar)
 
 local Echo = {
 	TimeScale = 1, -- the replay slows rings down together with the bodies
@@ -11114,8 +11136,8 @@ local PARK = Ring.Park
 local AMBER = 14
 local BUCKETS = 160 -- one per stud travelled; the longest radius is 95
 local SCORE_BINS = 64
-local CHALK = 0.42 -- how bright a ring is next to the old numbers below; chalk reflects, it does not glow
-local THIN = 0.72
+local FAINT = 0.3 -- how bright a ring is next to the numbers below: the surfaces are the picture, the ring only leads the eye
+local THIN = 0.5
 
 --[[
 	The figure each noise draws. rings = { delay, speed, width, brightness, wobble, mode }. Modes:
@@ -11185,7 +11207,7 @@ local waves, idleWaves = {}, {}
 local pending = {} -- rings waiting for their delay
 
 -- Stroke class by ramp level: pressed hard at the wavefront, then thin, then half wiped.
-local THICK = { 0.17, 0.13, 0.1, 0.07, 0.045 }
+local THICK = { 0.085, 0.07, 0.05, 0.04, 0.03 }
 local REACH = { 1, 1, 1, 0.95, 0.76 }
 local CLASS = table.create(LAST)
 for level = 1, LAST do
@@ -11488,7 +11510,7 @@ local function stepWaves()
 		while wave.next <= wave.count and at[wave.next] <= front do
 			local segment = order[wave.next]
 			local far = at[wave.next] / wave.radius
-			local strength = wave.reveal * (1 - 0.55 * far)
+			local strength = wave.reveal * (1 - 0.55 * far) * 0.86
 			local first = 1 + math.floor((1 - strength) * 11)
 			local band = 1 + math.min(Ramp.Bands - 1, math.floor(far * Ramp.Bands))
 			local ramp = if segHazard[segment] then Ramp.Get(AMBER, 1) else Ramp.Get(wave.colour, band)
@@ -11518,7 +11540,7 @@ local function startRing(pool, spec, origin, radius, yaw, colour, gain)
 	if not slot then
 		return
 	end
-	local faint = gain * spec[4] * CHALK
+	local faint = gain * spec[4] * FAINT
 	if slot.live and slot.gain * (1 - slot.x) > faint then
 		return -- every ring on screen matters more than this one
 	end
@@ -11587,7 +11609,7 @@ local function pulse(origin: Vector3, colour: number, radius: number, strength: 
 	best.live = true
 	best.born = clock
 	best.reach = math.min(radius * 0.9, 58)
-	best.peak = strength * 1.7 * (if reducedFlash then 0.35 else 1)
+	best.peak = strength * 1.5 * (if reducedFlash then 0.35 else 1)
 	best.now = best.peak
 	best.attachment.Position = origin + Vector3.new(0, 1.7, 0)
 	best.light.Color = Ramp.Get(colour, 2)[4]
@@ -11600,7 +11622,7 @@ local function stepLights()
 	for _, slot in lights do
 		if slot.live then
 			local age = clock - slot.born
-			slot.now = slot.peak * math.exp(-age * 5.5)
+			slot.now = slot.peak * math.exp(-age * 9) -- it leaves with the front; the middle is the first place to go dark
 			if slot.now < 0.03 then
 				slot.live = false
 				slot.light.Enabled = false
@@ -11670,6 +11692,7 @@ local function build(tier)
 		slot.light.Shadows = index <= tier.shadows
 	end
 	Marks.Resize(folder, tier)
+	Sonar.Resize(folder, Echo.LightHost, tier)
 end
 
 function Echo:Start()
@@ -11697,6 +11720,7 @@ function Echo:Start()
 			reducedFlash = settings.reducedFlash == true
 			palette = settings.palette
 			Ramp.Reset(reducedFlash)
+	Sonar.SetSoft(reducedFlash)
 		end
 		if settings.quality ~= self._quality then
 			self._quality = settings.quality
@@ -11705,6 +11729,7 @@ function Echo:Start()
 	end
 	reducedFlash = S.State.Settings.reducedFlash == true
 	Ramp.Reset(reducedFlash)
+	Sonar.SetSoft(reducedFlash)
 	applySettings()
 	build(Quality.Tier)
 	Quality.Changed:Connect(build)
@@ -11764,9 +11789,27 @@ function Echo:Ping(event)
 	end
 	launch(origin + Vector3.new(0, 1, 0), radius, SPEED, math.floor(limit * figure.share), colour, figure.reveal, Config.Echo.Fade * figure.fade, 0)
 	pulse(origin, colour, radius, figure.light)
+	self:Sound(origin, radius, colour, figure)
 	if event.k == KIND.Flare then
 		self:RevealAll(Config.Item.FlareReveal, colour, origin)
 	end
+end
+
+-- The front itself, on everything it can reach. The lobby uses it too, where there are no edges to light.
+function Echo:Sound(origin: Vector3, radius: number, colour: number, figure)
+	local tier = Quality.Tier
+	local loud = math.clamp(figure.light / 1.5, 0.15, 1)
+	Sonar.Cast(origin, {
+		radius = radius,
+		speed = SPEED,
+		count = math.floor(tier.dashes * math.clamp(0.12 + figure.share * 0.75, 0.1, 0.8)),
+		runners = math.max(1, math.floor(tier.runners * (if loud > 0.6 then 1 else 0.5))),
+		reveal = math.clamp(0.55 + figure.reveal * 0.45, 0, 1),
+		life = figure.fade * 1.05,
+		light = 1.1 + loud * 2.2,
+		ramp = Ramp.Get(colour, 1),
+		tint = Palette.Echo(colour),
+	})
 end
 
 -- What a Steps cosmetic sounds and prints like: { sound, pitch, print }, or nil.
@@ -11819,6 +11862,7 @@ function Echo:Clear()
 	end
 	if folder then
 		Marks.Clear()
+		Sonar.Clear()
 	end
 end
 
@@ -11832,7 +11876,7 @@ function Echo:Stats()
 			end
 		end
 	end
-	return { edges = activeCount, edgePool = #parts, rings = liveRings, ringPool = #rings + #jags, lights = #lights, waves = #waves, segments = segmentCount, marks = Marks.Live() }
+	return { edges = activeCount, edgePool = #parts, rings = liveRings, ringPool = #rings + #jags, lights = #lights, waves = #waves, segments = segmentCount, marks = Marks.Live(), dashes = (Sonar.Live()) }
 end
 
 function Echo:Step(dt)
@@ -11852,6 +11896,7 @@ function Echo:Step(dt)
 	stepRings(jags)
 	stepLights()
 	Marks.Step(dt)
+	Sonar.Step(dt)
 end
 
 return Echo
@@ -12806,8 +12851,7 @@ return Input
 -- The Listener as a client knows it: a run of footfalls. It is drawn between the last two and not a stud further.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
-local Kit = script.Parent.Parent.World
-local Ramp = require(Kit.Ramp)
+local Palette = require(Shared.Palette)
 
 local Listener = {
 	Proximity = 0, -- 0 to 1: how close it last sounded. Drives the HUD, the drone and the heartbeat
@@ -12887,7 +12931,7 @@ end
 function Listener:Start()
 	rig = S.Phantoms.NewListenerRig({ motors = false, parent = S.Phantoms.Folder })
 	highlight = S.Phantoms.Outline(rig)
-	highlight.FillColor = Color3.fromRGB(26, 0, 3)
+	highlight.FillColor = Color3.new()
 	highlight.Enabled = false
 	rig:Park()
 	self.Rig = rig
@@ -12957,13 +13001,16 @@ function Listener:Step(dt)
 	local speed = if t < 1 then (to - from).Magnitude / moveTime else 0
 	local screaming = math.max(0, 1 - (clock - screamAt) / 0.9)
 	local shudder = if screaming > 0 then Vector3.new(math.sin(clock * 91), 0, math.cos(clock * 83)) * 0.12 * screaming else Vector3.zero
-	rig:Pose(CFrame.new(position + ROOT + shudder) * CFrame.Angles(0, turn(fromYaw, toYaw, t), 0), stance, speed, dt)
-	-- It burns brightest as the foot lands and gutters out before the next one, unless the next one comes.
-	local fade = math.clamp(1 - (quiet - 0.12) / (LINGER - 0.12), 0, 1)
-	rig:SetGlow(fade ^ 1.4 + 0.12 * screaming)
-	highlight.OutlineTransparency = 1 - fade ^ 0.8
-	highlight.FillTransparency = 0.25 + 0.75 * (1 - fade)
-	highlight.OutlineColor = Ramp.Get(13, 1)[if screaming > 0.5 then 1 else 4]
+	-- You never see it move. Each step shows it for an instant, standing where the foot came down, and the next one shows it
+	-- nearer. `Position` still glides underneath, because the camera and the dread want to know where it really is.
+	rig:Pose(CFrame.new(to + ROOT + shudder) * CFrame.Angles(0, toYaw, 0), stance, speed, dt)
+	local fade = math.clamp(1 - (quiet - 0.1) / (LINGER - 0.1), 0, 1)
+	local seen = math.max(fade ^ 3.2, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
+	rig:SetGlow(seen)
+	highlight.OutlineTransparency = 1 - seen
+	-- Black, not transparent: it is a hole in whatever the wave lights up behind it.
+	highlight.FillTransparency = 0.02 + 0.98 * (1 - fade) ^ 2
+	highlight.OutlineColor = Palette.Listener
 end
 
 return Listener
@@ -12980,6 +13027,7 @@ local Config = require(Shared.Config)
 local Palette = require(Shared.Palette)
 local Body = script.Parent.Parent.Body
 local Quality = require(script.Parent.Parent.World.Quality)
+local Sonar = require(script.Parent.Parent.World.Sonar)
 local Chamber = require(Body.Chamber)
 local Digits = require(Body.Digits)
 local Motion = require(Body.Motion)
@@ -13013,6 +13061,9 @@ local flash, flashColor = 0, Palette.Bone
 local lookAt, lookUntil = nil, 0
 local blasted = false
 local rng = Random.new()
+local nextWave, nextFault, faulty = 1.2, 4, 0
+-- What the plate sends out by itself, every few seconds: enough to see the room by, for a moment.
+local PLATE = { rings = {}, reveal = 0.9, share = 0.8, light = 1.5, fade = 1.7 }
 
 function Lobby:Init(services)
 	S = services
@@ -13062,7 +13113,7 @@ function Lobby:_build()
 	set.Folder.Parent = folder
 	set.Lamp.Shadows = Quality.Level == 3
 	for index = 1, 16 do
-		marks[index] = neon(Vector3.new(0.1, 0.03, 0.4), Palette.Bone, folder)
+		marks[index] = neon(Vector3.new(0.05, 0.03, 0.4), Palette.Bone, folder)
 	end
 	self:_pour()
 end
@@ -13081,7 +13132,10 @@ function Lobby:SetShown(on: boolean)
 		sand:Release()
 		self:_seat()
 		folder.Parent = workspace
+		Sonar.SetTarget("Lobby", set.Folder)
+		nextWave = clock + 0.6
 	else
+		Sonar.SetTarget("Lobby", nil)
 		-- Detached as a whole: nothing is drawn, moved or destroyed while a round is running.
 		folder.Parent = nil
 	end
@@ -13131,7 +13185,7 @@ function Lobby:_nextFigure()
 	end
 	local entry = Palette.Players[colour] or Palette.Players[1]
 	sand:SetFigure(entry.mode[1], entry.mode[2])
-	tint, tintAt, tintColor = 0, 0, Palette.Get(colour)
+	tint, tintAt, tintColor = 0, 0, Palette.Echo(colour, 0.35)
 end
 
 -- Somebody clapped: a wave crosses the plate and everyone turns to look.
@@ -13144,10 +13198,11 @@ function Lobby:Ripple(actorId: number)
 	slot.rig:Act("Clap")
 	slot.glow = 1
 	sand:Clap(at.X, at.Z, 1.15)
-	flash, flashColor = 1, Palette.Get(slot.colour)
+	flash, flashColor = 1, Palette.Echo(slot.colour, 0.2)
 	lookAt, lookUntil = actorId, clock + 2.4
 	local event = { k = Config.Noise.Clap, p = CENTRE + at, r = 30, c = slot.colour, t = S.State.Now() }
 	S.Echo:Ping(event)
+	nextWave = clock + 5
 	S.Audio:Noise(event)
 end
 
@@ -13172,7 +13227,7 @@ function Lobby:Start()
 		tint, tintAt = 0, 0 -- the colourblind palette may have changed
 		if self.Figure then
 			local entry = S.State.RosterEntry(self.Figure)
-			tintColor = Palette.Get(entry and entry.colour)
+			tintColor = Palette.Echo(entry and entry.colour, 0.35)
 		end
 		for _, slot in slots do
 			slot.rig:SetColour(slot.colour)
@@ -13249,7 +13304,7 @@ function Lobby:_people(dt)
 		local root = CFrame.new(CENTRE + at + Vector3.new(0, Config.Body.RootHeight + breath, 0)) * CFrame.Angles(0, slot.yaw + sway, sway * 0.12)
 		slot.rig:Pose(root, Config.Stance.Still, 0, dt)
 		slot.glow = math.max(slot.glow - dt * 0.8, 0)
-		local base = if slot.id == S.State.Me.id then 1 elseif slot.id == self.Figure then 0.95 else 0.82
+		local base = if slot.id == S.State.Me.id then 0.86 elseif slot.id == self.Figure then 0.8 else 0.7
 		slot.rig:SetGlow(math.min(1, base + slot.glow))
 	end
 
@@ -13265,9 +13320,10 @@ function Lobby:_people(dt)
 			cframes[index] = CFrame.new(CENTRE - Vector3.new(0, 40, 0))
 		end
 	end
-	if mine and marks[1].Color ~= Palette.Get(mine.colour) then
+	local tone = mine and Palette.Echo(mine.colour, 0.3):Lerp(Color3.new(), 0.55)
+	if mine and marks[1].Color ~= tone then
 		for _, mark in marks do
-			mark.Color = Palette.Get(mine.colour)
+			mark.Color = tone
 		end
 	end
 	workspace:BulkMoveTo(list, cframes, Enum.BulkMoveMode.FireCFrameChanged)
@@ -13306,6 +13362,24 @@ function Lobby:Step(dt)
 		frames[index] = CFrame.new(base.X + X[index], base.Y + Y[index], base.Z + Z[index])
 	end
 	workspace:BulkMoveTo(grains, frames, Enum.BulkMoveMode.FireCFrameChanged)
+
+	-- A wave from the plate shows the room, and everybody standing in it, then takes them away again.
+	if clock >= nextWave then
+		nextWave = clock + (if self.Digit then 1 else 4.6)
+		S.Echo:Sound(CENTRE + Vector3.new(0, 1.7, 0), 34, 0, PLATE)
+		flash, flashColor = math.max(flash, 0.5), Palette.Wave
+		for _, slot in slots do
+			slot.glow = math.max(slot.glow, 0.6)
+		end
+	end
+	-- The lamp is on its way out.
+	if clock >= nextFault then
+		nextFault = clock + rng:NextNumber(2.5, 9)
+		faulty = rng:NextNumber(0.12, 0.5)
+	end
+	faulty = math.max(0, faulty - dt)
+	local lamp = if faulty > 0 and not S.State.Settings.reducedFlash then (if math.noise(clock * 23, 4) > 0 then 0.2 else 1) else 1
+	set.Lamp.Brightness = 1.5 * lamp
 
 	flash = math.max(flash - dt * 1.6, 0)
 	local soft = if S.State.Settings.reducedFlash then 0.3 else 1
@@ -13396,7 +13470,7 @@ function Phantoms.Outline(rig, color: Color3?): Highlight
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.FillColor = Color3.new()
 	highlight.FillTransparency = 0.35
-	highlight.OutlineColor = color or Palette.Get(rig.Colour)
+	highlight.OutlineColor = color or Palette.Echo(rig.Colour, 0.3)
 	highlight.Adornee = rig.Model
 	highlight.Parent = rig.Model
 	return highlight
@@ -13445,7 +13519,7 @@ function Phantoms:Flash(position: Vector3, yaw: number, stance: number?, colour:
 		rig._actTime = 0.17
 	end
 	rig:Pose(CFrame.new(position) * CFrame.Angles(0, yaw or 0, 0), stance, SPEEDS[stance] or 0, 0)
-	slot.highlight.OutlineColor = Palette.Get(colour)
+	slot.highlight.OutlineColor = Palette.Echo(colour, 0.3)
 	slot.highlight.OutlineTransparency = 0
 	slot.highlight.FillTransparency = 0.3
 	slot.highlight.Enabled = true
@@ -13527,12 +13601,12 @@ function Phantoms:Step(dt)
 				local fall = math.clamp((x - SOLID) / (1 - SOLID), 0, 1)
 				-- White-hot as the wave crosses it, settled a blink later, then dust.
 				local flash = if reducedFlash then 0 else math.max(0, 1 - x / 0.1) * 0.17
-				slot.rig:SetGlow((1 + flash) * (1 - fall) ^ 1.3)
+				slot.rig:SetGlow((1 + flash) * (1 - fall) ^ 1.8)
 				if fall > 0 then
 					slot.rig:Dissolve(fall)
 				end
-				slot.highlight.OutlineTransparency = fall ^ 0.6
-				slot.highlight.FillTransparency = 0.3 + 0.7 * fall
+				slot.highlight.OutlineTransparency = fall ^ 0.45
+				slot.highlight.FillTransparency = 0.05 + 0.95 * fall
 			end
 		end
 	end
@@ -14670,6 +14744,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Kit = script.Parent.Parent.World
 local Quality = require(Kit.Quality)
+local Sonar = require(Kit.Sonar)
 
 local World = {
 	Data = nil,
@@ -14689,23 +14764,23 @@ local WARMUP = 1.3
 
 -- Numbers are lerped, Color3s are blended. Dark first, lit second.
 local LIGHTING = {
-	Brightness = { 0, 2.7 },
-	Ambient = { rgb(0, 0, 0), rgb(74, 62, 58) },
-	OutdoorAmbient = { rgb(0, 0, 0), rgb(92, 74, 66) },
-	ColorShift_Top = { rgb(0, 0, 0), rgb(120, 72, 28) },
+	Brightness = { 0, 1.5 },
+	Ambient = { rgb(0, 0, 0), rgb(44, 48, 52) },
+	OutdoorAmbient = { rgb(0, 0, 0), rgb(52, 57, 62) },
+	ColorShift_Top = { rgb(0, 0, 0), rgb(10, 14, 18) },
 	EnvironmentDiffuseScale = { 0, 0.25 },
 	EnvironmentSpecularScale = { 0, 0.3 },
-	FogColor = { rgb(0, 0, 0), rgb(150, 112, 80) },
+	FogColor = { rgb(0, 0, 0), rgb(26, 30, 34) },
 	ExposureCompensation = { 0, 0.15 },
 }
 local GRADE = {
-	-- The dark is a blackboard, not a hole: every pixel is lifted by the same amount, so nothing is given away.
-	Brightness = { 0.072, 0 },
-	Contrast = { 0, 0.08 },
-	Saturation = { 0, -0.06 },
-	TintColor = { rgb(242, 255, 247), rgb(255, 242, 224) },
+	Brightness = { 0, -0.03 },
+	Contrast = { 0.1, 0.34 },
+	-- With the lights on it looks like what a security camera would have kept.
+	Saturation = { 0, -0.82 },
+	TintColor = { rgb(255, 255, 255), rgb(226, 236, 242) },
 }
-local BLOOM = { Intensity = { 0.12, 0.2 }, Size = { 14, 18 }, Threshold = { 2.4, 2 } }
+local BLOOM = { Intensity = { 0.3, 0.2 }, Size = { 18, 18 }, Threshold = { 1.7, 2 } }
 local DUSK = LIGHTING.FogColor[2]
 
 local grade, bloom, depth, rays
@@ -14729,15 +14804,15 @@ end
 
 ---------------------------------------------------------------- surfaces
 
--- Dark boxes keep a trace of their real colour, so the pulse of light from a noise has something to land on.
+-- In the dark a surface has no colour, only how much it gives back when the front lands on it.
 local function colourOf(box, lit: boolean): Color3
 	local color = box.lit or rgb(140, 136, 128)
 	if lit then
 		return color
 	end
 	local grey = (color.R + color.G + color.B) / 3
-	local bare = color:Lerp(Color3.new(grey, grey, grey * 1.06), 0.45)
-	return Color3.new(math.min(1, bare.R * 0.24), math.min(1, bare.G * 0.24), math.min(1, bare.B * 0.26))
+	local bare = color:Lerp(Color3.new(grey, grey, grey * 1.04), 1)
+	return Color3.new(bare.R * 0.42, bare.G * 0.42, bare.B * 0.44)
 end
 
 -- What the surfaces turn out to be made of once somebody finds the switch. In the dark they stay as MapKit built them.
@@ -14794,6 +14869,7 @@ function World:Load(data, folder: Instance?)
 	end
 	self.Data = data
 	self.Folder = folder
+	Sonar.SetTarget("Map", folder)
 	self.Parts = {}
 	table.clear(recolour)
 	if folder then
@@ -15410,6 +15486,7 @@ local ORDER = {
 	{ "Ghost", root.Controllers },
 	{ "Replay", root.Controllers },
 	{ "Tutorial", root.Controllers },
+	{ "Dread", root.UI },
 	{ "Hud", root.UI },
 	{ "Touch", root.UI },
 	{ "Banner", root.UI },
@@ -15615,7 +15692,7 @@ return State
 							<string name="Name">Alphabet</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	Our own chalk capitals, as strokes. Coordinates are parts of the capital height: x to the right, y down from the top.
+	Our own capitals, as strokes. Coordinates are parts of the capital height: x to the right, y down from the top.
 	Every stroke becomes a polyline, in the order a hand would write it, so a word can be drawn part way.
 	Pure data and sums: no instances, so it can be measured and tested without a screen.
 ]]
@@ -15783,8 +15860,8 @@ return Alphabet
 							<string name="Name">Banner</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	The loud moments, chalked across the dark. Every line of a banner has the same width, and the block fits inside a 9:16
-	crop of the screen because that is where clips end up. With the lights on they are written on a slip of paper instead.
+	The loud moments, scratched across the dark. Every line of a banner has the same width, and the block fits inside a 9:16
+	crop of the screen because that is where clips end up. With the lights on they sit on a black slip instead.
 	One at a time; the rest wait or go stale.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -15974,7 +16051,7 @@ function Banner:_show(entry)
 	end
 end
 
--- Chalk in the dark; ink on a slip of paper once the lights are on, because nothing pale reads against a lit floor.
+-- Straight on the dark; on a black slip once the lights are on, because nothing pale reads against a lit floor.
 function Banner:_ink(entry)
 	local paper = entry.lit == true or (S.World ~= nil and S.World.LightsOn == true)
 	if paper == self._paper then
@@ -15992,7 +16069,7 @@ function Banner:_ink(entry)
 	self.Note.TextStrokeColor3 = if paper then Theme.Color.Paper else Palette.Void
 	if entry.colour then
 		for _, grain in self._sand do
-			grain.dot.BackgroundColor3 = if paper then Palette.Get(entry.colour):Lerp(Palette.Ink, 0.35) else Palette.Get(entry.colour)
+			grain.dot.BackgroundColor3 = if paper then Palette.Get(entry.colour):Lerp(Palette.Bone, 0.35) else Palette.Get(entry.colour)
 		end
 	end
 end
@@ -16089,7 +16166,7 @@ function Banner:Step(dt)
 		return math.sin(x * math.pi) * math.sin(x * math.pi * 9) * math.sin(clock * 38) * ring
 	end)
 	local accent = entry.accent or Palette.Bone
-	self.String:SetColor(if self._paper then Theme.Color.Paper:Lerp(accent:Lerp(Palette.Ink, 0.35), alpha) else Hud.Dim(accent, alpha * 0.8))
+	self.String:SetColor(if self._paper then Theme.Color.Paper:Lerp(accent:Lerp(Palette.Bone, 0.35), alpha) else Hud.Dim(accent, alpha * 0.8))
 	if entry.colour then
 		self:_stepSand(dt, clock)
 	end
@@ -16220,7 +16297,7 @@ function Banner:_eliminated(elim)
 			lines = { line("ELIMINATED BY", Palette.Bone, 60), line(name, color, 150) },
 			accent = color,
 			note = note,
-			hold = if over then 1.1 else 2.8, -- the winner is waiting
+			hold = (if over then 1.1 else 2.8) + (if elim.cause == "Listener" then 0.9 else 0), -- the winner is waiting, but the bite covers the start
 			priority = 5,
 		})
 	elseif elim.alive == 2 and not over then
@@ -16392,9 +16469,9 @@ function Banner:_clip(clip)
 			key = "Clip",
 			clip = clip,
 			lines = {
-				line(name, Palette.Ink, 26),
-				line(final, Palette.Ink, 124, if #final > 3 then "00.0" else "0.0"),
-				line("STUDS FROM DEATH", Palette.Ink, 60),
+				line(name, Palette.Bone, 26),
+				line(final, Palette.Bone, 124, if #final > 3 then "00.0" else "0.0"),
+				line("STUDS FROM DEATH", Palette.Bone, 60),
 			},
 			accent = color,
 			place = "Low",
@@ -16418,7 +16495,7 @@ function Banner:_clip(clip)
 		self:Push({
 			key = "Clip",
 			clip = clip,
-			lines = if clip.b then { line("FINAL", Palette.Ink), line("KILL", Palette.Ink) } else { line("LAST", Palette.Ink), line("ONE OUT", Palette.Ink) },
+			lines = if clip.b then { line("FINAL", Palette.Bone), line("KILL", Palette.Bone) } else { line("LAST", Palette.Bone), line("ONE OUT", Palette.Bone) },
 			accent = color,
 			note = self:_finalNote(clip, killer),
 			place = "Low",
@@ -16549,6 +16626,185 @@ function Banner:Start()
 end
 
 return Banner
+]]></ProtectedString>
+						</Properties>
+					</Item>
+					<Item class="ModuleScript" referent="RBXEEFDD687FA7FCB409D28FA00CEF86EBA">
+						<Properties>
+							<string name="Name">Dread</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+--[[
+	Fear, as a layer over the picture and under the interface. The edges of your sight close in as the Listener comes nearer
+	and give a little on every beat of your heart; a scream leaves an after-image; and when it takes you, it takes the screen.
+	It only repeats what you can already hear, so it gives nothing away.
+]]
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Palette = require(Shared.Palette)
+local Kit = require(script.Parent.Kit)
+
+local S
+local Dread = { Biting = false }
+
+local LIVE = { Drop = true, Hunt = true, Silence = true, Overtime = true }
+local TEETH = 22
+local CLOSE, HELD, GONE = 0.2, 0.42, 0.35 -- seconds the mouth takes to shut, stays shut, and lets go
+
+function Dread:Init(services)
+	S = services
+	self._shown = Kit.Spring(0, 2, 1)
+	self._beat, self._pulse, self._flare = 0, 0, 0
+end
+
+local function edge(parent, name, anchor, size, rotation)
+	local frame = Kit.New("Frame", {
+		Name = name,
+		AnchorPoint = anchor,
+		Position = UDim2.fromScale(anchor.X, anchor.Y),
+		Size = size,
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Parent = parent,
+	})
+	local gradient = Kit.New("UIGradient", {
+		Rotation = rotation,
+		Color = ColorSequence.new(Color3.new()),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.55), NumberSequenceKeypoint.new(1, 1) }),
+		Parent = frame,
+	})
+	return { frame = frame, gradient = gradient, size = size }
+end
+
+function Dread:Start()
+	local gui, root = Kit.Screen("Dread", 5)
+	self.Gui = gui
+	self.Edges = {
+		edge(root, "Left", Vector2.new(0, 0), UDim2.fromScale(0.34, 1), 0),
+		edge(root, "Right", Vector2.new(1, 0), UDim2.fromScale(0.34, 1), 180),
+		edge(root, "Top", Vector2.new(0, 0), UDim2.fromScale(1, 0.3), 90),
+		edge(root, "Bottom", Vector2.new(0, 1), UDim2.fromScale(1, 0.3), 270),
+	}
+	self.Flare = Kit.New("Frame", { Name = "Flare", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Palette.Listener, Parent = root })
+
+	-- The horn from the inside: a black iris whose rim is the last thing you see.
+	local biteGui, bite = Kit.Screen("Bite", 40) -- over everything, the announcement of it included
+	self.BiteGui = biteGui
+	self.Black = Kit.New("Frame", { Name = "Black", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(), Parent = bite })
+	self.Mouth = Kit.New("Frame", { Name = "Mouth", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = bite })
+	self.Rim = Kit.Arc(self.Mouth, { Thickness = 5, Color = Palette.Listener, Radius = 0.5 })
+	self.Teeth = {}
+	for index = 1, TEETH do
+		local path = Instance.new("Path2D")
+		path.Thickness = 3
+		path.Color3 = Palette.Listener
+		path.Parent = self.Mouth
+		self.Teeth[index] = path
+	end
+	gui.Enabled, biteGui.Enabled = false, false
+
+	S.State.NoiseHeard:Connect(function(event)
+		if event.k == Config.Noise.Scream then
+			self._flare = 1
+		elseif event.k == Config.Noise.Elim then
+			self._pulse = 1
+		end
+	end)
+	S.State.Eliminated:Connect(function(elim)
+		if elim.id == S.State.Me.id and elim.cause == "Listener" then
+			self:Bite()
+		end
+	end)
+	S.State.RoundChanged:Connect(function(round, previous)
+		if round.phase ~= previous and not LIVE[round.phase] then
+			self:_release()
+		end
+	end)
+end
+
+function Dread:Bite()
+	self.Biting = true
+	self._bite = 0
+	self.BiteGui.Enabled = true
+	if S.Audio and S.Audio.Play then
+		S.Audio:Play("scream", { volume = 0.9, pitch = 1.25 })
+	end
+	self:_mouth(0)
+end
+
+function Dread:_release()
+	self.Biting = false
+	self._bite = nil
+	self.BiteGui.Enabled = false
+end
+
+-- `shut`: 0 wide open, 1 closed on you.
+function Dread:_mouth(shut: number)
+	local size = Kit.Viewport / Kit.Scale
+	local across = math.max(size.X, size.Y) * (1.5 - 1.42 * shut)
+	self.Mouth.Size = UDim2.fromOffset(across, across)
+	for index, path in self.Teeth do
+		local angle = (index + Kit.Hash(index) * 0.5) / TEETH * 2 * math.pi
+		local length = 0.09 + 0.2 * Kit.Hash(index * 3.3) + 0.12 * shut
+		local out, along = Vector2.new(math.cos(angle), math.sin(angle)), Vector2.new(-math.sin(angle), math.cos(angle))
+		local base, tip = out * 0.5, out * (0.5 - length) + along * (Kit.Hash(index * 7.1) - 0.5) * 0.05
+		local points = {}
+		for n, point in { base - along * 0.03, tip, base + along * 0.03 } do
+			points[n] = Path2DControlPoint.new(UDim2.fromScale(0.5 + point.X, 0.5 + point.Y))
+		end
+		path:SetControlPoints(points)
+	end
+end
+
+function Dread:_stepBite(dt)
+	if not self._bite then
+		return
+	end
+	self._bite += dt
+	local t = self._bite
+	if t >= CLOSE + HELD + GONE then
+		self:_release()
+		return
+	end
+	local calm = Kit.ReducedFlash
+	self.Mouth.Visible = not calm and t < CLOSE + 0.05
+	if self.Mouth.Visible then
+		self:_mouth(math.min(1, t / CLOSE) ^ 2)
+	end
+	self.Black.BackgroundTransparency = if t < CLOSE
+		then 1 - 0.9 * (t / CLOSE) ^ (if calm then 1 else 3)
+		else math.clamp((t - CLOSE - HELD) / GONE, 0, 1)
+end
+
+function Dread:Step(dt)
+	self:_stepBite(dt)
+	local me = S.State.Me.state
+	local wanted = me == "Tutorial" or (me == "Alive" and LIVE[S.State.Round.phase] == true)
+	self._shown.Target = if wanted then 1 else 0
+	local shown = math.clamp(self._shown:Step(dt), 0, 1)
+	self.Gui.Enabled = shown > 0.01
+	if not self.Gui.Enabled then
+		return
+	end
+	local near = S.Listener and S.Listener.Proximity
+	near = if type(near) == "number" then math.clamp(near, 0, 1) else 0
+	self._beat += dt * (0.9 + near * 1.7)
+	if self._beat >= 1 then
+		self._beat %= 1
+		self._pulse = math.max(self._pulse, near)
+	end
+	self._pulse *= math.exp(-dt * 5)
+	self._flare *= math.exp(-dt * 6)
+	-- The dark comes in to about half way. Further, and it would be hiding things you have a right to see.
+	local reach = 0.72 + 0.62 * near + 0.16 * self._pulse
+	for index, entry in self.Edges do
+		local size = entry.size
+		entry.frame.Size = if index <= 2 then UDim2.fromScale(size.X.Scale * reach, 1) else UDim2.fromScale(1, size.Y.Scale * reach)
+		entry.frame.BackgroundTransparency = 1 - shown * (0.62 + 0.36 * near)
+	end
+	self.Flare.BackgroundTransparency = 1 - self._flare * (if Kit.ReducedFlash then 0.05 else 0.24)
+end
+
+return Dread
 ]]></ProtectedString>
 						</Properties>
 					</Item>
@@ -16968,7 +17224,7 @@ return GhostHud
 							<string name="Name">Hud</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	What a living player sees: a chalk line that your own noise shakes, a tally of the living at the top, a ring for the
+	What a living player sees: a line that your own noise shakes, a tally of the living at the top, a ring for the
 	thing you carry, and a clock. Path2D has no transparency, so lines fade by darkening towards the board.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -17201,7 +17457,7 @@ function Hud:_stepStrings(dt)
 		local angle = entry.swing:Step(dt)
 		entry.pivot.Visible = length > 0.5
 		if entry.pivot.Visible then
-			local color = Palette.Get(entry.colour)
+			local color = Palette.Echo(entry.colour, 0.25)
 			entry.pivot.Size = UDim2.fromOffset(4, length * 2)
 			entry.pivot.Position = UDim2.fromOffset(x, TALLY * k)
 			entry.pivot.Rotation = math.clamp(angle + entry.lean, -48, 48)
@@ -17219,7 +17475,7 @@ function Hud:_stepStrings(dt)
 				entry.shard.Size = UDim2.fromOffset(3.5 * k, entry.fallLength)
 				entry.shard.Position = UDim2.fromOffset(x + entry.drift * t, (TALLY + 5) * k + entry.fallLength / 2 + 420 * t * t)
 				entry.shard.Rotation = entry.spin * t
-				entry.shard.BackgroundColor3 = Palette.Get(entry.colour)
+				entry.shard.BackgroundColor3 = Palette.Echo(entry.colour, 0.25)
 				entry.shard.BackgroundTransparency = math.clamp(t / 1.1, 0, 1) ^ 2
 			end
 		else
@@ -18028,7 +18284,7 @@ return Hud
 							<string name="Name">Kit</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	The interface kit. Everything on screen is one of a few things you can do with a stick of chalk: write a word,
+	The interface kit. Everything on screen is one of a few marks on the dark: scratch a word,
 	rule a line, drag a ring, rub a block, shake sand into a figure. Colours, fonts and sizes come from Theme.
 ]]
 local GuiService = game:GetService("GuiService")
@@ -18044,8 +18300,6 @@ local Theme = require(script.Parent.Theme)
 
 local Kit = {}
 
-Kit.Hand = Theme.Hand
-Kit.Print = Theme.Print
 
 Kit.Base = Vector2.new(1280, 720) -- the canvas every offset is designed against
 Kit.Scale = 1
@@ -18053,6 +18307,8 @@ Kit.Compact = false -- true on phone-sized screens
 Kit.Viewport = Kit.Base
 Kit.Resized = Signal.new() -- (viewport, scale)
 Kit.ReducedFlash = false
+
+Kit.Pressed = nil -- where the last button was pressed, in canvas units: the next page arrives from there
 
 local steppers = {}
 local screens = {}
@@ -18164,7 +18420,7 @@ end
 
 function Kit.Text(props)
 	local defaults = {
-		FontFace = Theme.Hand,
+		FontFace = Theme.Text,
 		TextColor3 = Theme.Color.Text,
 		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -18221,8 +18477,9 @@ function Spring:Kick(velocity: number)
 end
 
 --[[
-	Chalk lettering. A word is written with Alphabet's strokes, and a stroke is a bundle of dry streaks side by side: solid in
-	the middle, faint and broken at the edges. Still until something shakes it, so a page of headlines costs nothing.
+	Scratched lettering. A word is made of Alphabet's strokes, and a stroke is a bundle of scratches side by side: solid in the
+	middle, faint and broken at the edges, a few running on past where they should have stopped. A flash passes through it when
+	it arrives, and again whenever :Pulse() is called. Still until something shakes it, so a page of headlines costs nothing.
 	options: Text, Cap (capital height in pixels), Color, Ground (what is behind it), Position, AnchorPoint, ZIndex, LayoutOrder,
 	Weight, Amp (resting shake in pixels)
 ]]
@@ -18271,9 +18528,10 @@ local function streaks(count: number, seed: number)
 		local rim = count > 3 and (index == 1 or index == count)
 		out[index] = {
 			across = across,
-			from = if rim then a * 0.3 else a * 0.035,
-			to = if rim then 1 - b * 0.35 else 1 - b * 0.035,
-			fade = if rim then 0.3 + c * 0.25 else c * 0.2 + edge * 0.08,
+			from = if rim then a * 0.42 else a * 0.05,
+			to = if rim then 1 - b * 0.45 else 1 - b * 0.05,
+			past = if a > 0.6 then 0.04 + c * 0.09 else 0, -- how far it overshoots, in capital heights
+			fade = if rim then 0.5 + c * 0.3 else c * 0.34 + edge * 0.12,
 		}
 	end
 	return out
@@ -18304,7 +18562,7 @@ function Lettering:_layout()
 	for index, stroke in strokes do
 		-- No two letters sit quite level.
 		local seed = stroke.letter * 7.3 + #self.Text
-		local lean = (hash(seed) - 0.5) * 0.05
+		local lean = (hash(seed) - 0.5) * 0.09
 		local lift = (hash(seed + 3) - 0.5) * 0.045 * cap
 		local points = stroke.points
 		local whole = #points / 2
@@ -18326,6 +18584,7 @@ function Lettering:_layout()
 		end
 		stroke.normals, stroke.length, stroke.starts = normals, length, total
 		stroke.streaks = streaks(count, seed + index * 1.3)
+		stroke.at = points[1] / math.max(self.Width, 1)
 		total += length
 		local paths = self._pool[index]
 		if not paths then
@@ -18357,10 +18616,21 @@ function Lettering:_layout()
 	self:_draw(0)
 end
 
+local WHITE = Color3.new(1, 1, 1)
+
+-- At rest a word is dimmer than its colour. Behind the front it burns, and cools.
 function Lettering:_paint()
+	local front = self._front
 	for _, stroke in self._strokes do
+		local heat = 0
+		if front then
+			local behind = front - stroke.at
+			heat = if behind >= 0 then math.exp(-behind * 4.2) else 0
+		end
+		local rest = self.Color:Lerp(self.Ground, 0.2 * (1 - heat))
+		local color = rest:Lerp(WHITE, heat * 0.75)
 		for index, streak in stroke.streaks do
-			stroke.paths[index].Color3 = self.Color:Lerp(self.Ground, streak.fade)
+			stroke.paths[index].Color3 = color:Lerp(self.Ground, streak.fade * (1 - 0.6 * heat))
 		end
 	end
 	if self._label then
@@ -18369,7 +18639,7 @@ function Lettering:_paint()
 end
 
 -- Draws one streak from `from` to `to`, both parts of the stroke's length.
-local function drag(path, stroke, across: number, from: number, to: number, amp: number, seed: number)
+local function drag(path, stroke, across: number, from: number, to: number, amp: number, seed: number, past: number)
 	local points, normals = stroke.points, stroke.normals
 	local whole = #points / 2
 	local control = {}
@@ -18391,6 +18661,13 @@ local function drag(path, stroke, across: number, from: number, to: number, amp:
 		put(at)
 	end
 	put(last)
+	if past > 0 then
+		local a, b = points[whole * 2 - 3], points[whole * 2 - 2]
+		local dx, dy = points[whole * 2 - 1] - a, points[whole * 2] - b
+		local size = math.max(math.sqrt(dx * dx + dy * dy), 1e-3)
+		local stop = control[#control].Position
+		table.insert(control, Path2DControlPoint.new(stop + UDim2.fromOffset(dx / size * past, dy / size * past)))
+	end
 	path:SetControlPoints(control)
 end
 
@@ -18410,7 +18687,7 @@ function Lettering:_draw(amp: number)
 			local visible = to > streak.from + 0.01
 			path.Visible = visible
 			if visible then
-				drag(path, stroke, streak.across * spread, streak.from, to, amp, seed)
+				drag(path, stroke, streak.across * spread, streak.from, to, amp, seed, if shown >= 1 then streak.past * self.Cap else 0)
 			end
 		end
 	end
@@ -18423,10 +18700,19 @@ function Lettering:_step(dt)
 	if self._writing then
 		self._writing += dt
 		self._to = math.clamp(self._writing / self._writeTime, 0, 1)
+		self._front = self._to
 		if self._to >= 1 then
 			self._writing = nil
+			self._pace = 1 / self._writeTime
 		end
+		self:_paint()
 		self:_draw(0)
+	elseif self._front then
+		self._front += dt * math.min(self._pace, 1.6)
+		if self._front > 2.2 then
+			self._front = nil
+		end
+		self:_paint()
 	end
 	self._kick *= math.exp(-dt * 5)
 	local amp = math.min(self.Amp + self._kick * (if Kit.ReducedFlash then 0.25 else 1), self.Cap * 0.09)
@@ -18450,14 +18736,22 @@ end
 function Lettering:Write(seconds: number?, delay: number?)
 	self._from = 0
 	if Kit.ReducedFlash then
-		self._to, self._writing = 1, nil
+		self._to, self._writing, self._front = 1, nil, nil
+		self:_paint()
 	else
 		self._writing, self._writeTime, self._to = -(delay or 0), seconds or Theme.Motion.Write, 0
 	end
 	self:_draw(0)
 end
 
--- How much an eraser has taken off, from the left: 0 none, 1 all.
+-- Sends a flash through the word without moving it.
+function Lettering:Pulse(seconds: number?)
+	if not self._writing and not Kit.ReducedFlash then
+		self._front, self._pace = 0, 1 / (seconds or 0.9)
+	end
+end
+
+-- How much the dark has taken, from the left: 0 none, 1 all.
 function Lettering:Wipe(amount: number)
 	if amount ~= self._from then
 		self._from = amount
@@ -18654,7 +18948,7 @@ end
 
 --[[
 	A word you can press. Kind "Word" (the default) and "Tab" have a line underneath that shakes on hover or selection; a tab
-	keeps its line while chosen. Kind "Primary" is a block rubbed with the side of the chalk, and is what the screen is for.
+	keeps its line while chosen. Kind "Primary" is a block scraped white, and is what the screen is for.
 	Works with mouse, touch and gamepad selection. Presses sink a little and come back.
 ]]
 function Kit.WordButton(parent: Instance, options)
@@ -18676,14 +18970,14 @@ function Kit.WordButton(parent: Instance, options)
 	local label = Kit.Text({
 		Text = options.Text,
 		TextSize = size,
-		TextColor3 = if primary then options.LabelColor or Theme.Color.OnChalk else options.Color or Theme.Color.Text,
+		TextColor3 = if primary then options.LabelColor or Theme.Color.OnBlock else options.Color or Theme.Color.Text,
 		TextXAlignment = if primary then Enum.TextXAlignment.Center else options.Align or Enum.TextXAlignment.Left,
 		Size = if primary then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 1, -6),
 		ZIndex = 3,
 		Parent = button,
 	})
 	local accent = options.Accent or Theme.Color.Text
-	local onBlock = options.LabelColor or Theme.Color.OnChalk
+	local onBlock = options.LabelColor or Theme.Color.OnBlock
 	-- The block is a few broad strokes laid side by side, so its ends are ragged.
 	local rubbed = {}
 	if primary then
@@ -18755,6 +19049,7 @@ function Kit.WordButton(parent: Instance, options)
 		if self.Enabled then
 			energy = 1.6
 			press = 1
+			Kit.Pressed = (button.AbsolutePosition + button.AbsoluteSize / 2) / Kit.Scale
 			self.Pressed:Fire()
 		end
 	end)
@@ -18882,7 +19177,7 @@ return Kit
 							<string name="Name">Menu</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	The left half of the lobby: when the dark comes, a list of words, and the name of the game chalked underneath.
+	The left half of the lobby: when the dark comes, a list of words, and the name of the game scratched underneath.
 	Screens are a board pulled down over all of it, built on opening and destroyed on closing.
 ]]
 local GuiService = game:GetService("GuiService")
@@ -18936,6 +19231,7 @@ local aside -- coins and level, shared by the front page and the screens
 local page, pageMaid, handle -- the open screen
 local invitable = nil -- nil while asking
 local lastTick = 0
+local nextPulse = 0
 
 function Menu:Init(services)
 	S = services
@@ -19219,14 +19515,14 @@ local function buildHome()
 		listBottom = listTop + perColumn * pitch
 		local wordX = L.X + L.Pick(30, 0)
 
-		-- A margin line, like the one in an exercise book, and a stick of your own chalk that points at the live word.
+		-- A margin line, like the one in an exercise book, and a mark that points at the live word.
 		if not L.Compact then
 			Kit.Rule(frame, { Name = "Margin", Vertical = true, Width = perColumn * pitch - 6, Position = UDim2.fromOffset(L.X + 6, listTop) })
 			parts.needle = Kit.Line({
 				Name = "Needle",
 				Position = UDim2.fromOffset(L.X - 14, listTop + pitch * 0.5 - 3),
 				Size = UDim2.fromOffset(30, 6),
-				BackgroundColor3 = Palette.Get(S.State.Me.colour),
+				BackgroundColor3 = Theme.Color.Text,
 				ZIndex = 3,
 				Parent = frame,
 			})
@@ -19244,7 +19540,7 @@ local function buildHome()
 				Width = L.Pick(178, 236),
 				Height = pitch,
 				Position = UDim2.fromOffset(x, y),
-				Accent = Palette.Get(S.State.Me.colour),
+				Accent = Theme.Color.Text,
 			})
 			parts.buttons[index] = button
 			parts.notes[index] = Kit.Text({
@@ -19345,6 +19641,9 @@ local function buildHome()
 	homeMaid:Give(S.State.LobbyPing:Connect(function(id)
 		parts.mark1:Kick(20)
 		parts.mark2:Kick(34)
+		parts.mark1.Lettering:Pulse(0.5)
+		parts.mark2.Lettering:Pulse(0.7)
+		Fx.Wave(frame, Vector2.new(L.W * 0.68, L.H * 0.55))
 		if parts.Pinged then
 			parts:Pinged(id)
 		end
@@ -19404,7 +19703,7 @@ local function refreshAside()
 		aside.coins.Text = Fx.Commas(profile.coins or 0) .. (if profile.coins == 1 then " coin" else " coins")
 		aside.level.Text = ("level %d"):format(level)
 		aside.bar.Size = UDim2.new(math.clamp(into / math.max(1, need), 0, 1), 0, 0, 3)
-		aside.bar.BackgroundColor3 = Palette.Get(S.State.Me.colour)
+		aside.bar.BackgroundColor3 = Theme.Color.Text
 	end
 end
 
@@ -19426,7 +19725,7 @@ function Menu:Refresh()
 		local rule = Modifiers.Resolve(round.modifier)
 		home.rule.Text = ("This week: %s. %s"):format(rule.name, rule.blurb)
 		if home.needle then
-			home.needle.BackgroundColor3 = Palette.Get(S.State.Me.colour)
+			home.needle.BackgroundColor3 = Theme.Color.Text
 		end
 	end
 end
@@ -19479,7 +19778,7 @@ function Menu:Open(id: string)
 		Cap = L.Pick(56, 56),
 		Position = UDim2.fromOffset(L.HeadX, L.Pick(88, 48)),
 	})
-	title:Write()
+	title:Write(0.6, 0.1)
 	Fx.SandLine(content, {
 		Position = UDim2.fromOffset(L.HeadX, L.Pick(126, 84)),
 		Width = L.Pick(L.Right - L.HeadX, L.W * 0.62 - L.HeadX),
@@ -19492,7 +19791,7 @@ function Menu:Open(id: string)
 		Width = L.Pick(70, 120),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(L.X, L.H - L.Pick(L.Touch + 20, L.Touch + 14)),
-		Accent = Palette.Get(S.State.Me.colour),
+		Accent = Theme.Color.Text,
 	})
 	back.Pressed:Connect(function()
 		self:Back()
@@ -19522,6 +19821,7 @@ function Menu:Open(id: string)
 	handle = result
 	Fx.Sound("Open")
 	Fx.Settle(content)
+	Fx.Wave(page, Kit.Pressed or Vector2.new(0, L.H))
 	focusOn(handle.Focus or back.Instance)
 end
 
@@ -19750,6 +20050,12 @@ function Menu:Step()
 	if home.status.Text ~= status then
 		home.status.Text = status
 	end
+	-- Every few seconds something goes through the name of the game.
+	if os.clock() >= nextPulse then
+		nextPulse = os.clock() + 4.6
+		home.mark1.Lettering:Pulse(0.8)
+		home.mark2.Lettering:Pulse(1.1)
+	end
 	-- The last five seconds hit the wordmark harder each time, in step with the plate.
 	if round.phase == "Lobby" then
 		local second = math.ceil((round.endsAt or 0) - now)
@@ -19773,7 +20079,7 @@ return Menu
 						<Properties>
 							<string name="Name">Results</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- What the round came to: a school report on paper, marked in red pen, and your place in class chalked up beside it.
+-- What the round came to: a school report, and your place in class scratched up beside it.
 local GuiService = game:GetService("GuiService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -19876,8 +20182,8 @@ local function build(settled: boolean)
 	local won = place == 1
 	local heard = not won and death and death.cause == "Listener"
 	local mine = Palette.Get(S.State.Me.colour)
-	local chalk = if won then mine elseif heard then Palette.Listener else Theme.Color.Text
-	local inked = Fx.Mix(mine, Palette.Ink, 0.42) -- chalk colours are too pale for paper
+	local tone = if heard then Palette.Listener else Theme.Color.Text
+	local inked = Fx.Mix(mine, Palette.Bone, 0.35)
 
 	local frame = Kit.New("Frame", { Name = "Results", Size = UDim2.fromScale(1, 1), Parent = root })
 	view = { frame = frame, L = L, lines = {} }
@@ -19895,7 +20201,7 @@ local function build(settled: boolean)
 		ZIndex = 0,
 		Parent = frame,
 	})
-	Kit.New("Frame", { Name = "Margin", Position = UDim2.fromOffset(pad - 14, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundTransparency = 0.55, BackgroundColor3 = Theme.Color.Pen, Parent = paper })
+	Kit.New("Frame", { Name = "Margin", Position = UDim2.fromOffset(pad - 14, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundTransparency = 0, BackgroundColor3 = Theme.Color.PaperRule, Parent = paper })
 
 	-- Your place in class, on the board beside the paper.
 	local boardFrom = paperX + width + pad * 2
@@ -19908,7 +20214,7 @@ local function build(settled: boolean)
 		Weight = 0.085,
 		Position = UDim2.new(),
 		Amp = if heard then 3 else 0,
-		Color = chalk,
+		Color = tone,
 	})
 	view.numeral = numeral
 	numeral:Place(UDim2.fromOffset(middle - numeral.Width * 0.5 - L.Pick(24, 30), L.H * 0.5))
@@ -19917,7 +20223,7 @@ local function build(settled: boolean)
 		Text = Results.Suffix(place),
 		Cap = L.Pick(54, 60),
 		Position = UDim2.fromOffset(shoulder, L.H * 0.5 - numeral.Cap * 0.5 + L.Pick(27, 30)),
-		Color = chalk,
+		Color = tone,
 	})
 	Kit.Text({
 		Name = "Heading",
@@ -19952,7 +20258,6 @@ local function build(settled: boolean)
 		for index, text in { "SCHOOL REPORT", "ROUND " .. tostring(S.State.Round.round or 1) } do
 			Kit.Text({
 				Name = "Printed" .. index,
-				FontFace = Kit.Print,
 				Text = text,
 				TextSize = 16,
 				TextColor3 = Theme.Color.PaperMuted,
@@ -19969,7 +20274,7 @@ local function build(settled: boolean)
 		Cap = L.Pick(38, 42),
 		Width = left + width - headX,
 		Position = UDim2.fromOffset(headX, L.Pick(92, 48)),
-		Color = Theme.Color.Pen,
+		Color = if heard then Theme.Color.Pen else Theme.Color.Text,
 		Ground = Theme.Color.Paper,
 		Weight = 0.105,
 	})
@@ -19992,7 +20297,7 @@ local function build(settled: boolean)
 	end
 	if result.winner then
 		local colour = math.max(1, result.winnerColour or 1)
-		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = colour, Color = Fx.Mix(Palette.Get(colour), Palette.Ink, 0.42) })
+		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = colour, Color = Fx.Mix(Palette.Get(colour), Palette.Bone, 0.2) })
 	end
 	Kit.Text({
 		Text = line,
@@ -20376,7 +20681,6 @@ return Results
 								<ProtectedString name="Source"><![CDATA[--!nonstrict
 -- Who wins the most. First place is enormous, and everybody after it matters less, visibly.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Kit = require(script.Parent.Parent.Kit)
 local Theme = require(script.Parent.Parent.Theme)
@@ -20421,7 +20725,7 @@ end
 
 function Boards.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local tint = Palette.Get(State.Me.colour)
+	local tint = Theme.Color.Text
 	local which
 	local asked = 0
 
@@ -20667,7 +20971,6 @@ return Boards
 								<ProtectedString name="Source"><![CDATA[--!nonstrict
 -- Today's three detentions typed out like a report, the lifetime record, and a strip of badges.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Challenges = require(Shared.Challenges)
 local Progression = require(Shared.Progression)
 local Kit = require(script.Parent.Parent.Kit)
@@ -20705,7 +21008,7 @@ local RECORD = {
 
 function Contracts.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local colour = Palette.Get(State.Me.colour)
+	local colour = Theme.Color.Text
 	local width = L.Pick(L.W * 0.56, L.Right - L.X)
 	local top = L.Pick(146, 104)
 
@@ -21053,64 +21356,62 @@ function Headline:SetColor(color: Color3)
 end
 
 --[[
-	The surface behind a page: slate, the cloudy sweeps an eraser leaves, and the wooden rail with the chalk on it.
-	Everything on it is a still frame.
+	The dark behind a page, with the last of an echo standing in it: arcs round the corner the page was opened from, so faint
+	that they are felt more than seen.
 ]]
 function Fx.Board(parent: Instance, L)
 	local board = Kit.New("Frame", {
 		Name = "Board",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Theme.Color.Surface,
-		BackgroundTransparency = 0.03,
+		BackgroundTransparency = 0.05,
 		ZIndex = 0,
 		Parent = parent,
 	})
-	for index = 1, 6 do
-		local sweep = Kit.New("Frame", {
-			Name = "Sweep",
+	for index = 1, 5 do
+		local across = L.H * (0.7 + index * 0.62)
+		local ring = Kit.New("Frame", {
+			Name = "Echo",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.08 + Fx.Hash(index * 3) * 0.9, 0.1 + Fx.Hash(index * 7) * 0.75),
-			Size = UDim2.fromOffset(L.W * (0.45 + Fx.Hash(index) * 0.4), L.Pick(70, 90)),
-			Rotation = -9 + Fx.Hash(index * 5) * 14,
-			BackgroundTransparency = 0,
-			BackgroundColor3 = Theme.Color.Text,
+			Position = UDim2.fromScale(1, 1),
+			Size = UDim2.fromOffset(across, across),
 			ZIndex = 0,
 			Parent = board,
 		})
-		Kit.New("UIGradient", {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.3, 0.978),
-				NumberSequenceKeypoint.new(0.6, 0.986),
-				NumberSequenceKeypoint.new(0.8, 0.976),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-			Parent = sweep,
-		})
-	end
-	local height = L.Pick(11, 12)
-	local rail = Kit.New("Frame", {
-		Name = "Rail",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, height),
-		BackgroundTransparency = 0,
-		BackgroundColor3 = Theme.Color.Rail,
-		Parent = board,
-	})
-	Kit.New("Frame", { Name = "Lip", Size = UDim2.new(1, 0, 0, 2), BackgroundTransparency = 0, BackgroundColor3 = Theme.Color.Rail:Lerp(Theme.Color.Text, 0.35), Parent = rail })
-	for index, stick in { { 0.71, 58, 6 }, { 0.765, 34, 3 }, { 0.83, 46, 5 }, { 0.9, 22, 7 } } do
-		Kit.New("Frame", {
-			Name = "Stick" .. index,
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(stick[1], 0),
-			Size = UDim2.fromOffset(stick[2], 7),
-			BackgroundTransparency = 0,
-			BackgroundColor3 = Palette.Get(stick[3]):Lerp(Theme.Color.Surface, 0.18),
-			Parent = rail,
-		})
+		Kit.Arc(ring, { Thickness = 1.5, Color = Theme.Color.Surface:Lerp(Theme.Color.Text, 0.11 - index * 0.016), From = 0.74, To = 1.01 })
 	end
 	return board
+end
+
+-- A front crossing the page from `from` (canvas units): one ring and its fainter follower.
+local REACH = 1.15 -- seconds to cross a whole screen
+function Fx.Wave(parent: Instance, from: Vector2)
+	if Kit.ReducedFlash then
+		return
+	end
+	local size = Kit.Viewport / Kit.Scale
+	local far = size.Magnitude
+	local rings = {}
+	for index = 1, 2 do
+		local frame = Kit.New("Frame", { Name = "Wave", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(from.X, from.Y), ZIndex = 15, Parent = parent })
+		rings[index] = { frame = frame, arc = Kit.Arc(frame, { Thickness = if index == 1 then 3 else 1.5 }) }
+	end
+	local clock, stop = 0, nil
+	stop = Kit.OnStep(rings[1].frame, function(dt)
+		clock += dt
+		for index, ring in rings do
+			local t = math.max(0, clock - (index - 1) * 0.07) / REACH
+			ring.frame.Visible = t > 0 and t < 1
+			ring.frame.Size = UDim2.fromOffset(t * far * 2, t * far * 2)
+			ring.arc.Path.Color3 = Theme.Color.Surface:Lerp(Palette.Wave, math.max(0, 1 - t * 1.3) ^ 1.6 * (if index == 1 then 0.8 else 0.4))
+		end
+		if clock > REACH + 0.1 then
+			stop()
+			for _, ring in rings do
+				ring.frame:Destroy()
+			end
+		end
+	end)
 end
 
 --[[
@@ -21224,19 +21525,24 @@ function Fx.Grains(parent: Instance, options)
 end
 
 --[[
-	Arrival: the page is written from the top down, a block at a time, the way it would go up on a board.
+	Arrival: a front crosses the page from wherever you pressed, and each block is there once it has gone over it.
 	Blocks wait far off to the left instead of being hidden, so a screen may toggle Visible whenever it likes.
 ]]
 function Fx.Settle(frame: Instance, done)
 	local blocks = {}
 	local height = Kit.Viewport.Y / Kit.Scale
-	local spread = if Kit.ReducedFlash then 0 else 0.26
+	local width = Kit.Viewport.X / Kit.Scale
+	local spread = if Kit.ReducedFlash then 0 else 0.62
+	local from = Kit.Pressed or Vector2.new(0, height)
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
 			table.insert(blocks, {
 				object = child,
 				rest = child.Position,
-				delay = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1) * spread,
+				delay = math.clamp((Vector2.new(
+					math.clamp(from.X, child.AbsolutePosition.X / Kit.Scale, (child.AbsolutePosition.X + child.AbsoluteSize.X) / Kit.Scale),
+					math.clamp(from.Y, child.AbsolutePosition.Y / Kit.Scale, (child.AbsolutePosition.Y + child.AbsoluteSize.Y) / Kit.Scale)
+				) - from).Magnitude / Vector2.new(width, height).Magnitude, 0, 1) * spread,
 				out = true,
 			})
 			child.Position = child.Position - UDim2.fromOffset(6000, 0)
@@ -21457,7 +21763,7 @@ function Locker.Open(ctx)
 			Width = tabWidth - L.Pick(18, 30),
 			Height = L.Touch,
 			Position = UDim2.fromOffset(L.X + (index - 1) * tabWidth, L.Pick(144, 108)),
-			Accent = Palette.Get(colour),
+			Accent = Theme.Color.Text,
 		})
 		tabs[name] = tab
 	end
@@ -21522,7 +21828,7 @@ function Locker.Open(ctx)
 		Width = L.Pick(270, 420),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(0, L.Pick(148, 150)),
-		Accent = Palette.Get(colour),
+		Accent = Theme.Color.Text,
 	})
 	local status = Kit.Text({
 		TextSize = L.Small,
@@ -21798,7 +22104,7 @@ function Locker.Open(ctx)
 			Align = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromOffset(L.Right - (#offers - index) * L.Pick(150, 250), L.Pick(144, 108)),
-			Accent = Palette.Get(colour),
+			Accent = Theme.Color.Text,
 		})
 		buy.Pressed:Connect(function()
 			Net.Fire("Act", "BuyCoins", amount)
@@ -21824,7 +22130,6 @@ return Locker
 								<ProtectedString name="Source"><![CDATA[--!nonstrict
 -- The season as one long recording. The part you have played glows; the rest is waiting to be heard.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Cosmetics = require(Shared.Cosmetics)
 local Progression = require(Shared.Progression)
@@ -21864,7 +22169,7 @@ end
 
 function Season.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local tint = Palette.Get(State.Me.colour)
+	local tint = Theme.Color.Text
 	local tiers = Progression.Season.tiers
 	local function season()
 		return State.Profile and State.Profile.season
@@ -21982,7 +22287,7 @@ function Season.Open(ctx)
 			})
 			for index, track in { "free", "premium" } do
 				cell[track] = Kit.Text({
-					TextSize = L.Pick(24, 37),
+					TextSize = L.Pick(21, 32),
 					TextWrapped = true,
 					TextYAlignment = if index == 1 then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Top,
 					Position = UDim2.fromOffset(4, if index == 1 then 0 else middle + reach + 4),
@@ -22101,8 +22406,6 @@ return Season
 								<string name="Name">Settings</string>
 								<ProtectedString name="Source"><![CDATA[--!nonstrict
 -- Settings as an instrument panel of strings. Everything changes at once; the server hears about it when you let go.
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
 local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
@@ -22128,7 +22431,7 @@ local ROWS = {
 
 function Settings.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local tint = Palette.Get(State.Me.colour)
+	local tint = Theme.Color.Text
 	local top = L.Pick(144, 106)
 	local width = L.Pick(L.W * 0.76, L.Right - L.X)
 	local first, sigils
@@ -22897,26 +23200,24 @@ local Palette = require(Shared.Palette)
 
 local Theme = {}
 
--- Two families. Headlines use neither: they are written with Alphabet.
-Theme.Hand = Font.new("rbxasset://fonts/families/PatrickHand.json")
-Theme.Print = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
-Theme.CapHeight = 0.496 -- capital height of Hand as a part of TextSize
+-- One family, plain and cold. Headlines do not use it: they are scratched with Alphabet.
+Theme.Text = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.SemiBold)
+Theme.CapHeight = 0.455 -- its capital height as a part of TextSize
 
 Theme.Color = {
 	Surface = Palette.Board,
 	Text = Palette.Bone,
 	Muted = Palette.Ash,
 	Rule = Palette.Soot,
-	OnChalk = Palette.Ink, -- text on a primary button
+	OnBlock = Palette.Ink, -- text on a primary button
 	Paper = Palette.Paper,
-	PaperText = Palette.Ink,
+	PaperText = Palette.Bone,
 	PaperMuted = Palette.PaperAsh,
 	PaperRule = Palette.PaperRule,
 	Pen = Palette.Listener,
 	Currency = Palette.Gilt,
 	Premium = Palette.Gilt,
 	Danger = Palette.Hazard,
-	Rail = Palette.Wood,
 }
 
 -- Text sizes in design units: { on a desk, on a phone }. A phone's canvas is about half scale, hence the jump.
@@ -22931,16 +23232,16 @@ Theme.Type = {
 Theme.Space = { Margin = 40, MarginCompact = 96, Gap = 12, Touch = 44 }
 
 Theme.Stroke = {
-	Weight = 0.1, -- of the letter height
+	Weight = 0.082, -- of the letter height
 	Thinnest = 1.6,
 	Rule = 2,
-	Crooked = 0.9, -- pixels a "straight" line wanders
+	Crooked = 0.5, -- pixels a "straight" line wanders
 }
 
 Theme.Motion = {
 	Write = 0.42, -- seconds to write a headline
 	Wipe = 0.24,
-	Boil = 12, -- frames a second while the chalk is shaking
+	Boil = 12, -- frames a second while a word is shaking
 	Press = 9,
 }
 
@@ -23519,7 +23820,7 @@ function Marks.Footprint(position: Vector3, yaw: number, style: string?, colour:
 	slot.born = clock
 	slot.level = 0
 	slot.first = 4 + math.floor((1 - math.clamp(strength, 0, 1)) * 5)
-	slot.ramp = Ramp.Get(colour, 1)
+	slot.ramp = Ramp.Mark(colour)
 	slot.used = #layout
 	for index, piece in slot.pieces do
 		local shape = layout[index]
@@ -23756,9 +24057,9 @@ end
 
 local E = Config.Echo
 local TIERS = {
-	{ name = "Low", edges = E.PoolLow, rings = E.RingsLow, lights = 2, shadows = 0, prints = 8, shards = 12, phantoms = 4, strings = 20, flecks = 12, twins = 0 },
-	{ name = "Medium", edges = between(E.PoolLow, E.PoolHigh), rings = between(E.RingsLow, E.RingsHigh), lights = 4, shadows = 1, prints = 14, shards = 20, phantoms = 6, strings = 30, flecks = 22, twins = 90 },
-	{ name = "High", edges = E.PoolHigh, rings = E.RingsHigh, lights = 6, shadows = 2, prints = 22, shards = 30, phantoms = 8, strings = 40, flecks = 34, twins = 240 },
+	{ name = "Low", edges = E.PoolLow, rings = E.RingsLow, lights = 2, shadows = 0, prints = 8, shards = 12, phantoms = 4, strings = 20, flecks = 12, twins = 0, dashes = 150, runners = 3 },
+	{ name = "Medium", edges = between(E.PoolLow, E.PoolHigh), rings = between(E.RingsLow, E.RingsHigh), lights = 4, shadows = 1, prints = 14, shards = 20, phantoms = 6, strings = 30, flecks = 22, twins = 0, dashes = 360, runners = 6 },
+	{ name = "High", edges = E.PoolHigh, rings = E.RingsHigh, lights = 6, shadows = 2, prints = 22, shards = 30, phantoms = 8, strings = 40, flecks = 34, twins = 80, dashes = 720, runners = 12 },
 }
 
 local SLOW = 1 / 40 -- a frame longer than this is a struggle
@@ -23816,7 +24117,8 @@ return Quality
 						<Properties>
 							<string name="Name">Ramp</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- Colour ramps: the lifetime of a chalk edge, from freshly drawn to wiped off, baked into 22 steps.
+-- Colour ramps: the lifetime of anything a wave touches, baked into 22 steps. A hard flash as the front goes over it,
+-- a drop to almost nothing, then a long time going out.
 -- Edges fade by darkening instead of by transparency. On black it looks the same, stays opaque, and allocates nothing.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
@@ -23826,6 +24128,7 @@ Ramp.Steps = 22
 Ramp.Bands = 4 -- how far the noise colour has cooled towards bone by the time the wave gets there
 
 local WHITE = Color3.new(1, 1, 1)
+local FLASH, EMBER = 0.2, 0.34 -- the share of its life that is flash, and how bright it is once that is over
 local cache = {}
 local sequences = {}
 local soft = false
@@ -23836,7 +24139,8 @@ function Ramp.Build(base: Color3, heat: number?): { Color3 }
 		local x = (step - 1) / (Ramp.Steps - 1)
 		local fresh = math.max(0, 1 - x / 0.18) * (heat or 1)
 		local color = base:Lerp(WHITE, fresh * (if soft then 0.1 else 0.34))
-		local value = (1 - x) ^ 1.7 * (if soft then 0.66 else 0.86)
+		local value = if x < FLASH then 1 - x / FLASH * (1 - EMBER) else EMBER * (1 - (x - FLASH) / (1 - FLASH)) ^ 1.7
+		value *= if soft then 0.5 else 1
 		ramp[step] = Color3.new(color.R * value, color.G * value, color.B * value)
 	end
 	return ramp
@@ -23847,10 +24151,21 @@ function Ramp.Get(colour: number, band: number?): { Color3 }
 	local key = colour * 8 + band
 	local ramp = cache[key]
 	if not ramp then
-		-- The Listener is pen, not chalk: it neither pales when fresh nor mixes with anything on the way.
+		-- The Listener neither pales when fresh nor cools on the way.
 		local pen = colour == Palette.ListenerIndex
-		local cooled = Palette.Get(colour):Lerp(Palette.Bone, if pen then 0 else (band - 1) / (Ramp.Bands - 1) * 0.62)
+		local cooled = Palette.Echo(colour):Lerp(Palette.Ash, if pen then 0 else (band - 1) / (Ramp.Bands - 1) * 0.4)
 		ramp = Ramp.Build(cooled, if pen then 0 else 1)
+		cache[key] = ramp
+	end
+	return ramp
+end
+
+-- For the marks that say who it was: footprints and sigils.
+function Ramp.Mark(colour: number): { Color3 }
+	local key = 1000 + colour
+	local ramp = cache[key]
+	if not ramp then
+		ramp = Ramp.Build(Palette.Echo(colour, 0.75), 0)
 		cache[key] = ramp
 	end
 	return ramp
@@ -23859,7 +24174,7 @@ end
 function Ramp.Sequence(colour: number): ColorSequence
 	local sequence = sequences[colour]
 	if not sequence then
-		sequence = ColorSequence.new(Palette.Get(colour))
+		sequence = ColorSequence.new(Palette.Echo(colour))
 		sequences[colour] = sequence
 	end
 	return sequence
@@ -23899,7 +24214,7 @@ local X, Y, Z = Vector3.xAxis, Vector3.yAxis, Vector3.zAxis
 local IDENTITY = CFrame.identity
 local PARK = CFrame.new(0, 6000, 0)
 local TAU = 2 * math.pi
-local SKIN = Color3.fromRGB(17, 18, 21)
+local SKIN = Color3.fromRGB(6, 7, 8)
 local STANCE = Config.Stance
 
 ---------------------------------------------------------------- description
@@ -24237,6 +24552,7 @@ function Rig.new(kind: string, colour: number, options)
 		_offset = {},
 		_frames = {},
 		_glow = {},
+		_marks = {}, -- the lit pieces that carry the wearer's own hue
 		_dots = {},
 		_seed = math.random() * 40,
 		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, hold = 1 },
@@ -24273,7 +24589,7 @@ function Rig.new(kind: string, colour: number, options)
 		local part = newPart(if piece.wedge then "WedgePart" else "Part", if piece.glow then "Line" else "Facet", piece.size, piece.glow == true)
 		local index = add(part, owner, piece.cf)
 		if piece.glow then
-			table.insert(self._glow, part)
+			table.insert(if piece.mark then self._marks else self._glow, part)
 		end
 		if options.motors ~= false then
 			local weld = Instance.new("Weld")
@@ -24294,7 +24610,7 @@ function Rig.new(kind: string, colour: number, options)
 	end
 	if spec.dots > 0 and not options.simple then
 		for _ = 1, spec.dots do
-			local index, weld = attach({ cf = IDENTITY, size = V(0.06, 0.06, 0.06), glow = true }, 2)
+			local index, weld = attach({ cf = IDENTITY, size = V(0.06, 0.06, 0.06), glow = true, mark = true }, 2)
 			table.insert(self._dots, { index = index, weld = weld })
 		end
 	end
@@ -24312,6 +24628,7 @@ end
 function Rig:SetColour(colour: number)
 	self.Colour = colour
 	self._ramp = Ramp.Get(colour, 1)
+	self._markRamp = Ramp.Mark(colour)
 	self._level = 0
 	self:SetGlow(self.Glow)
 	-- The wearer's sigil, in grains between the shoulder blades, where the follow camera sees it.
@@ -24332,12 +24649,15 @@ end
 -- 0 is an unlit body, 1 is fully lit. Skips the white-hot end of the ramp unless pushed past 1.
 function Rig:SetGlow(glow: number)
 	self.Glow = glow
-	local level = math.clamp(math.floor(4 + (1 - glow) * (Ramp.Steps - 4) + 0.5), 1, Ramp.Steps)
+	local level = math.clamp(math.floor(1 + (1 - glow) * (Ramp.Steps - 1) + 0.5), 1, Ramp.Steps)
 	if level ~= self._level then
 		self._level = level
 		local color = self._ramp[level]
 		for _, part in self._glow do
 			part.Color = color
+		end
+		for _, part in self._marks do
+			part.Color = self._markRamp[level]
 		end
 	end
 end
@@ -24466,6 +24786,7 @@ function Rig:Destroy()
 	self.Model:Destroy()
 	table.clear(self._parts)
 	table.clear(self._glow)
+	table.clear(self._marks)
 	table.clear(self._motors)
 end
 
@@ -24477,7 +24798,7 @@ return Rig
 						<Properties>
 							<string name="Name">Ring</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- A chalk circle drawn with Beams. Each beam is one cubic bezier arc between two attachments.
+-- A thin circle drawn with Beams. Each beam is one cubic bezier arc between two attachments.
 local Ring = {}
 Ring.__index = Ring
 
@@ -24488,7 +24809,7 @@ local CREST = math.rad(38)
 
 Ring.Park = PARK
 
--- Chalk dragged over boards skips. Every arc gets one of these, made once, so a broken line costs nothing per frame.
+-- A sound on boards is never one clean line. Every arc gets one of these, made once, so a broken line costs nothing per frame.
 local function skips(seed: number): NumberSequence
 	local rng = Random.new(seed)
 	local keys = {}
@@ -24626,6 +24947,264 @@ function Ring:Destroy()
 end
 
 return Ring
+]]></ProtectedString>
+						</Properties>
+					</Item>
+					<Item class="ModuleScript" referent="RBX37B779FF2FD1DC67938BA536F2A22D6B">
+						<Properties>
+							<string name="Name">Sonar</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+--[[
+	What a sound shows you. Rays leave the noise in every direction, and wherever one lands a short dash lies on the surface,
+	across the way the wave was going. Dashes light as the front reaches them and go out behind it, so the shape of a room
+	passes over you once and is gone. A few small lights run outwards on the same front and die against the first wall.
+	Everything is pooled. Nothing here knows about walls a sound could not have reached.
+]]
+local Ramp = require(script.Parent.Ramp)
+
+local Sonar = {}
+
+local PARK = CFrame.new(0, 6000, 0)
+local LAST = Ramp.Steps
+local GOLDEN = 2.39996
+local UP = Vector3.yAxis
+local EAR = Vector3.new(0, 1.7, 0) -- the rays start a little above the floor the noise was made on
+
+local folder
+local dashes, runners = {}, {}
+local nextDash = 1
+local live = 0
+local clock = 0
+local soft = false
+local rng = Random.new(5)
+local moveParts, moveFrames, moveCount = {}, {}, 0
+
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Include
+Sonar.Targets = {} -- [name] = the folder of solid things that belongs to it
+
+function Sonar.SetTarget(name: string, target: Instance?)
+	Sonar.Targets[name] = target
+	local list = {}
+	for _, entry in Sonar.Targets do
+		table.insert(list, entry)
+	end
+	params.FilterDescendantsInstances = list
+end
+
+local function move(part, frame)
+	moveCount += 1
+	moveParts[moveCount], moveFrames[moveCount] = part, frame
+end
+
+local function flush()
+	if moveCount > 0 then
+		workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(moveParts)
+		table.clear(moveFrames)
+		moveCount = 0
+	end
+end
+
+local function newDash()
+	local part = Instance.new("Part")
+	part.Name = "Dash"
+	part.Size = Vector3.new(0.04, 0.02, 0.3)
+	part.Material = Enum.Material.Neon
+	part.Color = Color3.new()
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.CFrame = PARK
+	part.Parent = folder
+	return { part = part, live = false, born = 0, life = 1, first = 1, level = 0, ramp = nil, frame = PARK, lit = false }
+end
+
+function Sonar.Resize(parent: Instance, host: Instance, tier)
+	Sonar.Clear()
+	folder = parent
+	while #dashes < tier.dashes do
+		table.insert(dashes, newDash())
+	end
+	while #dashes > tier.dashes do
+		table.remove(dashes).part:Destroy()
+	end
+	while #runners < tier.runners do
+		local attachment = Instance.new("Attachment")
+		local bulb = Instance.new("PointLight")
+		bulb.Enabled = false
+		bulb.Shadows = false
+		bulb.Parent = attachment
+		attachment.Parent = host
+		table.insert(runners, { attachment = attachment, light = bulb, live = false, now = 0 })
+	end
+	while #runners > tier.runners do
+		table.remove(runners).attachment:Destroy()
+	end
+	nextDash = 1
+end
+
+function Sonar.SetSoft(on: boolean)
+	soft = on
+end
+
+local function retire(dash)
+	dash.live, dash.lit = false, false
+	live -= 1
+	move(dash.part, PARK)
+end
+
+local function lay(position: Vector3, normal: Vector3, heading: Vector3, distance: number, spec)
+	local dash = dashes[nextDash]
+	if not dash then
+		return
+	end
+	nextDash = nextDash % #dashes + 1
+	if dash.live then
+		retire(dash)
+	end
+	-- Along the front: at right angles to the way the sound was travelling, flat on the surface.
+	local across = normal:Cross(heading)
+	across = if across.Magnitude > 0.05 then across.Unit else (if math.abs(normal.Y) > 0.9 then Vector3.xAxis else UP)
+	dash.frame = CFrame.lookAlong(position + normal * 0.02, across, normal)
+	local far = distance / spec.radius
+	dash.live, dash.lit = true, false
+	dash.born = clock + distance / spec.speed
+	dash.life = spec.life * (1 - 0.35 * far)
+	dash.first = 1 + math.floor((1 - spec.reveal * (1 - 0.5 * far)) * 7)
+	dash.level = 0
+	dash.ramp = spec.ramp
+	-- Dashes stand further apart the further they went, so they grow to keep the front in one piece.
+	dash.length = math.clamp(distance * rng:NextNumber(0.018, 0.05), 0.08, 0.9)
+	dash.width = rng:NextNumber(0.022, 0.045) * (1 + far * 0.9)
+	live += 1
+end
+
+local function run(origin: Vector3, heading: Vector3, reach: number, spec)
+	local best
+	for _, slot in runners do
+		if not slot.live then
+			best = slot
+			break
+		elseif not best or slot.now < best.now then
+			best = slot
+		end
+	end
+	if not best or (best.live and best.now > spec.light) then
+		return
+	end
+	best.live = true
+	best.born = clock
+	best.origin, best.heading, best.reach = origin, heading, reach
+	best.spec = spec
+	best.now = spec.light
+	best.light.Color = spec.tint
+	best.light.Enabled = true
+end
+
+--[[
+	origin: floor level. spec: { radius, speed, count (dashes), runners, reveal 0-1, life, light, ramp, tint }.
+	Returns how many rays found something.
+]]
+function Sonar.Cast(origin: Vector3, spec): number
+	if next(Sonar.Targets) == nil then
+		return 0
+	end
+	local from = origin + EAR
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local turn = rng:NextNumber(0, 6.28)
+	local count = math.min(spec.count, #dashes)
+	local hits = 0
+	for index = 1, count do
+		-- Evenly spread, but flattened: a room is mostly beside you, not above you.
+		local lift = (1 - 2 * (index - 0.5) / count)
+		lift = lift * math.abs(lift) * 0.82 + 0.04
+		local flat = math.sqrt(math.max(0, 1 - lift * lift))
+		local angle = turn + index * GOLDEN
+		local heading = Vector3.new(math.cos(angle) * flat, lift, math.sin(angle) * flat)
+		local hit = workspace:Raycast(from, heading * spec.radius, params)
+		-- One that lands beside your eye is a plank across the screen, not part of a wall.
+		if hit and (hit.Position - eye).Magnitude > 5 then
+			hits += 1
+			lay(hit.Position, hit.Normal, heading, hit.Distance, spec)
+		end
+	end
+	for index = 1, spec.runners do
+		local angle = turn + (index - 1) / spec.runners * 2 * math.pi
+		local heading = Vector3.new(math.cos(angle), 0.05, math.sin(angle)).Unit
+		local hit = workspace:Raycast(from, heading * spec.radius, params)
+		run(from, heading, if hit then math.max(0.5, hit.Distance - 1.4) else spec.radius, spec)
+	end
+	return hits
+end
+
+local HOLD = 0.32 -- seconds a runner takes to die against what stopped it
+
+function Sonar.Step(dt: number)
+	clock += dt
+	if live > 0 then
+		for _, dash in dashes do
+			if dash.live and clock >= dash.born then
+				local level = dash.first + math.floor((clock - dash.born) / dash.life * (LAST - dash.first))
+				if level >= LAST then
+					retire(dash)
+				else
+					if not dash.lit then
+						dash.lit = true
+						dash.part.Size = Vector3.new(dash.width, 0.02, dash.length)
+						move(dash.part, dash.frame)
+					end
+					if level ~= dash.level then
+						dash.level = level
+						dash.part.Color = dash.ramp[level]
+					end
+				end
+			end
+		end
+	end
+	flush()
+	for _, slot in runners do
+		if slot.live then
+			local spec = slot.spec
+			local age = clock - slot.born
+			local travelled = age * spec.speed
+			local far = math.min(travelled, slot.reach)
+			local over = math.max(0, travelled - slot.reach) / spec.speed
+			local fade = (1 - 0.6 * far / spec.radius) * math.max(0, 1 - over / HOLD) ^ 2
+			slot.now = spec.light * fade * (if soft then 0.4 else 1)
+			if over >= HOLD then
+				slot.live = false
+				slot.now = 0
+				slot.light.Enabled = false
+			else
+				slot.attachment.Position = slot.origin + slot.heading * far
+				slot.light.Range = math.clamp(6 + far * 0.4, 6, 20)
+				slot.light.Brightness = slot.now
+			end
+		end
+	end
+end
+
+function Sonar.Clear()
+	for _, dash in dashes do
+		if dash.live then
+			retire(dash)
+		end
+	end
+	flush()
+	for _, slot in runners do
+		slot.live, slot.now = false, 0
+		slot.light.Enabled = false
+	end
+end
+
+function Sonar.Live(): (number, number)
+	return live, #dashes
+end
+
+return Sonar
 ]]></ProtectedString>
 						</Properties>
 					</Item>

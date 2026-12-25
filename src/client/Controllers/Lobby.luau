@@ -5,6 +5,7 @@ local Config = require(Shared.Config)
 local Palette = require(Shared.Palette)
 local Body = script.Parent.Parent.Body
 local Quality = require(script.Parent.Parent.World.Quality)
+local Sonar = require(script.Parent.Parent.World.Sonar)
 local Chamber = require(Body.Chamber)
 local Digits = require(Body.Digits)
 local Motion = require(Body.Motion)
@@ -38,6 +39,9 @@ local flash, flashColor = 0, Palette.Bone
 local lookAt, lookUntil = nil, 0
 local blasted = false
 local rng = Random.new()
+local nextWave, nextFault, faulty = 1.2, 4, 0
+-- What the plate sends out by itself, every few seconds: enough to see the room by, for a moment.
+local PLATE = { rings = {}, reveal = 0.9, share = 0.8, light = 1.5, fade = 1.7 }
 
 function Lobby:Init(services)
 	S = services
@@ -87,7 +91,7 @@ function Lobby:_build()
 	set.Folder.Parent = folder
 	set.Lamp.Shadows = Quality.Level == 3
 	for index = 1, 16 do
-		marks[index] = neon(Vector3.new(0.1, 0.03, 0.4), Palette.Bone, folder)
+		marks[index] = neon(Vector3.new(0.05, 0.03, 0.4), Palette.Bone, folder)
 	end
 	self:_pour()
 end
@@ -106,7 +110,10 @@ function Lobby:SetShown(on: boolean)
 		sand:Release()
 		self:_seat()
 		folder.Parent = workspace
+		Sonar.SetTarget("Lobby", set.Folder)
+		nextWave = clock + 0.6
 	else
+		Sonar.SetTarget("Lobby", nil)
 		-- Detached as a whole: nothing is drawn, moved or destroyed while a round is running.
 		folder.Parent = nil
 	end
@@ -156,7 +163,7 @@ function Lobby:_nextFigure()
 	end
 	local entry = Palette.Players[colour] or Palette.Players[1]
 	sand:SetFigure(entry.mode[1], entry.mode[2])
-	tint, tintAt, tintColor = 0, 0, Palette.Get(colour)
+	tint, tintAt, tintColor = 0, 0, Palette.Echo(colour, 0.35)
 end
 
 -- Somebody clapped: a wave crosses the plate and everyone turns to look.
@@ -169,10 +176,11 @@ function Lobby:Ripple(actorId: number)
 	slot.rig:Act("Clap")
 	slot.glow = 1
 	sand:Clap(at.X, at.Z, 1.15)
-	flash, flashColor = 1, Palette.Get(slot.colour)
+	flash, flashColor = 1, Palette.Echo(slot.colour, 0.2)
 	lookAt, lookUntil = actorId, clock + 2.4
 	local event = { k = Config.Noise.Clap, p = CENTRE + at, r = 30, c = slot.colour, t = S.State.Now() }
 	S.Echo:Ping(event)
+	nextWave = clock + 5
 	S.Audio:Noise(event)
 end
 
@@ -197,7 +205,7 @@ function Lobby:Start()
 		tint, tintAt = 0, 0 -- the colourblind palette may have changed
 		if self.Figure then
 			local entry = S.State.RosterEntry(self.Figure)
-			tintColor = Palette.Get(entry and entry.colour)
+			tintColor = Palette.Echo(entry and entry.colour, 0.35)
 		end
 		for _, slot in slots do
 			slot.rig:SetColour(slot.colour)
@@ -274,7 +282,7 @@ function Lobby:_people(dt)
 		local root = CFrame.new(CENTRE + at + Vector3.new(0, Config.Body.RootHeight + breath, 0)) * CFrame.Angles(0, slot.yaw + sway, sway * 0.12)
 		slot.rig:Pose(root, Config.Stance.Still, 0, dt)
 		slot.glow = math.max(slot.glow - dt * 0.8, 0)
-		local base = if slot.id == S.State.Me.id then 1 elseif slot.id == self.Figure then 0.95 else 0.82
+		local base = if slot.id == S.State.Me.id then 0.86 elseif slot.id == self.Figure then 0.8 else 0.7
 		slot.rig:SetGlow(math.min(1, base + slot.glow))
 	end
 
@@ -290,9 +298,10 @@ function Lobby:_people(dt)
 			cframes[index] = CFrame.new(CENTRE - Vector3.new(0, 40, 0))
 		end
 	end
-	if mine and marks[1].Color ~= Palette.Get(mine.colour) then
+	local tone = mine and Palette.Echo(mine.colour, 0.3):Lerp(Color3.new(), 0.55)
+	if mine and marks[1].Color ~= tone then
 		for _, mark in marks do
-			mark.Color = Palette.Get(mine.colour)
+			mark.Color = tone
 		end
 	end
 	workspace:BulkMoveTo(list, cframes, Enum.BulkMoveMode.FireCFrameChanged)
@@ -331,6 +340,24 @@ function Lobby:Step(dt)
 		frames[index] = CFrame.new(base.X + X[index], base.Y + Y[index], base.Z + Z[index])
 	end
 	workspace:BulkMoveTo(grains, frames, Enum.BulkMoveMode.FireCFrameChanged)
+
+	-- A wave from the plate shows the room, and everybody standing in it, then takes them away again.
+	if clock >= nextWave then
+		nextWave = clock + (if self.Digit then 1 else 4.6)
+		S.Echo:Sound(CENTRE + Vector3.new(0, 1.7, 0), 34, 0, PLATE)
+		flash, flashColor = math.max(flash, 0.5), Palette.Wave
+		for _, slot in slots do
+			slot.glow = math.max(slot.glow, 0.6)
+		end
+	end
+	-- The lamp is on its way out.
+	if clock >= nextFault then
+		nextFault = clock + rng:NextNumber(2.5, 9)
+		faulty = rng:NextNumber(0.12, 0.5)
+	end
+	faulty = math.max(0, faulty - dt)
+	local lamp = if faulty > 0 and not S.State.Settings.reducedFlash then (if math.noise(clock * 23, 4) > 0 then 0.2 else 1) else 1
+	set.Lamp.Brightness = 1.5 * lamp
 
 	flash = math.max(flash - dt * 1.6, 0)
 	local soft = if S.State.Settings.reducedFlash then 0.3 else 1

@@ -1,7 +1,6 @@
 --!nonstrict
 -- Today's three detentions typed out like a report, the lifetime record, and a strip of badges.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Challenges = require(Shared.Challenges)
 local Progression = require(Shared.Progression)
 local Kit = require(script.Parent.Parent.Kit)
@@ -39,7 +38,7 @@ local RECORD = {
 
 function Contracts.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local colour = Palette.Get(State.Me.colour)
+	local colour = Theme.Color.Text
 	local width = L.Pick(L.W * 0.56, L.Right - L.X)
 	local top = L.Pick(146, 104)
 

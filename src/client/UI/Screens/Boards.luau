@@ -1,7 +1,6 @@
 --!nonstrict
 -- Who wins the most. First place is enormous, and everybody after it matters less, visibly.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Kit = require(script.Parent.Parent.Kit)
 local Theme = require(script.Parent.Parent.Theme)
@@ -46,7 +45,7 @@ end
 
 function Boards.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local tint = Palette.Get(State.Me.colour)
+	local tint = Theme.Color.Text
 	local which
 	local asked = 0
 

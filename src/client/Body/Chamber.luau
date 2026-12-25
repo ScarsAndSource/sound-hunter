@@ -1,6 +1,6 @@
 --!nonstrict
--- The lobby set: the detention room. Desks pushed back, chairs up, lines on the board, one lamp over a steel plate that
--- somebody left on its driver. Everything is built around the origin and moved to `centre` as it is placed.
+-- The lobby set: the detention room, with the light all but gone. Desks pushed back, chairs up, lines on the board, one failing
+-- lamp over a steel plate that somebody left on its driver. Sound shows the rest of it. Everything is built around the origin and moved to `centre` as it is placed.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 
@@ -15,20 +15,20 @@ local PIXELS = 40 -- of the board's surface, per stud
 local LINE = "I must not make a sound."
 
 local rgb = Color3.fromRGB
-local BOARDS = rgb(104, 76, 52)
-local PAINT = rgb(74, 98, 86) -- the gloss green every school bought in the same year
-local PLASTER = rgb(168, 160, 138)
-local OAK = rgb(128, 92, 58)
+local BOARDS = rgb(62, 64, 67)
+local PAINT = rgb(54, 57, 60)
+local PLASTER = rgb(104, 108, 112)
+local OAK = rgb(72, 74, 77)
 local STEEL = rgb(92, 96, 98)
 local IRON = rgb(40, 42, 44)
-local SLATE = rgb(36, 50, 44)
-local GLASS = rgb(74, 92, 110)
+local SLATE = rgb(20, 22, 24)
+local GLASS = rgb(60, 68, 76)
 
 local function part(class: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance)
 	local instance = Instance.new(class)
 	instance.Anchored = true
 	instance.CanCollide = false
-	instance.CanQuery = false
+	instance.CanQuery = size.Magnitude > 2 -- the waves need something to land on
 	instance.CanTouch = false
 	instance.CastShadow = false
 	instance.Size = size
@@ -92,9 +92,9 @@ local function blackboard(centre: Vector3, parent: Instance, rng: Random)
 	end
 	part("Part", Vector3.new(30, 0.16, 0.9), CFrame.new(at + Vector3.new(0, -4.85, 0.6)), OAK, Enum.Material.Wood, parent)
 	for index, colour in { 6, 5, 7, 3 } do
-		part("Part", Vector3.new(0.9, 0.2, 0.2), CFrame.new(at + Vector3.new(2 + index * 1.7, -4.68, 0.7)), Palette.Get(colour), Enum.Material.SmoothPlastic, parent)
+		part("Part", Vector3.new(0.9, 0.2, 0.2), CFrame.new(at + Vector3.new(2 + index * 1.7, -4.68, 0.7)), Palette.Echo(colour, 0.3), Enum.Material.SmoothPlastic, parent)
 	end
-	part("Part", Vector3.new(1.5, 0.45, 0.6), CFrame.new(at + Vector3.new(-3, -4.55, 0.7)), rgb(70, 62, 56), Enum.Material.Fabric, parent)
+	part("Part", Vector3.new(1.5, 0.45, 0.6), CFrame.new(at + Vector3.new(-3, -4.55, 0.7)), rgb(48, 50, 52), Enum.Material.Fabric, parent)
 
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Lines"
@@ -131,7 +131,7 @@ end
 local function clock(centre: Vector3, parent: Instance)
 	local at = centre + Vector3.new(1, 15.4, BACK + 0.2)
 	local turned = CFrame.Angles(0, math.pi / 2, 0) -- cylinders lie along X
-	for _, ring in { { 0.3, 2.3, IRON }, { 0.4, 2, rgb(214, 206, 184) } } do
+	for _, ring in { { 0.3, 2.3, IRON }, { 0.4, 2, rgb(150, 156, 160) } } do
 		local face = part("Part", Vector3.new(ring[1], ring[2], ring[2]), CFrame.new(at) * turned, ring[3], Enum.Material.SmoothPlastic, parent)
 		face.Shape = Enum.PartType.Cylinder
 	end
@@ -209,7 +209,7 @@ function Chamber.Build(centre: Vector3)
 	rod(Vector3.new(0, hang, 0), Vector3.new(0, HEIGHT + 4, 0), 0.08, IRON, centre, folder)
 	drum(hang + 0.35, 0.5, 1.1, IRON)
 	drum(hang, 0.3, 3.4, IRON)
-	drum(hang - 0.22, 0.16, 1.1, rgb(255, 232, 186))
+	drum(hang - 0.22, 0.16, 1.1, rgb(190, 204, 214))
 
 	local function light(class: string, frame: CFrame, props): Light
 		local anchor = part("Part", Vector3.new(0.2, 0.2, 0.2), frame + centre, Color3.new(), Enum.Material.SmoothPlastic, folder)
@@ -222,9 +222,9 @@ function Chamber.Build(centre: Vector3)
 		lamp.Parent = anchor
 		return lamp
 	end
-	local lamp = light("SpotLight", CFrame.lookAt(Vector3.new(0, hang - 0.5, 0), Vector3.zero, Vector3.xAxis), { Range = 40, Angle = 124, Brightness = 3.4, Color = rgb(255, 222, 170) })
-	light("SpotLight", CFrame.lookAt(Vector3.new(1, 16, BACK + 9), Vector3.new(1, 8.4, BACK)), { Range = 26, Angle = 130, Brightness = 1.3, Color = rgb(255, 228, 188) })
-	light("SpotLight", CFrame.lookAt(Vector3.new(-SIDE + 1, 13, 0), Vector3.new(4, 0, -2)), { Range = 52, Angle = 80, Brightness = 1.6, Color = rgb(142, 172, 208) })
+	local lamp = light("SpotLight", CFrame.lookAt(Vector3.new(0, hang - 0.5, 0), Vector3.zero, Vector3.xAxis), { Range = 22, Angle = 78, Brightness = 1.5, Color = rgb(196, 212, 226) })
+	light("SpotLight", CFrame.lookAt(Vector3.new(1, 16, BACK + 9), Vector3.new(1, 8.4, BACK)), { Range = 26, Angle = 130, Brightness = 0.34, Color = rgb(190, 206, 220) })
+	light("SpotLight", CFrame.lookAt(Vector3.new(-SIDE + 1, 13, 0), Vector3.new(4, 0, -2)), { Range = 52, Angle = 80, Brightness = 0.5, Color = rgb(150, 176, 204) })
 	local glow = light("PointLight", CFrame.new(0, top + 2.2, 0), { Range = 14, Brightness = 0.4, Color = Palette.Bone })
 	return { Folder = folder, Plate = plate, PlateRest = rest, Glow = glow, Lamp = lamp }
 end

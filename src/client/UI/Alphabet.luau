@@ -1,6 +1,6 @@
 --!nonstrict
 --[[
-	Our own chalk capitals, as strokes. Coordinates are parts of the capital height: x to the right, y down from the top.
+	Our own capitals, as strokes. Coordinates are parts of the capital height: x to the right, y down from the top.
 	Every stroke becomes a polyline, in the order a hand would write it, so a word can be drawn part way.
 	Pure data and sums: no instances, so it can be measured and tested without a screen.
 ]]

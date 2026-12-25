@@ -5,26 +5,24 @@ local Palette = require(Shared.Palette)
 
 local Theme = {}
 
--- Two families. Headlines use neither: they are written with Alphabet.
-Theme.Hand = Font.new("rbxasset://fonts/families/PatrickHand.json")
-Theme.Print = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
-Theme.CapHeight = 0.496 -- capital height of Hand as a part of TextSize
+-- One family, plain and cold. Headlines do not use it: they are scratched with Alphabet.
+Theme.Text = Font.new("rbxasset://fonts/families/TitilliumWeb.json", Enum.FontWeight.SemiBold)
+Theme.CapHeight = 0.455 -- its capital height as a part of TextSize
 
 Theme.Color = {
 	Surface = Palette.Board,
 	Text = Palette.Bone,
 	Muted = Palette.Ash,
 	Rule = Palette.Soot,
-	OnChalk = Palette.Ink, -- text on a primary button
+	OnBlock = Palette.Ink, -- text on a primary button
 	Paper = Palette.Paper,
-	PaperText = Palette.Ink,
+	PaperText = Palette.Bone,
 	PaperMuted = Palette.PaperAsh,
 	PaperRule = Palette.PaperRule,
 	Pen = Palette.Listener,
 	Currency = Palette.Gilt,
 	Premium = Palette.Gilt,
 	Danger = Palette.Hazard,
-	Rail = Palette.Wood,
 }
 
 -- Text sizes in design units: { on a desk, on a phone }. A phone's canvas is about half scale, hence the jump.
@@ -39,16 +37,16 @@ Theme.Type = {
 Theme.Space = { Margin = 40, MarginCompact = 96, Gap = 12, Touch = 44 }
 
 Theme.Stroke = {
-	Weight = 0.1, -- of the letter height
+	Weight = 0.082, -- of the letter height
 	Thinnest = 1.6,
 	Rule = 2,
-	Crooked = 0.9, -- pixels a "straight" line wanders
+	Crooked = 0.5, -- pixels a "straight" line wanders
 }
 
 Theme.Motion = {
 	Write = 0.42, -- seconds to write a headline
 	Wipe = 0.24,
-	Boil = 12, -- frames a second while the chalk is shaking
+	Boil = 12, -- frames a second while a word is shaking
 	Press = 9,
 }
 

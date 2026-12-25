@@ -89,7 +89,7 @@ function Marks.Footprint(position: Vector3, yaw: number, style: string?, colour:
 	slot.born = clock
 	slot.level = 0
 	slot.first = 4 + math.floor((1 - math.clamp(strength, 0, 1)) * 5)
-	slot.ramp = Ramp.Get(colour, 1)
+	slot.ramp = Ramp.Mark(colour)
 	slot.used = #layout
 	for index, piece in slot.pieces do
 		local shape = layout[index]

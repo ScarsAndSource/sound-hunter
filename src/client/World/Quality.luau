@@ -11,9 +11,9 @@ end
 
 local E = Config.Echo
 local TIERS = {
-	{ name = "Low", edges = E.PoolLow, rings = E.RingsLow, lights = 2, shadows = 0, prints = 8, shards = 12, phantoms = 4, strings = 20, flecks = 12, twins = 0 },
-	{ name = "Medium", edges = between(E.PoolLow, E.PoolHigh), rings = between(E.RingsLow, E.RingsHigh), lights = 4, shadows = 1, prints = 14, shards = 20, phantoms = 6, strings = 30, flecks = 22, twins = 90 },
-	{ name = "High", edges = E.PoolHigh, rings = E.RingsHigh, lights = 6, shadows = 2, prints = 22, shards = 30, phantoms = 8, strings = 40, flecks = 34, twins = 240 },
+	{ name = "Low", edges = E.PoolLow, rings = E.RingsLow, lights = 2, shadows = 0, prints = 8, shards = 12, phantoms = 4, strings = 20, flecks = 12, twins = 0, dashes = 150, runners = 3 },
+	{ name = "Medium", edges = between(E.PoolLow, E.PoolHigh), rings = between(E.RingsLow, E.RingsHigh), lights = 4, shadows = 1, prints = 14, shards = 20, phantoms = 6, strings = 30, flecks = 22, twins = 0, dashes = 360, runners = 6 },
+	{ name = "High", edges = E.PoolHigh, rings = E.RingsHigh, lights = 6, shadows = 2, prints = 22, shards = 30, phantoms = 8, strings = 40, flecks = 34, twins = 80, dashes = 720, runners = 12 },
 }
 
 local SLOW = 1 / 40 -- a frame longer than this is a struggle

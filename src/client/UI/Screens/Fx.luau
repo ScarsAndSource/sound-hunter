@@ -139,64 +139,62 @@ function Headline:SetColor(color: Color3)
 end
 
 --[[
-	The surface behind a page: slate, the cloudy sweeps an eraser leaves, and the wooden rail with the chalk on it.
-	Everything on it is a still frame.
+	The dark behind a page, with the last of an echo standing in it: arcs round the corner the page was opened from, so faint
+	that they are felt more than seen.
 ]]
 function Fx.Board(parent: Instance, L)
 	local board = Kit.New("Frame", {
 		Name = "Board",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Theme.Color.Surface,
-		BackgroundTransparency = 0.03,
+		BackgroundTransparency = 0.05,
 		ZIndex = 0,
 		Parent = parent,
 	})
-	for index = 1, 6 do
-		local sweep = Kit.New("Frame", {
-			Name = "Sweep",
+	for index = 1, 5 do
+		local across = L.H * (0.7 + index * 0.62)
+		local ring = Kit.New("Frame", {
+			Name = "Echo",
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.08 + Fx.Hash(index * 3) * 0.9, 0.1 + Fx.Hash(index * 7) * 0.75),
-			Size = UDim2.fromOffset(L.W * (0.45 + Fx.Hash(index) * 0.4), L.Pick(70, 90)),
-			Rotation = -9 + Fx.Hash(index * 5) * 14,
-			BackgroundTransparency = 0,
-			BackgroundColor3 = Theme.Color.Text,
+			Position = UDim2.fromScale(1, 1),
+			Size = UDim2.fromOffset(across, across),
 			ZIndex = 0,
 			Parent = board,
 		})
-		Kit.New("UIGradient", {
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 1),
-				NumberSequenceKeypoint.new(0.3, 0.978),
-				NumberSequenceKeypoint.new(0.6, 0.986),
-				NumberSequenceKeypoint.new(0.8, 0.976),
-				NumberSequenceKeypoint.new(1, 1),
-			}),
-			Parent = sweep,
-		})
-	end
-	local height = L.Pick(11, 12)
-	local rail = Kit.New("Frame", {
-		Name = "Rail",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, 0, 0, height),
-		BackgroundTransparency = 0,
-		BackgroundColor3 = Theme.Color.Rail,
-		Parent = board,
-	})
-	Kit.New("Frame", { Name = "Lip", Size = UDim2.new(1, 0, 0, 2), BackgroundTransparency = 0, BackgroundColor3 = Theme.Color.Rail:Lerp(Theme.Color.Text, 0.35), Parent = rail })
-	for index, stick in { { 0.71, 58, 6 }, { 0.765, 34, 3 }, { 0.83, 46, 5 }, { 0.9, 22, 7 } } do
-		Kit.New("Frame", {
-			Name = "Stick" .. index,
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromScale(stick[1], 0),
-			Size = UDim2.fromOffset(stick[2], 7),
-			BackgroundTransparency = 0,
-			BackgroundColor3 = Palette.Get(stick[3]):Lerp(Theme.Color.Surface, 0.18),
-			Parent = rail,
-		})
+		Kit.Arc(ring, { Thickness = 1.5, Color = Theme.Color.Surface:Lerp(Theme.Color.Text, 0.11 - index * 0.016), From = 0.74, To = 1.01 })
 	end
 	return board
+end
+
+-- A front crossing the page from `from` (canvas units): one ring and its fainter follower.
+local REACH = 1.15 -- seconds to cross a whole screen
+function Fx.Wave(parent: Instance, from: Vector2)
+	if Kit.ReducedFlash then
+		return
+	end
+	local size = Kit.Viewport / Kit.Scale
+	local far = size.Magnitude
+	local rings = {}
+	for index = 1, 2 do
+		local frame = Kit.New("Frame", { Name = "Wave", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(from.X, from.Y), ZIndex = 15, Parent = parent })
+		rings[index] = { frame = frame, arc = Kit.Arc(frame, { Thickness = if index == 1 then 3 else 1.5 }) }
+	end
+	local clock, stop = 0, nil
+	stop = Kit.OnStep(rings[1].frame, function(dt)
+		clock += dt
+		for index, ring in rings do
+			local t = math.max(0, clock - (index - 1) * 0.07) / REACH
+			ring.frame.Visible = t > 0 and t < 1
+			ring.frame.Size = UDim2.fromOffset(t * far * 2, t * far * 2)
+			ring.arc.Path.Color3 = Theme.Color.Surface:Lerp(Palette.Wave, math.max(0, 1 - t * 1.3) ^ 1.6 * (if index == 1 then 0.8 else 0.4))
+		end
+		if clock > REACH + 0.1 then
+			stop()
+			for _, ring in rings do
+				ring.frame:Destroy()
+			end
+		end
+	end)
 end
 
 --[[
@@ -310,19 +308,24 @@ function Fx.Grains(parent: Instance, options)
 end
 
 --[[
-	Arrival: the page is written from the top down, a block at a time, the way it would go up on a board.
+	Arrival: a front crosses the page from wherever you pressed, and each block is there once it has gone over it.
 	Blocks wait far off to the left instead of being hidden, so a screen may toggle Visible whenever it likes.
 ]]
 function Fx.Settle(frame: Instance, done)
 	local blocks = {}
 	local height = Kit.Viewport.Y / Kit.Scale
-	local spread = if Kit.ReducedFlash then 0 else 0.26
+	local width = Kit.Viewport.X / Kit.Scale
+	local spread = if Kit.ReducedFlash then 0 else 0.62
+	local from = Kit.Pressed or Vector2.new(0, height)
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
 			table.insert(blocks, {
 				object = child,
 				rest = child.Position,
-				delay = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1) * spread,
+				delay = math.clamp((Vector2.new(
+					math.clamp(from.X, child.AbsolutePosition.X / Kit.Scale, (child.AbsolutePosition.X + child.AbsoluteSize.X) / Kit.Scale),
+					math.clamp(from.Y, child.AbsolutePosition.Y / Kit.Scale, (child.AbsolutePosition.Y + child.AbsoluteSize.Y) / Kit.Scale)
+				) - from).Magnitude / Vector2.new(width, height).Magnitude, 0, 1) * spread,
 				out = true,
 			})
 			child.Position = child.Position - UDim2.fromOffset(6000, 0)

@@ -1,5 +1,5 @@
 --!nonstrict
--- A chalk circle drawn with Beams. Each beam is one cubic bezier arc between two attachments.
+-- A thin circle drawn with Beams. Each beam is one cubic bezier arc between two attachments.
 local Ring = {}
 Ring.__index = Ring
 
@@ -10,7 +10,7 @@ local CREST = math.rad(38)
 
 Ring.Park = PARK
 
--- Chalk dragged over boards skips. Every arc gets one of these, made once, so a broken line costs nothing per frame.
+-- A sound on boards is never one clean line. Every arc gets one of these, made once, so a broken line costs nothing per frame.
 local function skips(seed: number): NumberSequence
 	local rng = Random.new(seed)
 	local keys = {}

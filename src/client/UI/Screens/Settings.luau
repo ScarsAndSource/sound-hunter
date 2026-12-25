@@ -1,7 +1,5 @@
 --!nonstrict
 -- Settings as an instrument panel of strings. Everything changes at once; the server hears about it when you let go.
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
 local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
@@ -27,7 +25,7 @@ local ROWS = {
 
 function Settings.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
-	local tint = Palette.Get(State.Me.colour)
+	local tint = Theme.Color.Text
 	local top = L.Pick(144, 106)
 	local width = L.Pick(L.W * 0.76, L.Right - L.X)
 	local first, sigils

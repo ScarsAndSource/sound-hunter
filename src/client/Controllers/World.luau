@@ -6,6 +6,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Kit = script.Parent.Parent.World
 local Quality = require(Kit.Quality)
+local Sonar = require(Kit.Sonar)
 
 local World = {
 	Data = nil,
@@ -25,23 +26,23 @@ local WARMUP = 1.3
 
 -- Numbers are lerped, Color3s are blended. Dark first, lit second.
 local LIGHTING = {
-	Brightness = { 0, 2.7 },
-	Ambient = { rgb(0, 0, 0), rgb(74, 62, 58) },
-	OutdoorAmbient = { rgb(0, 0, 0), rgb(92, 74, 66) },
-	ColorShift_Top = { rgb(0, 0, 0), rgb(120, 72, 28) },
+	Brightness = { 0, 1.5 },
+	Ambient = { rgb(0, 0, 0), rgb(44, 48, 52) },
+	OutdoorAmbient = { rgb(0, 0, 0), rgb(52, 57, 62) },
+	ColorShift_Top = { rgb(0, 0, 0), rgb(10, 14, 18) },
 	EnvironmentDiffuseScale = { 0, 0.25 },
 	EnvironmentSpecularScale = { 0, 0.3 },
-	FogColor = { rgb(0, 0, 0), rgb(150, 112, 80) },
+	FogColor = { rgb(0, 0, 0), rgb(26, 30, 34) },
 	ExposureCompensation = { 0, 0.15 },
 }
 local GRADE = {
-	-- The dark is a blackboard, not a hole: every pixel is lifted by the same amount, so nothing is given away.
-	Brightness = { 0.072, 0 },
-	Contrast = { 0, 0.08 },
-	Saturation = { 0, -0.06 },
-	TintColor = { rgb(242, 255, 247), rgb(255, 242, 224) },
+	Brightness = { 0, -0.03 },
+	Contrast = { 0.1, 0.34 },
+	-- With the lights on it looks like what a security camera would have kept.
+	Saturation = { 0, -0.82 },
+	TintColor = { rgb(255, 255, 255), rgb(226, 236, 242) },
 }
-local BLOOM = { Intensity = { 0.12, 0.2 }, Size = { 14, 18 }, Threshold = { 2.4, 2 } }
+local BLOOM = { Intensity = { 0.3, 0.2 }, Size = { 18, 18 }, Threshold = { 1.7, 2 } }
 local DUSK = LIGHTING.FogColor[2]
 
 local grade, bloom, depth, rays
@@ -65,15 +66,15 @@ end
 
 ---------------------------------------------------------------- surfaces
 
--- Dark boxes keep a trace of their real colour, so the pulse of light from a noise has something to land on.
+-- In the dark a surface has no colour, only how much it gives back when the front lands on it.
 local function colourOf(box, lit: boolean): Color3
 	local color = box.lit or rgb(140, 136, 128)
 	if lit then
 		return color
 	end
 	local grey = (color.R + color.G + color.B) / 3
-	local bare = color:Lerp(Color3.new(grey, grey, grey * 1.06), 0.45)
-	return Color3.new(math.min(1, bare.R * 0.24), math.min(1, bare.G * 0.24), math.min(1, bare.B * 0.26))
+	local bare = color:Lerp(Color3.new(grey, grey, grey * 1.04), 1)
+	return Color3.new(bare.R * 0.42, bare.G * 0.42, bare.B * 0.44)
 end
 
 -- What the surfaces turn out to be made of once somebody finds the switch. In the dark they stay as MapKit built them.
@@ -130,6 +131,7 @@ function World:Load(data, folder: Instance?)
 	end
 	self.Data = data
 	self.Folder = folder
+	Sonar.SetTarget("Map", folder)
 	self.Parts = {}
 	table.clear(recolour)
 	if folder then

@@ -47,6 +47,8 @@ local crouchOnly = false
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
+local heard = 0 -- how recently, and how loudly, you made a noise
+
 function Character:Init(services)
 	S = services
 end
@@ -134,7 +136,7 @@ function Character:_crumble(rig)
 			table.insert(parts, part)
 		end
 	end
-	Crumble.Burst(parts, Palette.Get(S.State.Me.colour), self.Position.Y - ROOT_HEIGHT, if Quality.Level == 1 then 70 else 180, workspace)
+	Crumble.Burst(parts, Palette.Echo(S.State.Me.colour), self.Position.Y - ROOT_HEIGHT, if Quality.Level == 1 then 70 else 180, workspace)
 end
 
 function Character:Teleport(position: Vector3, yaw: number?)
@@ -174,6 +176,11 @@ function Character:_free(): boolean
 end
 
 function Character:Start()
+	S.State.NoiseHeard:Connect(function(event)
+		if event.w then
+			heard = math.max(heard, math.clamp(event.r / 40, 0.45, 1))
+		end
+	end)
 	S.State.Corrected:Connect(function(position)
 		if self.Active and typeof(position) == "Vector3" then
 			self:Teleport(position)
@@ -304,6 +311,9 @@ function Character:Step(dt)
 	-- A crouched body looks crouched even while it waits.
 	local pose = if self.Stance == STILL and S.Input.WantCrouch and free then Config.Stance.Crouch else self.Stance
 	self.Rig:Animate(self.Speed, pose, dt)
+	-- You are drawn by your own noise like everybody else, and never quite lose sight of your hands.
+	heard = math.max(0, heard - dt * 1.5)
+	self.Rig:SetGlow(0.8 + 0.2 * heard)
 	self:_send(dt)
 end
 
