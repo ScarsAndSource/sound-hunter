@@ -56,10 +56,13 @@ Written by agents:
   pickups = { Vector3 },          -- 14 or more, floor level
   bottles = { Vector3 },          -- 12 or more, floor level
   den = Vector3,                  -- where the Listener sleeps, floor level
-  hazards = { { id = string, kind = "Piano"|"Cymbal"|"Drum"|"Bell"|"Locker"|"Drip", pos = Vector3, trigger = number, noise = number, cooldown = number, every = { min, max }? } },
+  hazards = { { id = string, kind = "Piano"|"Cymbal"|"Drum"|"Bell"|"Locker"|"Drip"|"Door", pos = Vector3, trigger = number, noise = number, cooldown = number, every = { min, max }? } },
                                   -- `trigger`: sets off when a body comes this close (0 = never). `every`: also goes off by itself
   nodes = { Vector3 }, links = { { a, b } },   -- waypoint graph at floor level; every link is walkable in a straight line by a body of radius 1.2
   rooms = { { name = string, min = Vector3, max = Vector3 } },
+  doors = { { hinge = Vector3, along = Vector3, into = Vector3 } }?,   -- door leaves; each also has a "Door" hazard
+  hides = { { pos = Vector3, front = Vector3, yaw = number } }?,       -- cupboards: the middle, where to stand to look in, the way out
+  strokes = { Segment }?, lamps = { { pivot, drop, boxes } }?,         -- lines without a box; things that swing
   circles = { Vector3 },          -- candidate centres for the final safe area, in open walkable places
 }
 ```
@@ -97,7 +100,8 @@ NoiseEvent = {
   y = number?,       -- yaw of the body that made it
   s = number?,       -- stance; present when a body silhouette should flash (Step, Strike, Clap, Flare, Heartbeat, ListenerStep, Scream)
   w = boolean?,      -- true: this was you
-  f = string?,       -- surface name, for footstep sound; or hazard kind for Hazard; or item name for Hum
+  f = string?,       -- surface name, for footstep sound; or hazard kind for Hazard; or item name for Hum;
+                     -- or, on a ListenerStep that is not a step, what it is doing: "Click", "Turn", "Drag", "Breath"
   e = { { p = Vector3, y = number, s = number, c = number } }?,  -- clap echoes: moving bodies (root position). Only sent to the clapper
   t = number,        -- server time
 }
@@ -133,7 +137,7 @@ rate-limits per player, then calls the services below.
 
 ## 5. Server services: `src/server/Services`
 
-Gameplay agent: `Map`, `Actors`, `Noise`, `Movement`, `Combat`, `Items`, `Hazards`, `Listener`, `Zone`, `Snapshot`, `Gateway`.
+Gameplay agent: `Map`, `Actors`, `Noise`, `Movement`, `Combat`, `Items`, `Hazards`, `Listener`, `Director`, `Zone`, `Snapshot`, `Gateway`.
 Meta agent: `Rules`, `Ghosts`, `Bots`, `Replay`, `Data`, `Rewards`, `Shop`, `Boards`, `Round`.
 
 ```lua
@@ -173,7 +177,7 @@ Combat:Eliminate(actor, by: Actor?, cause)                  -- only valid while 
 
 Items:Begin() / :End() / :Use(actor)                        -- spawns pickups and bottles for a round; pickup hum noises; auto-collect in range
 Hazards:Begin() / :End()
-Listener:Begin() / :End(); Listener.Pos, Listener.Yaw, Listener.State = "Asleep"|"Prowl"|"Hunt"|"Linger"|"Gone"; Listener:Enrage()
+Listener:Begin() / :End(); Listener.Pos, Listener.Yaw, Listener.State = "Asleep"|"Prowl"|"Heard"|"Hunt"|"Listen"|"Search"|"Lurk"|"Feed"|"Linger"|"Gone"; Listener:Enrage()
 Zone:Begin() / :End() / :Collapse(); Zone.State; Zone:RadiusAt(t); Zone:Inside(pos)     -- final silence: heartbeat noises, outside timers
 
 Ghosts:Fake(actor, pos) / :Predict(actor, targetId); Ghosts:Settle(winner)
@@ -189,9 +193,34 @@ Boards:Query(player, which)
 
 ### Listener behaviour
 Sleeps `SleepTime` (snores as a faint red ping), then wakes with a Scream. Scores each remembered noise by `radius / (1 + age) - distance * 0.15`
-and walks to the best one by `Map.Nav`. Ignores its own noises and Hum. Within `RageRange` of a fresh noise it runs. Reaching the spot, it lingers and turns,
-then prowls random points. Touching a living actor with line of sight eliminates them; if its target noise came from a different actor (or was thrown by one), credit that actor's `stats.luredElims`.
-Each stride emits `ListenerStep`, colour 13, with yaw and stance.
+and walks to the best one by `Map.Nav`, not quite exactly. Ignores its own noises and Hum. Each stride emits `ListenerStep`, colour 13, with yaw and stance.
+Everything else it does also has a sound (a `ListenerStep` whose `f` names it, a "tell"), because the player has to be able to learn it:
+
+| State | What it does | What you hear |
+| --- | --- | --- |
+| Prowl | Does its rounds, more often than not past places where it has heard somebody | Steps, a click now and then, nails along anything metal. Sometimes it treads softly |
+| Heard | Stops for `Pause` seconds | Nothing. That is the warning |
+| Hunt | Goes to the noise. Runs if it is loud, fresh and within `RageRange`; walks if it is faint or further than `Far` | Steps, a scream if it has not screamed for a while |
+| Listen | Stands where the noise was and hears `SharpEars` times as far | A turn of the head, then clicks |
+| Search | Tries `Searches` places nearby | Steps, clicks at each stop |
+| Check | Stands at a cupboard's `front` for `CheckTime` seconds. Goes there if it heard or followed somebody in, and sometimes looks into an empty one near a noise | Nails, breath, one click |
+| Follow | Walks `Gap` studs behind somebody who is walking, only while they walk, and one step longer. Loses them after `Loses` seconds of silence | Your steps, and one too many. Breath when you stop |
+| Loom | Has reached somebody. Stands over them; `LoomGrace` seconds to stop moving. Whoever then moves is taken, whoever does not is left alone for `Spared` seconds | `Loom`, then breath |
+| Lurk | Goes to a doorway and waits just inside | Soft steps, then only `Breath`, `BreathRadius` studs |
+| Feed | Stays with whoever it took; deaf beyond `FeedEars` | `Breath` |
+
+- It reaches anybody within `Radius` who moves or has just made a noise. Somebody still and silent it has to walk into (`StillReach`).
+- Reaching is not killing. The first `Mercy` times it looms, and it always looms over somebody who is standing still. Only overtime skips this.
+- Hiding is a place and a stance, not an action: `Map:HideAt(feet)` and standing still (`Listener:Hidden`). Its reach is then 0. Moving in there brings it down on you, and so does being heard in the same
+  cupboard more than `Trust` times, but it still only looms. Overtime ignores cupboards. Other players can always strike you.
+- A `Door` hazard sounds for walking and sprinting, not for crouching, and covers half of its doorway. It is a noise like any other, not a lure.
+- With several people about, see `docs/multiplayer.md` for who it picks. `Listener:Subject()` is that person. `Listener:Grace(actor)` is how long they get to stand still, lag included.
+- `Round` gives a newcomer a bot's place during the first `Players.LateJoin` seconds of a hunt; `spent` remembers who has already had their life.
+- `Director` spaces the round: `Mood` goes Calm, Build, Peak. It suggests where the Listener walks (`Where`), how well it hears (`Ears`) and whether bots should leave each other be (`Ahead`). It never hands out a position.
+- While it is busy, only a bottle, a hazard or a flare further off than `Focus` calls it away.
+- After walking to `Learns` broken bottles with nobody near them, it goes to where the next one was thrown from (`spec.from`, server only). Reset every round.
+- In overtime none of the hesitation applies.
+- If its target noise came from a different actor (or was thrown by one), that actor's `stats.luredElims` is credited.
 
 ## 6. Client: `src/client`
 
@@ -217,7 +246,8 @@ Phantoms.NewRig(colourIndex, options) -> Rig        -- the shared body used by C
    Rig.Model, Rig.Root (HumanoidRootPart), Rig:Pose(cframe, stance, speed, dt), Rig:Animate(speed, stance, dt) (limbs only), Rig:SetColour(i),
    Rig:SetGlow(0..1), Rig:Act("Strike"|"Clap"|"Throw"), Rig:Destroy()
 Phantoms.NewListenerRig() -> same interface, tall, red, wrong-looking
-Audio:Play(name, { pos?, volume?, pitch?, parent? }) / :Noise(event) / :SetDrone(0..1) / :UI(name)
+Audio:Play(name, { pos?, at?, volume?, pitch?, parent?, mid?, high? }) / :Noise(event) / :SetDrone(0..1) / :UI(name)
+Audio.Hush (0..1: how far the background has dropped out), Listener.Silence (it was near and loud, and has stopped)
 Input.Pressed(action), Input:Press(action)      -- actions: Strike, Clap, Throw, Item, CrouchToggle, SprintToggle. Touch buttons call Input:Press
 Input:SetEnabled(on), Input.WantCrouch, Input.WantSprint, Input.Device = "Keyboard"|"Gamepad"|"Touch", Input.DeviceChanged
 Character.Rig, Character.Position, Character.Yaw, Character.Stance, Character.Speed, Character:Spawn(pos, yaw, colour), Character:Despawn(), Character.Active
@@ -236,6 +266,13 @@ UI reads `Services.State` and calls `Net.Fire("Act", ...)`.
 
 - `World/Sonar`: `SetTarget(name, folder)` says what sound can land on (`World` sets "Map", `Lobby` sets "Lobby"); `Cast(origin, spec)` sends the rays.
   Dashes and running lights are pooled by `Quality` (`tier.dashes`, `tier.runners`). `Echo:Ping` drives it for noises, `Echo:Sound` for a bare front.
+- `World/Acoustics` is how the building carries sound. `Rooms(data)` gives every room its own reverb from its size and surfaces; `Paths(data, blocked):Hear(ear, source, clock)`
+  bends a sound through the doorway it would come through. `Audio` shares six mixer groups between the rooms that are ringing. The Listener's group is nested in the room it is in.
+- `Controllers/House` moves the scenery (doors, lamps, dust, rain) on this client only. It reacts to noises the player heard and to nothing else. Rain follows `Config.Rain`, which the
+  server's `Director:Raining()` reads too, so the Listener is deafened at the same moments without a message.
+- `World/Traces` is writing on the walls, handed to `Echo` as ordinary edges. `MapKit`'s `B.stroke` / `data.strokes` are single lines with no box behind them.
+- `Sonar` asks each surface how it answers: glass glitters, water ripples, carpet and curtains swallow, metal rings on.
+- `Rig:Only(joints)` draws part of a body. `Controllers/Listener:Glimpse(event)` decides which part of the Listener a sound shows.
 - `Palette.Echo(index, tint?)` is what a colour index looks like as sound: white, or red for the Listener. `Ramp.Get` uses it for the world and
   `Ramp.Mark` for the marks that say who it was. `Palette.Get` is only for names and sigils.
 - `UI/Dread`: vignette, heartbeat, scream after-image and `Dread:Bite()`. Fed by `Listener.Proximity` and events the client already has.

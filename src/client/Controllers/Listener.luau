@@ -1,5 +1,6 @@
 --!nonstrict
--- The Listener as a client knows it: a run of footfalls. It is drawn between the last two and not a stud further.
+-- The Listener as a client knows it: a run of footfalls. It is drawn between the last two and not a stud further, and
+-- hardly ever all of it: each sound lights the part that made it. You get the whole thing when it is on top of you.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Palette = require(Shared.Palette)
@@ -8,14 +9,43 @@ local Listener = {
 	Proximity = 0, -- 0 to 1: how close it last sounded. Drives the HUD, the drone and the heartbeat
 	Position = nil, -- where it was last drawn, floor level, or nil while it is silent
 	Visible = false,
+	Silence = 0, -- 1 while it was near and making noise a moment ago, and now is not
+	Whole = false, -- the last sound showed all of it
+	Looming = false, -- it is standing over you
+	LastHeard = nil, -- where the last sound of it came from, and how long ago
+	Quiet = math.huge,
 }
 
 local S
 local KIND = Config.Noise
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
-local LINGER = 1.15 -- seconds the figure burns on after its last sound
+local LINGER = 1.8 -- seconds the figure burns on after its last sound
 local REACH = Config.Listener.StepRadius * 1.15
 local TAU = 2 * math.pi
+local WHOLE_NEAR, WHOLE_RUNNING = 7, 16 -- studs within which nothing is held back
+-- Seconds of quiet, after each kind of sound, before the quiet means something.
+local PATIENCE = { step = 1, tell = 1.75, Breath = 5 }
+local HOLD = 5 -- the hush lets go again after this long
+local RHYTHM = 0.25 -- how near it has to have been
+-- Joints of the rig: 1 pelvis, 2 chest, 3 neck, 4 head, 5 6 left arm, 7 8 right arm, 9 10 left leg, 11 12 right leg.
+local function joints(...)
+	local set = {}
+	for _, index in { ... } do
+		set[index] = true
+	end
+	return set
+end
+local FAR = 34 -- studs beyond which a step is only shins. Closer, the horn comes with it: you should know what that is
+local SHINS = joints(10, 12)
+local STEPS = { joints(4, 9, 10, 12), joints(3, 4, 10, 12, 6), joints(4, 10, 11, 12), joints(3, 4, 10, 12, 8) }
+local GLIMPSES = {
+	Click = joints(3, 4),
+	Turn = joints(3, 4),
+	Loom = joints(4), -- never used: it always shows all of itself then
+	Drag = joints(7, 8),
+	Breath = joints(4, 8),
+	Scream = joints(2, 3, 4, 5, 7),
+}
 
 local rig, highlight
 local clock = 0
@@ -26,6 +56,8 @@ local heardAt = -100
 local screamAt = -100
 local stance = 0
 local dread, dreadAt = 0, -100
+local lastTell -- `f` of the last sound if it was a tell
+local footfalls = 0
 
 function Listener:Init(services)
 	S = services
@@ -47,7 +79,9 @@ end
 
 function Listener:Clear()
 	hide()
-	self.Proximity, dread = 0, 0
+	self.Proximity, self.Silence, dread = 0, 0, 0
+	lastTell = nil
+	self.Looming, self.LastHeard, self.Quiet = false, nil, math.huge
 	heardAt, screamAt, dreadAt = -100, -100, -100
 end
 
@@ -59,8 +93,32 @@ local function ear(): Vector3
 	return workspace.CurrentCamera.CFrame.Position
 end
 
+-- Which part of it a sound lights up. nil: all of it.
+function Listener:Glimpse(event)
+	local distance = (event.p - ear()).Magnitude
+	if S.State.Round.phase == "Overtime" or distance < WHOLE_NEAR or event.f == "Loom" or S.State.Settings.gentle then
+		return nil
+	elseif event.s == Config.Stance.Sprint and distance < WHOLE_RUNNING then
+		return nil
+	elseif event.k == KIND.Scream then
+		return GLIMPSES.Scream
+	end
+	local part = GLIMPSES[event.f or ""]
+	if part then
+		return part
+	end
+	if distance > FAR then
+		return SHINS
+	end
+	footfalls += 1
+	return STEPS[footfalls % #STEPS + 1]
+end
+
 function Listener:Heard(event)
 	local position = event.p
+	local part = self:Glimpse(event)
+	self.Whole = part == nil
+	rig:Only(part)
 	local gap = clock - heardAt
 	local at = self.Position or to
 	if to and gap < 1.7 and (position - to).Magnitude < 14 then
@@ -105,11 +163,18 @@ function Listener:Start()
 		if S.State.Me.state ~= "Ghost" then
 			dread = math.max(near, dread * math.exp(-(clock - dreadAt) * 0.45))
 			dreadAt = clock
+			self.LastHeard = event.p
+			if event.f == "Loom" and distance < 9 then
+				self.Looming = true
+			elseif kind == KIND.ListenerStep and not GLIMPSES[event.f or ""] then
+				self.Looming = false -- it has taken a step: it is over, one way or the other
+			end
+			lastTell = if kind == KIND.Snore then "Snore" elseif GLIMPSES[event.f or ""] then event.f else nil
 			-- Asleep it is only a ring on the floor. You find out what it looks like when it gets up.
 			if kind ~= KIND.Snore and not S.World.LightsOn then
 				self:Heard(event)
 			end
-			if kind == KIND.ListenerStep and distance < 16 and S.Camera then
+			if kind == KIND.ListenerStep and not lastTell and distance < 16 and S.Camera then
 				S.Camera:Shake(0.16 * (1 - distance / 16))
 			end
 		end
@@ -134,6 +199,13 @@ function Listener:Step(dt)
 	if self.Proximity < 0.002 then
 		self.Proximity = 0
 	end
+	local since = clock - dreadAt
+	self.Quiet = since
+	if self.Looming and since > 3 then
+		self.Looming = false
+	end
+	local patience = if lastTell then PATIENCE[lastTell] or PATIENCE.tell else PATIENCE.step
+	self.Silence = if dread > RHYTHM and lastTell ~= "Snore" and since > patience and since < patience + HOLD then 1 else 0
 	if not to then
 		return
 	end
@@ -156,7 +228,7 @@ function Listener:Step(dt)
 	-- nearer. `Position` still glides underneath, because the camera and the dread want to know where it really is.
 	rig:Pose(CFrame.new(to + ROOT + shudder) * CFrame.Angles(0, toYaw, 0), stance, speed, dt)
 	local fade = math.clamp(1 - (quiet - 0.1) / (LINGER - 0.1), 0, 1)
-	local seen = math.max(fade ^ 3.2, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
+	local seen = math.max(fade ^ 1.8, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
 	rig:SetGlow(seen)
 	highlight.OutlineTransparency = 1 - seen
 	-- Black, not transparent: it is a hole in whatever the wave lights up behind it.

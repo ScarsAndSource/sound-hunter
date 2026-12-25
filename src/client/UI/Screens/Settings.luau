@@ -21,6 +21,8 @@ local ROWS = {
 	{ key = "quality", name = "QUALITY", choices = { { "Auto", "AUTO" }, { "High", "HIGH" }, { "Low", "LOW" } } },
 	{ key = "soundCompass", name = "SOUND COMPASS", hint = "Draws where sounds come from, for playing without audio.", choices = { { false, "OFF" }, { true, "ON" } } },
 	{ key = "reducedFlash", name = "REDUCED FLASHING", hint = "Slower, softer light.", choices = { { false, "OFF" }, { true, "ON" } } },
+	{ key = "captions", name = "CAPTIONS", hint = "What there is to hear, in words, and from where.", choices = { { false, "OFF" }, { true, "ON" } } },
+	{ key = "gentle", name = "GENTLE MODE", hint = "No teeth, no tricks, and you always see all of it coming.", choices = { { false, "OFF" }, { true, "ON" } } },
 }
 
 function Settings.Open(ctx)
@@ -141,8 +143,8 @@ function Settings.Open(ctx)
 	end
 
 	if L.Compact then
-		-- Seven rows do not fit a phone in one column, so the short ones pair up.
-		local pitch = (L.Bottom - top) / 4
+		-- Nine rows do not fit a phone in one column, so the short ones pair up.
+		local pitch = (L.Bottom - top) / 5
 		local column = (width - 60) * 0.5
 		local label = 270
 		build(ROWS[1], UDim2.fromOffset(L.X, top), UDim2.fromOffset(width, pitch), label)

@@ -17,6 +17,7 @@ local ORDER = {
 	"Items",
 	"Hazards",
 	"Listener",
+	"Director",
 	"Zone",
 	"Ghosts",
 	"Bots",

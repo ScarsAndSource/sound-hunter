@@ -86,6 +86,10 @@ local function monsterStep(stance: number)
 	noise({ k = NOISE.ListenerStep, p = monster.at, r = Config.Listener.StepRadius, c = Palette.ListenerIndex, y = monster.yaw, s = stance })
 end
 
+local function monsterClick()
+	noise({ k = NOISE.ListenerStep, p = monster.at, r = Config.Listener.ClickRadius, c = Palette.ListenerIndex, y = monster.yaw, s = STANCE.Still, f = "Click" })
+end
+
 local function scream()
 	noise({ k = NOISE.Scream, p = monster.at, r = Config.Listener.ScreamRadius, c = Palette.ListenerIndex, y = monster.yaw, s = STANCE.Still })
 end
@@ -118,12 +122,12 @@ local function moveMonster(dt: number)
 		end
 		return
 	end
-	-- Standing, it shifts its weight now and then, so you always know roughly where it is.
+	-- Standing, it turns and clicks, as it will in a round, so you always know roughly where it is.
 	monster.idle += dt
-	if monster.idle > 1.5 then
+	if monster.idle > 1.4 then
 		monster.idle = 0
 		monster.yaw = Motion.Wrap(monster.yaw + (if math.sin(clock * 3) > 0 then 0.7 else -0.7))
-		monsterStep(STANCE.Still)
+		monsterClick()
 	end
 end
 

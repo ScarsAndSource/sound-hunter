@@ -11,6 +11,7 @@ local Hazards = {
 
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
 local REACH_UP = 5 -- storeys are independent
+local SHOVED = 1.6 -- a door you run into is this much louder than one you walk into
 
 local S
 local rng = Random.new()
@@ -42,7 +43,7 @@ local function sound(entry, actor, time: number)
 	S.Noise:Emit({
 		kind = Config.Noise.Hazard,
 		pos = hazard.pos,
-		radius = hazard.noise,
+		radius = hazard.noise * (if hazard.kind == "Door" and actor and actor.stance == Config.Stance.Sprint then SHOVED else 1),
 		colour = Palette.HazardIndex,
 		owner = actor, -- whoever tripped it takes the credit, but nobody is told
 		surface = hazard.kind,
@@ -51,15 +52,19 @@ local function sound(entry, actor, time: number)
 end
 
 local function tripper(hazard, alive)
+	-- A door does not mind being opened slowly.
+	local quietest = if hazard.kind == "Door" then Config.Stance.Walk else Config.Stance.Crouch
+	local nearest, closest = nil, math.huge
 	for _, actor in alive do
-		if actor.stance ~= Config.Stance.Still then
+		if actor.stance >= quietest then
 			local offset = actor.pos - ROOT - hazard.pos
-			if math.abs(offset.Y) <= REACH_UP and Vector3.new(offset.X, 0, offset.Z).Magnitude <= hazard.trigger then
-				return actor
+			local away = Vector3.new(offset.X, 0, offset.Z).Magnitude
+			if math.abs(offset.Y) <= REACH_UP and away <= hazard.trigger and away < closest then
+				nearest, closest = actor, away
 			end
 		end
 	end
-	return nil
+	return nearest
 end
 
 function Hazards:Step()

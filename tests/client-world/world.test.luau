@@ -17,7 +17,7 @@ local Marks = require(Client.World.Marks)
 local Quality = require(Client.World.Quality)
 
 local KIND = Config.Noise
-local ORDER = { "Audio", "World", "Echo", "Phantoms", "Listener", "Zone", "Replay" }
+local ORDER = { "Audio", "World", "Echo", "Phantoms", "Listener", "House", "Zone", "Replay" }
 
 local data = {
 	id = "Test",
@@ -27,6 +27,9 @@ local data = {
 		{ cf = CFrame.new(0, 13, 0), size = Vector3.new(120, 1, 120), surface = "Tile", kind = "ceiling", lit = Color3.new(0.9, 0.9, 0.9) },
 		{ cf = CFrame.new(20, 6, 0), size = Vector3.new(1, 12, 40), surface = "Concrete", kind = "wall", lit = Color3.new(0.3, 0.5, 0.4) },
 	},
+	hides = { { pos = Vector3.new(-40, 0, 40), front = Vector3.new(-36, 0, 40), yaw = 0 } },
+	doors = { { hinge = Vector3.new(-20, 0, -10), along = Vector3.new(1, 0, 0), into = Vector3.new(0, 0, 1) } },
+	lamps = { { pivot = Vector3.new(-10, 12.5, 10), drop = 3, boxes = {} } },
 	rooms = { { name = "Hall", min = Vector3.new(-60, 0, -60), max = Vector3.new(60, 12, 60) } },
 }
 
@@ -497,6 +500,160 @@ return {
 		r.phase("Lobby", 5)
 		r.run(1.5)
 		expect(not r.S.Replay.Active and not r.S.World.LightsOn)
+		r.phase("Hunt", 100)
+	end,
+
+	["it shows the part that made the sound, and all of itself only at the end"] = function()
+		local r = world()
+		local Listener = r.S.Listener
+		Listener:Clear()
+		local function at(distance, extra)
+			local event = noise(KIND.ListenerStep, { p = Vector3.new(0, 0, -distance), c = 13, r = 42 })
+			for key, value in extra or {} do
+				event[key] = value
+			end
+			r.State.NoiseHeard:Fire(event)
+			r.run(0.1)
+			local shown = 0
+			for index = 1, #Listener.Rig._owner do
+				if Listener.Rig._parts[index].Position.Y < 100 then
+					shown += 1
+				end
+			end
+			return shown
+		end
+		local all = #Listener.Rig._owner
+		local step = at(25)
+		expect(step > 0 and step < all / 2, "legs, no more")
+		expect(not Listener.Whole)
+		local horn = at(25, { f = "Click", s = 0 })
+		expect(horn > 0 and horn < all / 2)
+		expect(at(25, { f = "Breath", s = 0 }) < all / 2, "a hand and the horn")
+		expectEq(at(12, { s = 3 }), all, "running at you, there is nothing left to hide")
+		expect(Listener.Whole)
+		Listener:Clear()
+	end,
+
+	["when it stops, everything stops"] = function()
+		local r = world()
+		local Listener, Audio = r.S.Listener, r.S.Audio
+		Listener:Clear()
+		for step = 1, 5 do
+			r.State.NoiseHeard:Fire(noise(KIND.ListenerStep, { p = Vector3.new(0, 0, -30 + step * 3), c = 13, r = 42 }))
+			r.run(0.6)
+			expectEq(Listener.Silence, 0)
+		end
+		r.run(0.9)
+		expectEq(Listener.Silence, 1)
+		expect(Audio.Hush > 0.8)
+		r.run(0.5)
+		expect(Audio:Stats().drone < 0.05, "the building holds its breath too")
+		r.State.NoiseHeard:Fire(noise(KIND.ListenerStep, { p = Vector3.new(0, 0, -12), c = 13, r = 42 }))
+		r.run(1 / 60)
+		expectEq(Listener.Silence, 0)
+		r.State.NoiseHeard:Fire(noise(KIND.ListenerStep, { p = Vector3.new(0, 0, -12), c = 13, r = 34, f = "Click", s = 0 }))
+		r.run(1.5)
+		expectEq(Listener.Silence, 0, "between two clicks it is only listening")
+		r.run(12)
+		expectEq(Listener.Silence, 0, "it does not last for ever")
+		Listener:Clear()
+	end,
+
+	["the building lies once at most, and only into a long silence"] = function()
+		local r = world()
+		local Audio = r.S.Audio
+		local flashes = 0
+		local connection = r.State.NoiseHeard:Connect(function()
+			flashes += 1
+		end)
+		r.S.Listener:Clear()
+		r.phase("Drop", 4)
+		r.phase("Hunt", 1000)
+		r.run(40)
+		expectEq(Audio.Lies, 0, "not this early")
+		r.run(260)
+		expect(Audio.Lies <= Config.Dread.Lies)
+		expectEq(Audio.Lies, 1)
+		expectEq(flashes, 0, "a lie is never lit")
+		connection:Disconnect()
+	end,
+
+	["doors swing, lamps sway, and both come to rest"] = function()
+		local r = world()
+		local House = r.S.House
+		local look = House:Look()
+		expect(#look.doors >= 1 and #look.lamps >= 1)
+		local door, lamp = look.doors[1], look.lamps[1]
+		r.run(2)
+		local before = door.angle
+		r.State.NoiseHeard:Fire(noise(KIND.ListenerStep, { p = door.at - Vector3.new(0, door.at.Y, 0) + door.into, c = 13, r = 42 }))
+		r.State.NoiseHeard:Fire(noise(KIND.Scream, { p = lamp.at - Vector3.new(12, lamp.at.Y, 0), c = 13, r = 95 }))
+		local most, furthest = 0, 0
+		r.run(1.5, function()
+			most = math.max(most, math.abs(lamp.x) + math.abs(lamp.z))
+			furthest = math.max(furthest, math.abs(door.angle - before))
+		end)
+		expect(most > 0.02 and furthest > 0.05, `lamp {most}, door {furthest}`)
+		r.run(25)
+		expect(math.abs(lamp.x) + math.abs(lamp.z) < 0.01, "still swinging")
+		expect(math.abs(door.speed) < 0.02)
+		r.S.Listener:Clear()
+	end,
+
+	["it knows when you are in a cupboard, and when that is worth something"] = function()
+		local r = world()
+		local House, character = r.S.House, r.S.Character
+		local was = character.Position
+		character.Position, character.Stance = Vector3.new(-40, 3, 40), 0
+		r.run(0.05)
+		expect(House.Inside and House.Hidden)
+		character.Stance = 2
+		r.run(0.05)
+		expect(House.Inside and not House.Hidden)
+		character.Position, character.Stance = was, nil
+		r.run(0.05)
+		expect(not House.Inside and not House.Hidden)
+	end,
+
+	["a door creaking is seen to move"] = function()
+		local r = world()
+		local door = r.S.House:Look().doors[1]
+		r.run(6)
+		local before, furthest = door.angle, 0
+		r.State.NoiseHeard:Fire(noise(KIND.Hazard, { f = "Door", c = 14, p = door.hinge + door.along * 1.9, r = 30 }))
+		r.run(1, function()
+			furthest = math.max(furthest, math.abs(door.angle - before))
+		end)
+		expect(furthest > 0.08, "it moved " .. furthest)
+	end,
+
+	["it rains twice, and draws nothing but the building"] = function()
+		local r = world()
+		local House = r.S.House
+		local start = 0
+		local people = 0
+		local connection = r.State.NoiseHeard:Connect(function()
+			people += 1
+		end)
+		workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 6, 12), Vector3.new(0, 3, 0)) -- the replay leaves it anywhere
+		r.State.Round.phase = "Drop"
+		r.phase("Hunt", Config.Phase.Hunt * (1 - Config.Rain.At[1]) + 0.5)
+		expectEq(House.RainLeft(r.State.Round.endsAt, r.State.Round.endsAt - Config.Phase.Hunt), 0)
+		-- The test's clock stands still while the client steps, so move the end of the round instead.
+		r.run(0.2)
+		expect(not House.Raining)
+		r.State.Round.endsAt -= 2
+		r.S.Echo:Clear()
+		r.run(1.5)
+		expect(House.Raining)
+		local stats = r.S.Echo:Stats()
+		expect(stats.dashes > 30 and stats.edges > 30, `{stats.dashes} dashes, {stats.edges} edges`)
+		r.State.Round.endsAt -= Config.Rain.Time
+		r.run(0.1)
+		expect(not House.Raining)
+		expectEq(people, start)
+		connection:Disconnect()
+		r.phase("Drop", 5)
 		r.phase("Hunt", 100)
 	end,
 

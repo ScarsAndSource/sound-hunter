@@ -7,7 +7,7 @@ local Net = require(Shared.Net)
 local Progression = require(Shared.Progression)
 
 local ORDER = {
-	"Rules", "Map", "Actors", "Noise", "Movement", "Combat", "Items", "Hazards", "Listener", "Zone",
+	"Rules", "Map", "Actors", "Noise", "Movement", "Combat", "Items", "Hazards", "Listener", "Director", "Zone",
 	"Ghosts", "Bots", "Replay", "Data", "Rewards", "Shop", "Boards", "Round",
 }
 
@@ -190,6 +190,7 @@ return {
 		clear()
 		person()
 		expect(runUntil(40, phase("Hunt")), "hunt")
+		S.Round.StartedAt -= Config.Players.LateJoin + 1 -- too late for a bot to give up its place
 		local late, latePlayer = person()
 		expectEq(late.state, "Ghost")
 		step()
@@ -202,6 +203,42 @@ return {
 		expectEq(people[1].state, "Alive", "nobody escapes a round through the tutorial")
 		S.Round:LeaveTutorial(latePlayer)
 		expectEq(late.state, "Ghost")
+		S.Bots.Begin = realBegin
+		clear()
+	end,
+
+	["M17 the replay shows the Listener where it was, whatever it was doing"] = function()
+		boot()
+		S.Bots.Begin = function() end
+		clear()
+		person()
+		expect(runUntil(40, phase("Hunt")), "hunt")
+		local listenerStep = S.Listener.Step
+		S.Listener.Step = function() end
+		local victim = people[1]
+		for _, state in { "Loom", "Check", "Follow" } do
+			S.Listener.State = state
+			S.Listener.Pos = victim.pos + Vector3.new(3, 0, 0)
+			for _ = 1, 10 do
+				step()
+			end
+		end
+		S.Combat:Eliminate(victim, nil, "Listener")
+		for _ = 1, 10 do
+			step()
+		end
+		local clip = S.Replay:Stop().finalKill
+		S.Listener.Step = listenerStep
+		expect(clip, "no clip")
+		local closest = math.huge
+		for _, frame in clip.frames do
+			for _, entry in frame.e do
+				if entry.id == 255 then
+					closest = math.min(closest, (entry.pos - victim.pos).Magnitude)
+				end
+			end
+		end
+		expect(closest < 3.5, "it was drawn " .. closest .. " studs away")
 		S.Bots.Begin = realBegin
 		clear()
 	end,
@@ -332,6 +369,8 @@ return {
 		boot()
 		clear()
 		local lengths = {}
+		local hunt = Config.Phase.Hunt
+		Config.Phase.Hunt = 170 -- two full-length rounds would outlast the test. tests/sim plays ten of them
 		person()
 		for _ = 1, 2 do
 			table.clear(sent)
@@ -362,6 +401,7 @@ return {
 		expect(runUntil(20, phase("Results")), "results")
 		expectEq(profiles[people[1].player].coins, 0, "standing still all round pays nothing")
 		clear()
+		Config.Phase.Hunt = hunt
 	end,
 
 	["shop sells only what can be bought and worn"] = function()

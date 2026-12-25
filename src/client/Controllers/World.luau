@@ -7,6 +7,7 @@ local Config = require(Shared.Config)
 local Kit = script.Parent.Parent.World
 local Quality = require(Kit.Quality)
 local Sonar = require(Kit.Sonar)
+local Traces = require(Kit.Traces)
 
 local World = {
 	Data = nil,
@@ -142,7 +143,13 @@ function World:Load(data, folder: Instance?)
 	end
 	local segments = cachedSegments[data]
 	if not segments then
-		segments = require(Shared:WaitForChild("MapKit")).Segments(data, Config.Echo.SegmentLength)
+		segments = table.clone(require(Shared:WaitForChild("MapKit")).Segments(data, Config.Echo.SegmentLength))
+		for _, stroke in data.strokes or {} do
+			table.insert(segments, stroke)
+		end
+		for _, trace in Traces.For(data.id) do
+			table.insert(segments, trace)
+		end
 		cachedSegments[data] = segments
 	end
 	if self.Data == data then -- working the edges out can take a moment

@@ -180,7 +180,7 @@ return {
 		contract(school)
 		contract(corridor)
 		expectEq(school.id, "School")
-		expect(#school.boxes >= 550 and #school.boxes <= 800, "box count " .. #school.boxes)
+		expect(#school.boxes >= 550 and #school.boxes <= 1000, "box count " .. #school.boxes)
 		expect(#school.spawns >= 12 and #school.pickups >= 14 and #school.bottles >= 12, "not enough places to put things")
 		expect(#school.circles >= 5, "not enough circle centres")
 		for _, hazard in school.hazards do
@@ -211,6 +211,37 @@ return {
 				local node = school.nodes[Nav.new(school):Nearest(p)]
 				if not MapKit.Walkable(school, p, node, 0.9) then
 					table.insert(problems, text(p) .. " cannot be walked to from " .. text(node))
+				end
+			end
+		end
+		none(problems)
+	end,
+
+	["cupboards can be stood in, looked into, and left"] = function()
+		local problems = {}
+		expect(#school.hides >= 8, "too few to be worth looking for")
+		local inside, outside = {}, {}
+		for index, hide in school.hides do
+			inside[index], outside[index] = hide.pos, hide.front
+		end
+		standable(school, inside, "cupboard", 1.2, problems)
+		standable(school, outside, "front of cupboard", 1.2, problems)
+		for _, hide in school.hides do
+			local node = school.nodes[Nav.new(school):Nearest(hide.front)]
+			if not MapKit.Walkable(school, hide.front, node, 0.9) then
+				table.insert(problems, text(hide.front) .. " cannot be walked to from " .. text(node))
+			end
+			if not MapKit.Walkable(school, hide.front, hide.pos, 1.2) then
+				table.insert(problems, text(hide.pos) .. " cannot be walked into")
+			end
+			local away = (hide.front - hide.pos).Magnitude
+			-- Outside it can reach somebody who moves, and cannot reach somebody who does not.
+			if away <= Config.Listener.StillReach or away >= Config.Listener.Radius then
+				table.insert(problems, text(hide.pos) .. " is looked into from the wrong distance")
+			end
+			for _, spawn in school.spawns do
+				if (spawn.Position - hide.pos).Magnitude < 4 then
+					table.insert(problems, "a spawn in the way of " .. text(hide.pos))
 				end
 			end
 		end
@@ -419,7 +450,7 @@ return {
 		local segments = MapKit.Segments(school, Config.Echo.SegmentLength)
 		local took = os.clock() - started
 		print(string.format("school: %d boxes, %d segments in %.2f s, %d nodes, %d links", #school.boxes, #segments, took, #school.nodes, #school.links))
-		expect(#segments > 2500 and #segments < 7000, "segment count " .. #segments)
+		expect(#segments > 2500 and #segments < 7200, "segment count " .. #segments)
 		expect(MapKit.Segments(school, Config.Echo.SegmentLength) == segments, "not cached")
 		local seen, hazards = {}, 0
 		for _, s in segments do

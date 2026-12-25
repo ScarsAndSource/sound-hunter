@@ -56,7 +56,9 @@ end
 		actor?      the body that made it. Its client gets w = true, and a waiting Mimic is spent
 		owner?      who is responsible without being the source (decoys, tripped hazards). Server only
 		yaw?, stance?
-		surface?    sent as `f`: floor surface, hazard kind or item name
+		surface?    sent as `f`: floor surface, hazard kind, item name or what the Listener is doing
+		from?       server only: where a bottle was thrown from. The Listener learns to care
+		tell?       server only: a sound the Listener made that is not a step
 		echoes?     sent to spec.actor and nobody else
 		silentTo?   an actor who should not get this event
 		only?       private: one actor hears it, and neither the Listener nor bots notice

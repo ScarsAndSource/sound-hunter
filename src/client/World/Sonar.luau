@@ -24,6 +24,18 @@ local soft = false
 local rng = Random.new(5)
 local moveParts, moveFrames, moveCount = {}, {}, 0
 
+--[[
+	What each surface does with a sound. keep: share of the dashes that show at all. dim: steps down the ramp it starts at.
+	life: how long it stays. glitter: it breaks into sparks that come and go. ripple: it lights more than once.
+]]
+local ANSWERS = {
+	Glass = { keep = 1, dim = -1, life = 2.1, glitter = true },
+	Metal = { keep = 1, dim = -1, life = 1.35, long = 1.5 },
+	Water = { keep = 1, dim = 0, life = 2, ripple = true, long = 1.7 },
+	Carpet = { keep = 0.42, dim = 4, life = 0.55, long = 0.6 }, -- curtains, coats, mats: the light goes in and stays there
+}
+local PLAIN = { keep = 1, dim = 0, life = 1 }
+
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 Sonar.Targets = {} -- [name] = the folder of solid things that belongs to it
@@ -101,7 +113,11 @@ local function retire(dash)
 	move(dash.part, PARK)
 end
 
-local function lay(position: Vector3, normal: Vector3, heading: Vector3, distance: number, spec)
+local function lay(position: Vector3, normal: Vector3, heading: Vector3, distance: number, spec, surface: string?)
+	local answer = ANSWERS[surface or ""] or PLAIN
+	if answer.keep < 1 and rng:NextNumber() > answer.keep then
+		return
+	end
 	local dash = dashes[nextDash]
 	if not dash then
 		return
@@ -117,13 +133,18 @@ local function lay(position: Vector3, normal: Vector3, heading: Vector3, distanc
 	local far = distance / spec.radius
 	dash.live, dash.lit = true, false
 	dash.born = clock + distance / spec.speed
-	dash.life = spec.life * (1 - 0.35 * far)
-	dash.first = 1 + math.floor((1 - spec.reveal * (1 - 0.5 * far)) * 7)
+	dash.life = spec.life * (1 - 0.35 * far) * answer.life
+	dash.first = math.clamp(1 + math.floor((1 - spec.reveal * (1 - 0.5 * far)) * 7) + answer.dim, 1, LAST - 4)
+	dash.answer = answer
+	dash.seed = rng:NextNumber(0, 6.28)
 	dash.level = 0
 	dash.ramp = spec.ramp
 	-- Dashes stand further apart the further they went, so they grow to keep the front in one piece.
-	dash.length = math.clamp(distance * rng:NextNumber(0.018, 0.05), 0.08, 0.9)
-	dash.width = rng:NextNumber(0.022, 0.045) * (1 + far * 0.9)
+	dash.length = (spec.length or math.clamp(distance * rng:NextNumber(0.018, 0.05), 0.08, 0.9)) * (answer.long or 1)
+	if answer.glitter then
+		dash.length = rng:NextNumber(0.05, 0.13)
+	end
+	dash.width = rng:NextNumber(0.022, 0.045) * (1 + far * 0.9) * (spec.width or 1)
 	live += 1
 end
 
@@ -173,7 +194,7 @@ function Sonar.Cast(origin: Vector3, spec): number
 		-- One that lands beside your eye is a plank across the screen, not part of a wall.
 		if hit and (hit.Position - eye).Magnitude > 5 then
 			hits += 1
-			lay(hit.Position, hit.Normal, heading, hit.Distance, spec)
+			lay(hit.Position, hit.Normal, heading, hit.Distance, spec, hit.Instance:GetAttribute("Surface"))
 		end
 	end
 	for index = 1, spec.runners do
@@ -183,6 +204,16 @@ function Sonar.Cast(origin: Vector3, spec): number
 		run(from, heading, if hit then math.max(0.5, hit.Distance - 1.4) else spec.radius, spec)
 	end
 	return hits
+end
+
+-- One drop from above: lands on whatever is highest under it. Rain uses it.
+function Sonar.Drop(from: Vector3, spec)
+	local hit = workspace:Raycast(from, Vector3.new(0, -40, 0), params)
+	if hit then
+		local angle = rng:NextNumber(0, 6.28)
+		lay(hit.Position, hit.Normal, Vector3.new(math.cos(angle), 0, math.sin(angle)), 0, spec, hit.Instance:GetAttribute("Surface"))
+	end
+	return hit ~= nil
 end
 
 local HOLD = 0.32 -- seconds a runner takes to die against what stopped it
@@ -200,6 +231,16 @@ function Sonar.Step(dt: number)
 						dash.lit = true
 						dash.part.Size = Vector3.new(dash.width, 0.02, dash.length)
 						move(dash.part, dash.frame)
+					end
+					local answer = dash.answer
+					if answer.glitter then
+						-- Sparks: each on its own clock, most of them dark at any moment.
+						level = if math.sin(clock * (17 + dash.seed) + dash.seed * 9) > 0.45 then math.max(1, level - 5) else LAST - 1
+						if soft then
+							level = math.max(level, 8)
+						end
+					elseif answer.ripple then
+						level = math.clamp(level + math.floor(3.5 * math.sin((clock - dash.born) * 9 + dash.seed)), 1, LAST - 1)
 					end
 					if level ~= dash.level then
 						dash.level = level

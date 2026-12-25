@@ -134,12 +134,12 @@ B.room("Music Room", 24.5, 71.5, 0, 15, -74, -34.5)
 B.room("Cloakroom", 72.5, 94, 0, 15, -74, -34.5)
 B.room("Locker Hall", -94, 94, 0, 15, -33.5, -20.5)
 B.room("Stair Hall", -94, -58.5, 0, 31, -19.5, 13.5)
-B.room("Showers", -57.5, -26.5, 0, 15, -19.5, 13.5)
+B.room("Showers", -57.5, -26.5, 0, 15, -19.5, 13.5, "Tile")
 B.room("Boiler Room", -25.5, 3.5, 0, 15, -19.5, 13.5)
 B.room("Sick Bay", 4.5, 33.5, 0, 15, -19.5, 13.5)
 B.room("East Corridor", 34.5, 47.5, 0, 15, -19.5, 25.5)
 B.room("Canteen", 48.5, 94, 0, 15, -19.5, 29.5)
-B.room("Kitchen", 48.5, 94, 0, 15, 30.5, 53.5)
+B.room("Kitchen", 48.5, 94, 0, 15, 30.5, 53.5, "Tile")
 B.room("Scenery Dock", 48.5, 94, 0, 15, 54.5, 74)
 B.room("Entrance Hall", -94, -50.5, 0, 15, 14.5, 74)
 B.room("South Corridor", -49.5, 34.5, 0, 15, 14.5, 25.5)
@@ -382,8 +382,16 @@ for row, x in { 79, 87 } do
 			local coat = f * CFrame.new(0, 0, -11 + i * 4.4) * CFrame.Angles(0, math.rad((i * 47) % 50 - 25), 0)
 			local lit = ({ P.Moss, P.Terracotta, P.Teal, P.Dark, P.Ochre })[(i + row * 2) % 5 + 1]
 			local length = 3.4 + (i * 5) % 3 * 0.5
-			piece(coat, "Carpet", lit, 0, 6.4 - length / 2, 0, 1.7, length, 0.8, GHOST)
-			piece(coat, "Carpet", lit, 0, 6.65, 0, 0.8, 0.9, 0.7, GHOST)
+			-- Shoulders, a skirt, sleeves that hang a little forward, and a hood with nobody in it.
+			piece(coat, "Carpet", lit, 0, 5.75, 0, 1.5, 1.3, 0.62, GHOST)
+			piece(coat, "Carpet", lit, 0, 5.2 - (length - 1.3) / 2, 0.04, 1.8, length - 1.1, 0.84, GHOST)
+			tube(coat, "Carpet", lit, 0, 6.3, 0, 0.3, 1.56, "x", GHOST)
+			tube(coat, "Carpet", lit, 0, 6.75, 0.08, 0.36, 0.5, "x", GHOST)
+			for side = -1, 1, 2 do
+				rod(coat, lit, side * 0.86, 6.25, 0, side * 1.06, 3.9, -0.22, 0.34, { collide = false, outline = false })
+				B.stroke(coat, side * 1.03, 6.3, 0, side * 1.24, 3.9, -0.22)
+			end
+			rod(coat, P.Steel, 0, 7, 0.1, 0, 7.4, 0, 0.08, GHOST)
 		end
 	end
 end
@@ -681,6 +689,12 @@ do -- crash mats under the broken rail: the quick way down from the gallery
 		local f = frame(-7 + (i % 2) * 0.4, 0, 31 + (i % 3) * 0.3, (i * 5) % 8 - 4)
 		piece(f, "Carpet", if i % 2 == 0 then P.Teal else P.Moss, 0, 1.25 + i * 2.5, 0, 9, 2.5, 6.5)
 	end
+end
+do -- a hand bell, left in the middle of the floor. The whole hall answers it
+	local f = frame(-13, 0, 57, 20)
+	tube(f, "Metal", P.Ochre, 0, 0.45, 0, 0.55, 0.8, "y", { collide = false, outline = "hazard" })
+	rod(f, P.Wood, 0, 0.85, 0, 0.5, 1.5, 0, 0.16, { collide = false, outline = "hazard" })
+	B.hazard("GymBell", "Bell", Vector3.new(-13, 0, 57), 2.4, 120, 25)
 end
 for i, x in { -42, -37 } do -- ropes
 	local f = frame(x, 0, 58)
@@ -1202,6 +1216,37 @@ local function at(x, z, y)
 	return Vector3.new(x, y or 0, z)
 end
 
+-- Door leaves. Nothing stops you walking through the frame; the leaf only swings. `along` is where it points when shut, `into`
+-- the room it opens to. Each fills half its doorway, and creaks if you go through that half on your feet: crouch, or keep to the other side.
+local DOORS = {
+	{ hinge = at(-37.5, -34.2), along = at(1, 0), into = at(0, -1) },
+	{ hinge = at(0.5, -34.2), along = at(-1, 0), into = at(0, -1) },
+	{ hinge = at(32, -34.2), along = at(1, 0), into = at(0, -1) },
+	{ hinge = at(8.5, -19.8), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(-7.5, -19.8), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(-46.5, -19.8), along = at(-1, 0), into = at(0, 1) },
+	{ hinge = at(6, 26.2), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(48.2, -12), along = at(0, 1), into = at(1, 0) },
+	{ hinge = at(-53.5, -19.8, UP), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(-12.5, -19.8, UP), along = at(1, 0), into = at(0, 1) },
+}
+for index, door in DOORS do
+	B.hazard("Door" .. index, "Door", door.hinge + door.along * 1.9, 2.1, 30, 3)
+end
+
+-- Cupboards ---------------------------------------------------------------------------------------------------------
+
+B.hide("+z", -33.5, -52, 0)
+B.hide("-z", -20.5, 4, 0)
+B.hide("-z", 25.5, -17, 0)
+B.hide("+x", -49.5, 61, 0)
+B.hide("-z", -34.5, 50, 0)
+B.hide("-z", 29.5, 81, 0)
+B.hide("+x", -94, 50, 0)
+B.hide("-x", -58.5, -12, 0)
+B.hide("+z", -33.5, 0, UP)
+B.hide("+x", -57.5, -14, UP)
+
 local function spawn(x, z, lookX, lookZ, y)
 	return CFrame.lookAt(at(x, z, y), at(lookX, lookZ, y))
 end
@@ -1212,6 +1257,10 @@ return {
 	bounds = { min = Vector3.new(-94, 0, -74), max = Vector3.new(94, 31, 74) },
 	boxes = B.boxes,
 	rooms = B.rooms,
+	strokes = B.strokes,
+	lamps = B.lamps,
+	doors = DOORS,
+	hides = B.hides,
 	hazards = B.hazards,
 	nodes = B.nodes,
 	links = B.links,

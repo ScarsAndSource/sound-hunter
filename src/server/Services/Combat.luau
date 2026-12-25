@@ -155,6 +155,7 @@ function Combat:Throw(actor, direction: Vector3): boolean
 		velocity = aim.Unit * Config.Bottle.Speed,
 		bounced = false,
 		thrownAt = time,
+		from = actor.pos - ROOT,
 		actor = actor,
 	})
 	return true
@@ -168,6 +169,7 @@ local function smash(bottle, pos: Vector3)
 		radius = Config.Bottle.Radius,
 		colour = 0,
 		actor = bottle.actor,
+		from = bottle.from,
 	})
 end
 

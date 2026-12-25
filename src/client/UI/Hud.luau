@@ -898,6 +898,7 @@ function Hud:Init(services)
 	self._rise = Kit.Spring(0, 1.6, 1)
 	self._size = Kit.Spring(0.66, 3.5, 0.5)
 	self._show = Kit.Spring(0, 2, 0.9)
+	self._hunted = Kit.Spring(0, 0.8, 1)
 	self._heart, self._predictIn, self._worn, self._outsideAt = 0, 0, 0, 0
 	self._device = "Keyboard"
 end
@@ -1017,7 +1018,15 @@ function Hud:Step(dt)
 	end
 
 	local clock = os.clock()
-	local away = 1 - show
+	-- When it is close there is only the dark. The clock and the furniture come back once it has gone.
+	local near, me = self:_proximity(), S.State.Me.state
+	local looming = S.Listener and S.Listener.Looming == true
+	if me ~= "Alive" or S.State.Settings.gentle or S.State.Round.phase ~= "Hunt" or near < 0.3 and not looming then
+		self._hunted.Target = 0
+	elseif near > 0.55 or looming then
+		self._hunted.Target = 1
+	end
+	local away = math.max(1 - show, math.clamp(self._hunted:Step(dt), 0, 1))
 	local size = Hud.Canvas()
 	if self._dying then
 		-- The line goes dead, then its two halves come off the wall one after the other.

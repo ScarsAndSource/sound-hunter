@@ -16,7 +16,9 @@ import numpy as np
 SR = 44100
 OUT = Path(__file__).resolve().parents[2] / "assets" / "audio"
 TAU = 2 * np.pi
+SLOT = 1.25  # seconds per take, for sounds that hold several. Audio.luau counts on it
 rng = np.random.default_rng(1)
+loose = 0.0  # how far a repeated take may stray from the first one
 
 
 # Building blocks -----------------------------------------------------------------------------------------------------
@@ -30,6 +32,8 @@ def clock(seconds):
 
 
 def put(target, sound, at, gain=1.0):
+    if loose:
+        at, gain = at * (1 + loose * rng.uniform(-1.5, 1.5)), gain * (1 + loose * rng.uniform(-3, 3))
     i = int(at * SR)
     n = min(len(sound), len(target) - i)
     if n > 0:
@@ -70,6 +74,8 @@ def modes(seconds, partials, attack=0.0004):
     t = clock(seconds)
     out = np.zeros(len(t))
     for f, d, g in partials:
+        if loose:  # another spot on the same floor: slightly different notes, differently damped
+            f, d, g = f * (1 + loose * rng.uniform(-1, 1)), d * (1 + loose * rng.uniform(-2, 2)), g * (1 + loose * rng.uniform(-5, 5))
         if f < SR * 0.46:
             out += g * np.exp(-6.9 * t / d) * np.sin(TAU * f * t + rng.uniform(0, 0.6))
     return out * np.minimum(1, t / attack)
@@ -504,11 +510,235 @@ def flare():
     return room(x, 0.9, 0.35, 4500, 0.9)
 
 
+def click():
+    """The Listener, searching: a run of wet clicks thrown at the dark, and a throat for them to ring in."""
+    x = blank(0.95)
+    at, gap = 0.0, rng.uniform(0.088, 0.105)
+    count = int(rng.integers(5, 8))
+    for i in range(count):
+        g = 0.55 + 0.45 * np.sin(np.pi * (i + 0.6) / count)
+        put(x, noise(0.012, 1400, 7500, 2) * ad(0.012, 0.0002, 0.006), at, 0.34 * g)
+        put(x, modes(0.09, ((1180 - 34 * i, 0.03, 0.8), (2060 - 50 * i, 0.02, 0.7), (430, 0.055, 0.7), (3300, 0.01, 0.35))), at, g)
+        put(x, bubble(rng.uniform(520, 760), 0.02), at + 0.008, 0.26 * g)
+        at += gap
+        gap *= rng.uniform(0.76, 0.86)
+    return room(x, 0.25, 0.3, 4200)
+
+
+def listener_step():
+    """Nine feet of something that weighs too little for how hard it lands."""
+    x = blank(0.95)
+    put(x, sweep(0.42, 88, 29, 20) * ad(0.42, 0.003, 0.36), 0.0, 1.0)
+    put(x, noise(0.09, 90, 700, 2) * ad(0.09, 0.002, 0.06), 0.0, 0.3)
+    for i in range(3):  # toes, one after another
+        put(x, modes(0.05, ((720 + 160 * i, 0.02, 1), (1650 + 210 * i, 0.012, 0.6))), 0.012 + 0.017 * i, 0.2)
+    drag = noise(0.34, 500, 2600, 1) * np.sin(np.pi * clock(0.34) / 0.34) ** 1.6 * (0.55 + 0.45 * np.abs(noise(0.34, 25, 70)))
+    put(x, drag, 0.2, 0.05)
+    return room(drive(x, 1.6), 0.45, 0.25, 2600)
+
+
+def drag():
+    """Long nails along a row of lockers. Every door has an edge."""
+    s = 1.75
+    t = clock(s)
+    x = blank(s)
+    scrape = shape(rng.standard_normal(len(t)), peaks((2350, 260, 1), (3480, 420, 0.8), (5200, 900, 0.35), (980, 160, 0.4)))
+    scrape /= np.std(scrape)
+    grip = 0.45 + 0.55 * np.abs(noise(s, 30, 110)) / 2
+    put(x, scrape * grip * np.sin(np.pi * np.clip(t / s, 0, 1)) ** 0.8, 0, 0.09)
+    at = rng.uniform(0.08, 0.16)
+    while at < s - 0.35:
+        for finger in range(4):
+            put(x, modes(0.3, ((236, 0.2, 0.7), (415, 0.16, 0.6), (873, 0.1, 0.45), (1490, 0.06, 0.4), (2950, 0.02, 0.4))), at + finger * rng.uniform(0.014, 0.024), 0.3 * rng.uniform(0.5, 1))
+        at += rng.uniform(0.33, 0.4)
+    return room(x, 0.7, 0.3, 4200)
+
+
+def turn():
+    """It tilts its head. Dry leather, and something under it that is not quite bone."""
+    x = blank(0.85)
+    at, i = 0.0, 0
+    while at < 0.6:
+        p = at / 0.6
+        put(x, modes(0.03, ((410 + 260 * p, 0.018, 1), (1130 + 300 * p, 0.01, 0.6), (2400, 0.005, 0.3))), at, (0.3 + 0.7 * np.sin(np.pi * p)) * rng.uniform(0.4, 1))
+        at += 1 / (34 + 60 * np.sin(np.pi * p) + rng.uniform(-8, 8))
+    for at in (0.21, 0.52):
+        put(x, modes(0.06, ((640, 0.03, 1), (1720, 0.016, 0.8), (3300, 0.008, 0.5))), at, 1.3)
+    return room(x, 0.25, 0.2, 3800)
+
+
+def pipe():
+    """Water hammer, a few rooms away."""
+    x = blank(2.6)
+    at = 0.0
+    for i in range(int(rng.integers(3, 6))):
+        g = 0.8 ** i * rng.uniform(0.7, 1)
+        put(x, modes(1.1, ((143, 0.9, 0.8), (287, 0.75, 0.7), (431, 0.5, 0.6), (862, 0.32, 0.4), (1297, 0.2, 0.25), (2110, 0.1, 0.15))), at, g)
+        put(x, foot(0.6, 70), at, g)
+        at += rng.uniform(0.2, 0.42)
+    return room(x, 1.4, 0.45, 1900)
+
+
+def settle():
+    """Four hundred tonnes of brick getting comfortable."""
+    s = 2.9
+    x = blank(s)
+    t = clock(2.4)
+    f = 61 * (1 + 0.16 * np.sin(TAU * 0.37 * t + 0.6)) * wander(len(t), 6, 0.05)
+    phase = TAU * np.cumsum(f) / SR
+    groan = sum(np.sin(k * phase + rng.uniform(0, 6)) / k ** 0.8 for k in range(1, 9))
+    groan = shape(groan * (0.6 + 0.4 * np.abs(noise(2.4, 9, 30))), peaks((122, 60, 1), (305, 90, 0.8), (610, 150, 0.4)))
+    put(x, unit(groan) * np.sin(np.pi * t / 2.4) ** 2, 0.12, 0.6)
+    for at, g in ((0.05, 0.5), (0.9, 0.3), (1.02, 0.45), (2.1, 0.25)):
+        put(x, modes(0.18, ((196, 0.12, 1), (447, 0.07, 0.7), (1020, 0.03, 0.4))), at, g)
+    # Dust and a little plaster
+    for _ in range(16):
+        put(x, noise(0.012, 1500, 6000, 1) * ad(0.012, 0.0005, 0.007), rng.uniform(0.9, 2.5), rng.uniform(0.01, 0.05))
+    return room(x, 1.6, 0.5, 1700)
+
+
+def far_door():
+    """A door closes. Nobody you know did that."""
+    x = blank(2.3)
+    t = clock(0.8)
+    creak = np.zeros(len(t))
+    at = 0.0
+    while at < 0.72:
+        p = at / 0.72
+        put(creak, modes(0.03, ((520 + 240 * p, 0.02, 1), (1090 + 420 * p, 0.012, 0.6))), at, np.sin(np.pi * p) * rng.uniform(0.5, 1))
+        at += 1 / (52 + 70 * p + rng.uniform(-6, 6))
+    put(x, creak, 0, 0.22)
+    put(x, sweep(0.5, 118, 44, 22) * ad(0.5, 0.002, 0.42), 0.98, 1.0)
+    put(x, modes(0.4, ((97, 0.3, 0.8), (181, 0.2, 0.6), (342, 0.12, 0.4), (690, 0.06, 0.25))), 0.98, 0.7)
+    put(x, modes(0.09, ((1420, 0.03, 0.7), (2780, 0.02, 0.5))), 1.06, 0.2)
+    return room(x, 1.5, 0.5, 2100)
+
+
+def locker():
+    """A thin steel door finds its frame, and then finds it again."""
+    x = blank(1.5)
+    partials = ((128, 0.5, 0.7), (214, 0.42, 0.7), (391, 0.34, 0.6), (655, 0.26, 0.5), (1040, 0.18, 0.4), (1730, 0.12, 0.3), (2900, 0.07, 0.2), (4700, 0.04, 0.12))
+    for at, g in ((0.0, 1.0), (0.085, 0.42), (0.15, 0.24), (0.2, 0.12)):
+        put(x, modes(0.8, [(f * rng.uniform(0.99, 1.01), d, a) for f, d, a in partials]), at, g)
+        put(x, noise(0.02, 800, 6000, 2) * ad(0.02, 0.0003, 0.01), at, 0.2 * g)
+    put(x, foot(0.8, 96), 0.0)
+    return room(drive(x, 1.4), 0.7, 0.3, 4800)
+
+
+def drip():
+    x = blank(0.7)
+    put(x, bubble(rng.uniform(980, 1240), 0.034), 0.0, 1.0)
+    put(x, bubble(rng.uniform(1500, 2100), 0.018), 0.05, 0.4)
+    put(x, noise(0.01, 2500, 9000, 1) * ad(0.01, 0.0003, 0.005), 0.0, 0.05)
+    return room(x, 0.9, 0.5, 5200, 0.6)
+
+
+def cloth():
+    """Your own sleeve. You never noticed it before tonight."""
+    s = 0.34
+    t = clock(s)
+    x = noise(s, 1100, 6800, 1) * (np.sin(np.pi * t / s) ** 1.5) * (0.35 + 0.65 * np.abs(noise(s, 12, 55)))
+    return x * 0.3 + noise(s, 260, 900, 1) * np.sin(np.pi * t / s) ** 2 * 0.1
+
+
+def scuff():
+    """A shoe that had not planned on stopping."""
+    x = blank(0.6)
+    t = clock(0.2)
+    f = rng.uniform(1050, 1250) * (1 + 0.24 * t / 0.2) * wander(len(t), 40, 0.02)
+    phase = TAU * np.cumsum(f) / SR
+    put(x, (np.sin(phase) + 0.5 * np.sin(2 * phase) + 0.25 * np.sin(3 * phase)) * np.sin(np.pi * t / 0.2) ** 0.7 * (0.6 + 0.4 * np.abs(noise(0.2, 50, 160))), 0.02, 0.16)
+    put(x, noise(0.24, 600, 5200, 1) * ad(0.24, 0.02, 0.2), 0.0, 0.2)
+    put(x, foot(0.7, 92), 0.17)
+    return room(x, 0.3, 0.2, 4200)
+
+
+def pant():
+    """You, after running. In fast, out slow, mouth open and trying not to."""
+    s = 1.15
+    t = clock(s)
+    raw = rng.standard_normal(len(t))
+    cut = rng.uniform(0.36, 0.42)
+    into = shape(raw, peaks((760, 300, 0.7), (1750, 420, 1), (3100, 800, 0.7), (5600, 1800, 0.25)))
+    out = shape(raw, peaks((480, 260, 1), (1220, 380, 0.9), (2450, 600, 0.45)))
+    a = np.where(t < cut, np.sin(np.pi * np.clip(t / cut, 0, 1)) ** 1.2, 0)
+    u = np.clip((t - cut - 0.07) / (s - cut - 0.09), 0, 1)
+    b = np.sin(np.pi * u ** 0.55) ** 1.5
+    shake = 1 + 0.16 * np.sin(TAU * rng.uniform(8, 10) * t)
+    return (into / np.std(into) * a * 0.7 + out / np.std(out) * b) * shake * 0.3
+
+
+def loom():
+    """It has found you, and bends down. In through the horn, a long way, and something settles in its chest."""
+    s = 3.1
+    t = clock(s)
+    raw = rng.standard_normal(len(t))
+    k = np.clip(t / 1.9, 0, 1)
+    low, high = shape(raw, peaks((330, 90, 1), (760, 130, 0.8), (1480, 260, 0.5))), shape(raw, peaks((620, 120, 1), (1420, 200, 0.9), (2700, 420, 0.5)))
+    into = (low / np.std(low) * (1 - k) + high / np.std(high) * k) * np.where(t < 1.95, np.sin(np.pi * np.clip(t / 1.95, 0, 1) ** 1.7) ** 0.8, 0)
+    f = 47 * wander(len(t), 5, 0.05)
+    phase = TAU * np.cumsum(f) / SR
+    growl = sum(np.sin(n * phase + rng.uniform(0, 6)) / n ** 0.7 for n in range(1, 14)) * (0.6 + 0.4 * np.abs(noise(s, 14, 40)))
+    growl = shape(growl, peaks((96, 60, 1.2), (240, 90, 1), (560, 160, 0.6))) * np.sin(np.pi * np.clip(t / s, 0, 1)) ** 1.2
+    x = into * 0.2 + unit(growl) * 0.75
+    for at in (2.05, 2.2, 2.31):
+        put(x, modes(0.12, ((410, 0.05, 1), (1130, 0.03, 0.7), (2300, 0.015, 0.4))), at, 0.4)
+    return room(drive(x, 1.5), 0.4, 0.25, 3000)
+
+
+def rain():
+    """Six seconds of it, all at once, on a roof the size of a school."""
+    s = 7.5
+    t = clock(s)
+    swell = np.minimum(1, t / 0.9) ** 1.5 * np.minimum(1, (s - t) / 2.6) ** 1.4
+    x = noise(s, 700, 9000, 1) * 0.2 * (0.8 + 0.2 * wander(len(t), 2, 1)) + noise(s, 180, 700, 1) * 0.13
+    for _ in range(900):
+        at = rng.uniform(0, s - 0.1)
+        put(x, modes(0.04, ((rng.uniform(500, 2600), 0.02, 1), (rng.uniform(2600, 6000), 0.01, 0.4))), at, rng.uniform(0.05, 0.4))
+    return x * swell
+
+
+def thunder():
+    s = 5.5
+    t = clock(s)
+    x = noise(s, 28, 220, 1) * (np.exp(-t * 0.95) * (0.55 + 0.45 * np.abs(noise(s, 2, 9))))
+    put(x, noise(0.7, 90, 2600, 1) * ad(0.7, 0.02, 0.6) * (0.4 + np.abs(noise(0.7, 18, 60))), 0.05, 0.7)
+    return room(drive(x * 0.6, 1.6) * np.minimum(1, (s - t) / 1.5), 1.6, 0.35, 1400)
+
+
+def hinge():
+    """A door, pushed by somebody who would rather it did not do this."""
+    s = 1.0
+    x = blank(s)
+    at = 0.0
+    while at < 0.85:
+        p = at / 0.85
+        put(x, modes(0.035, ((430 + 330 * p, 0.022, 1), (980 + 520 * p, 0.014, 0.7), (2150 + 400 * p, 0.007, 0.4))), at, np.sin(np.pi * p) ** 0.7 * rng.uniform(0.45, 1))
+        at += 1 / (38 + 86 * np.sin(np.pi * p) + rng.uniform(-7, 7))
+    return room(x, 0.4, 0.25, 4200)
+
+
+def chain():
+    """A lamp on its flex, moving when nothing else is."""
+    x = blank(1.1)
+    for at, g in ((0.0, 1), (0.34, 0.6), (0.66, 0.35)):
+        for i in range(3):
+            f = rng.uniform(1700, 2600)
+            put(x, modes(0.14, ((f, 0.08, 1), (f * 1.71, 0.05, 0.6), (f * 2.6, 0.03, 0.3), (240, 0.06, 0.4))), at + 0.03 * i, g * rng.uniform(0.3, 0.8))
+    return room(x, 0.5, 0.3, 5200)
+
+
 SOUNDS = {f.__name__: f for f in (drone, heartbeat, clap, step_tile, step_carpet, step_metal, step_glass, step_water, step_wood, bottle, scream,
-                                  bell, piano, cymbal, drum, hum, strike, elim, ui_tick, ui_confirm, sting_win, sting_lose, breath, snore, flare)}
+                                  bell, piano, cymbal, drum, hum, strike, elim, ui_tick, ui_confirm, sting_win, sting_lose, breath, snore, flare,
+                                  click, listener_step, drag, turn, pipe, settle, far_door, locker, drip, cloth, scuff, pant, loom, rain, thunder, hinge, chain)}
 LOOPS = {"drone", "hum"}
+# Nothing gives a recording away like hearing it twice. These files hold several takes, one every SLOT seconds.
+TAKES = {"step_tile": 4, "step_carpet": 4, "step_metal": 4, "step_glass": 4, "step_water": 4, "step_wood": 4,
+         "listener_step": 4, "click": 4, "hinge": 3, "drip": 3, "cloth": 4, "scuff": 3, "pant": 4}
 # Loudness target per sound, where -14 would be wrong: interface ticks should not compete with a scream.
-TARGET = {"ui_tick": -20.0, "ui_confirm": -17.0, "step_carpet": -17.0, "hum": -17.0, "drone": -16.0, "breath": -16.0}
+TARGET = {"ui_tick": -20.0, "ui_confirm": -17.0, "step_carpet": -17.0, "hum": -17.0, "drone": -16.0, "breath": -16.0,
+          "cloth": -24.0, "pant": -19.0, "turn": -17.0, "drip": -17.0, "scuff": -16.0, "settle": -16.0, "pipe": -16.0, "far_door": -16.0,
+          "rain": -18.0, "hinge": -20.0, "chain": -22.0}
 CEILING = 10 ** (-1.8 / 20)  # headroom for what the encoder adds
 
 
@@ -567,11 +797,25 @@ def master(name, x):
 def encode(name, x):
     OUT.mkdir(parents=True, exist_ok=True)
     data = (np.clip(x, -1, 1) * 32767 + rng.uniform(-0.5, 0.5, len(x))).round().astype("<i2").tobytes()
-    if name not in LOOPS:
+    if name not in LOOPS and name not in TAKES:  # takes bring their own
         # Vorbis smears a hard attack backwards. Give it 5 ms of silence to smear into, so the file still starts at zero.
         data = bytes(2 * int(0.005 * SR)) + data[:-4] + bytes(4)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "6",
                     "-serial_offset", "1", "-fflags", "+bitexact", "-flags:a", "+bitexact", str(OUT / f"{name}.ogg")], input=data, check=True)
+
+
+def takes(name):
+    """Every take of one sound, end to end, each starting 5 ms into its slot."""
+    global rng, loose
+    seed, slot, lead = sum(ord(c) * (i + 7) for i, c in enumerate(name)), int(SLOT * SR), int(0.005 * SR)
+    out = np.zeros(slot * TAKES[name])
+    for k in range(TAKES[name]):
+        rng, loose = np.random.default_rng(seed + 1000 * k), 0.05 if k else 0.0
+        x = master(name, SOUNDS[name]())
+        assert len(x) + lead < slot - int(0.02 * SR), f"{name}, take {k + 1}, is {len(x) / SR:.2f} s and does not fit its slot"
+        out[k * slot + lead:k * slot + lead + len(x)] = x
+    loose = 0.0
+    return out
 
 
 def decode(path):
@@ -597,7 +841,7 @@ def check(names):
             notes.append(f"seam {step:.4f} against {usual:.4f} usual" + (" CLICK" if step > usual * 1.5 else ""))
         elif max(abs(x[0]), abs(x[-1])) > 0.004:
             notes.append("ENDS")
-        if len(x) / SR > 7 and name != "drone":
+        if len(x) / SR > 8 and name != "drone":
             notes.append("LONG")
         bad += any(n.isupper() or "CLICK" in n for n in notes)
         print(f"{name:<13}{len(x) / SR:6.2f}{loudness(x):8.1f}{lufs:>8}{peak:7.1f}{x[0]:9.4f}{x[-1]:9.4f}  {', '.join(notes)}")
@@ -613,7 +857,7 @@ def main():
         for name in names:
             global rng
             rng = np.random.default_rng(sum(ord(c) * (i + 7) for i, c in enumerate(name)))
-            encode(name, master(name, SOUNDS[name]()))
+            encode(name, takes(name) if name in TAKES else master(name, SOUNDS[name]()))
     sys.exit(1 if check(names) else 0)
 
 

@@ -170,7 +170,7 @@ function Replay:Start()
 		if spec.kind == Config.Noise.Strike and spec.actor then
 			strikes[spec.actor.id] = at
 		end
-		if spec.kind ~= Config.Noise.Hum then
+		if spec.kind ~= Config.Noise.Hum and not spec.tell and spec.surface ~= "Door" then -- a clip does not say which hazard it was
 			table.insert(noises, {
 				t = at,
 				k = spec.kind,
@@ -214,12 +214,12 @@ function Replay:Begin()
 	people[Codec.ListenerId] = { id = Codec.ListenerId, name = "The Listener", colour = Palette.ListenerIndex }
 end
 
-local LISTENER_STANCE = {
-	Asleep = Config.Stance.Still,
-	Linger = Config.Stance.Still,
-	Prowl = Config.Stance.Walk,
-	Hunt = Config.Stance.Sprint,
-}
+-- Somebody who took a bot's place after the start.
+function Replay:Join(actor)
+	if running then
+		people[actor.id] = { id = actor.id, name = actor.name, colour = actor.colour }
+	end
+end
 
 local function record(at: number, alive)
 	local entries = {}
@@ -227,8 +227,8 @@ local function record(at: number, alive)
 		table.insert(entries, { id = actor.id, pos = roundVector(actor.pos), yaw = round(actor.yaw), stance = actor.stance })
 	end
 	local listener = S.Listener
-	local stance = LISTENER_STANCE[listener.State]
-	if listener.Pos and stance then
+	local stance = listener.Stance or Config.Stance.Still
+	if listener.Pos and listener.State ~= "Gone" then
 		listenerPose = { id = Codec.ListenerId, pos = roundVector(listener.Pos), yaw = round(listener.Yaw or 0), stance = stance }
 	end
 	-- Once it is sent away it keeps standing where it was, so it does not blink out of its own kill.

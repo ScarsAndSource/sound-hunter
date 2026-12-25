@@ -32,7 +32,8 @@ local punchPitch, punchRoll, punchBack = Kit.Spring(0, 4.2, 0.55), Kit.Spring(0,
 local trauma, clock = 0, 0
 local queued, queuedAt = nil, 0
 local blendFrom, blendClock, blendTime = nil, 0, 1
-local hidden = false
+local hidden = 0 -- how transparent your own body is
+local shelter, settling = nil, false -- the cupboard the camera is looking out of, and whether it is still turning round
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -128,7 +129,7 @@ function Camera:Start()
 		end
 	end)
 	S.Character.Spawned:Connect(function()
-		hidden = false -- a new body starts visible
+		hidden = 0 -- a new body starts visible
 		if self.Mode == "Follow" then
 			self:Snap()
 		end
@@ -186,6 +187,21 @@ function Camera:_follow(dt: number): CFrame
 	self.Yaw = Motion.Wrap(self.Yaw - look.X)
 	self.Pitch = math.clamp(self.Pitch - look.Y, PITCH_MIN, PITCH_MAX)
 
+	-- In a cupboard you see with your own eyes, and the first thing you do is turn round to face the way out.
+	local inside = S.House and S.House.Inside
+	if inside ~= shelter then
+		shelter, settling = inside, inside ~= nil
+	end
+	if settling then
+		if math.abs(look.X) > 0.01 or character.Stance ~= Config.Stance.Still then
+			settling = character.Stance ~= Config.Stance.Still
+		else
+			self.Yaw = Motion.Turn(self.Yaw, inside.yaw, 5 * dt)
+			self.Pitch += (0.04 - self.Pitch) * Motion.Blend(5, dt)
+			settling = math.abs(Motion.Wrap(self.Yaw - inside.yaw)) > 0.03
+		end
+	end
+
 	local crouched = input.WantCrouch and character.Active
 	local sprinting = character.Stance == Config.Stance.Sprint
 	local goal = character.Position
@@ -210,9 +226,12 @@ function Camera:_follow(dt: number): CFrame
 
 	local turn = CFrame.Angles(0, self.Yaw + swing, 0) * CFrame.Angles(self.Pitch, 0, 0)
 	local head = pivot + UP * headHeight
-	local shoulder = sweep(head, turn.RightVector * (if character.Active then 1.75 else 0))
+	local shoulder = sweep(head, turn.RightVector * (if inside then 0 elseif character.Active then 1.75 else 0))
 	reach += punchBack:Step(dt)
-	local wanted, blocked = sweep(shoulder, -turn.LookVector * math.max(reach, 1))
+	if inside then
+		reach = 0
+	end
+	local wanted, blocked = sweep(shoulder, -turn.LookVector * (if inside then 0.02 else math.max(reach, 1)))
 	local free = (wanted - shoulder).Magnitude
 	if blocked and free < distance then
 		distance = free -- pull in at once, or the camera ends up inside the wall
@@ -225,21 +244,22 @@ function Camera:_follow(dt: number): CFrame
 	local lift = math.sin(clock * 1.7) * 0.035 * breath
 	local frame = turn + shoulder - turn.LookVector * distance + UP * lift
 	self:_aim(frame)
-	self:_hideBody(distance < 2.1)
+	self:_hideBody(distance < 2.1, inside ~= nil)
 	return frame * CFrame.Angles(math.sin(clock * 1.7 + 0.8) * 0.0016 * breath, 0, 0)
 end
 
 -- Backed against a wall, your own body would fill the screen.
-function Camera:_hideBody(on: boolean)
-	if hidden == on then
+function Camera:_hideBody(on: boolean, entirely: boolean?)
+	local state = if entirely then 1 elseif on then 0.8 else 0
+	if hidden == state then
 		return
 	end
-	hidden = on
+	hidden = state
 	local rig = S.Character.Rig
 	if rig then
 		for _, part in rig.Model:GetDescendants() do
 			if part:IsA("BasePart") then
-				part.LocalTransparencyModifier = if on then 0.8 else 0
+				part.LocalTransparencyModifier = state
 			end
 		end
 	end

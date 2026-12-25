@@ -8,7 +8,7 @@ local Modifiers = require(Shared.Modifiers)
 local Net = require(Shared.Net)
 local Signal = require(Shared.Signal)
 
-local NAMES = { "Map", "Actors", "Noise", "Movement", "Combat", "Items", "Hazards", "Listener", "Zone", "Snapshot", "Gateway" }
+local NAMES = { "Map", "Actors", "Noise", "Movement", "Combat", "Items", "Hazards", "Listener", "Director", "Zone", "Snapshot", "Gateway" }
 local K = Config.Noise
 local STILL, CROUCH, WALK, SPRINT = 0, 1, 2, 3
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
@@ -188,7 +188,7 @@ local function case(fn)
 		for _, actor in S.Actors:All() do
 			S.Actors:Remove(actor)
 		end
-		for _, name in { "Items", "Hazards", "Listener", "Zone" } do
+		for _, name in { "Items", "Hazards", "Listener", "Director", "Zone" } do
 			S[name]:End()
 		end
 		S.Rules.Current = Modifiers.Resolve(nil)
@@ -644,7 +644,9 @@ tests["the Listener sleeps, screams, comes for a noise and credits the thrower"]
 	run(0.1)
 	expectEq(countMade(K.Scream), 1)
 	run(25, function()
-		if victim.state == "Alive" then
+		if S.Listener.State == "Loom" then
+			S.Noise:Emit({ kind = K.Step, pos = victim.pos - ROOT, radius = 24, colour = 0, actor = victim }) -- standing still would save them
+		elseif victim.state == "Alive" then
 			S.Noise:Emit({ kind = K.Bottle, pos = far, radius = 55, colour = 0, actor = lurer })
 		end
 	end)
@@ -676,6 +678,561 @@ tests["left alone, the Listener keeps prowling and stays on the floor"] = case(f
 	end
 	expect(count >= 5, "it only saw " .. count .. " places")
 	expect(longest < 4, "it stood still for " .. longest)
+end)
+
+-- Awake, in the middle of a long clear floor, with nothing on its mind.
+local function awake()
+	local from, heading = corridor()
+	S.Rules.Current.listenerSleep = 0
+	S.Listener:Begin()
+	run(0.1)
+	S.Listener.Pos = from + ROOT
+	S.Listener.State = "Prowl"
+	return from, heading
+end
+
+local function tells(name)
+	local count = 0
+	for _, spec in made do
+		if spec.kind == K.ListenerStep and spec.surface == name then
+			count += 1
+		end
+	end
+	return count
+end
+
+tests["it stops before it comes, and goes to the noise, not to whoever stands beside it"] = case(function()
+	local from, heading, length = corridor()
+	local spot = from + heading * math.min(length * 0.7, 26)
+	-- Off its line. Whoever stops in the middle of a corridor gets walked into.
+	local across = Vector3.new(heading.Z, 0, -heading.X) * 3.6
+	local aside = spot + if S.Map:Cast(spot + ROOT, across * 1.4) then -across else across
+	local still = person(aside)
+	person(S.Map.Data.spawns[1].Position)
+	awake()
+	table.clear(made)
+	S.Noise:Emit({ kind = K.Bottle, pos = spot, radius = 55, colour = 0 })
+	run(0.95)
+	expectEq(S.Listener.State, "Heard")
+	expectEq(countMade(K.ListenerStep), 0, "the pause is silent")
+	local closest, listened = math.huge, false
+	run(6, function()
+		if S.Listener.State == "Hunt" or S.Listener.State == "Listen" then
+			closest = math.min(closest, (S.Listener.Pos - still.pos).Magnitude)
+			listened = listened or S.Listener.State == "Listen"
+		end
+	end)
+	expect(listened, "it never stood and listened")
+	expect(closest < 6, "it came no nearer than " .. closest)
+	expect(tells("Click") >= 2 and tells("Turn") >= 1, "it has to give itself away while it listens")
+	expectEq(still.state, "Alive", "standing still beside the noise has to work")
+	expectEq(S.Listener:Reach(still, now()), Config.Listener.StillReach)
+	still.stance = CROUCH
+	expectEq(S.Listener:Reach(still, now()), Config.Listener.Radius)
+end)
+
+tests["footsteps across the school do not call it off, a bottle does"] = case(function()
+	local far
+	person(S.Map.Data.spawns[1].Position)
+	local from, heading = awake()
+	for _, node in S.Map.Data.nodes do
+		local away = (node - from).Magnitude
+		if not far and away > 60 and away < 90 and math.abs(node.Y - from.Y) < 1 then
+			far = node
+		end
+	end
+	S.Noise:Emit({ kind = K.Clap, pos = from + heading * 14, radius = 75, colour = 0 })
+	run(0.2)
+	expectEq(S.Listener.State, "Heard")
+	S.Listener:Hear({ kind = K.Step, pos = far, radius = 48, colour = 0 }, now())
+	run(4)
+	expect((S.Listener.Pos - ROOT - from).Magnitude < 22, "it left")
+	S.Listener:Hear({ kind = K.Bottle, pos = far, radius = 55, colour = 0 }, now())
+	run(6)
+	expect((S.Listener.Pos - ROOT - far).Magnitude < (from - far).Magnitude - 10, "a bottle has to work")
+end)
+
+tests["it stands over you: whoever does not move is left alone, whoever moves is not"] = case(function()
+	local from, heading, length = corridor()
+	local spot = from + heading * math.min(length * 0.6, 20)
+	local calm = person(spot)
+	person(S.Map.Data.spawns[1].Position)
+	person(S.Map.Data.spawns[2].Position)
+	for _, moves in { false, true } do
+		awake()
+		calm.stance = STILL
+		S.Noise:Emit({ kind = K.Clap, pos = spot, radius = 75, colour = 0 })
+		local loomed, left = 0, false
+		table.clear(made)
+		run(14, function(dt)
+			if S.Listener.State == "Loom" then
+				loomed += dt
+				if moves and loomed > Config.Listener.LoomGrace + 0.6 then
+					S.Noise:Emit({ kind = K.Step, pos = spot, radius = 24, colour = 0, actor = calm })
+				end
+			elseif loomed > 0 then
+				left = true
+			end
+		end)
+		expect(loomed > 1, "it never stood over them")
+		expect(tells("Loom") >= 1 and left)
+		expectEq(calm.state, if moves then "Ghost" else "Alive")
+	end
+end)
+
+tests["it follows a walker, a few steps behind, and takes one step too many"] = case(function()
+	local walker, followed, closest, late = nil, 0, math.huge, 0
+	local from, heading = corridor()
+	person(S.Map.Data.spawns[2].Position)
+	for _ = 1, 8 do
+		awake()
+		walker = walker or person(from + heading * 20)
+		local stops = now() + 7
+		local silentAt
+		local nextStep = 0
+		run(10, function()
+			local walking = now() < stops and S.Listener.State ~= "Loom"
+			if walking and now() >= nextStep then
+				nextStep = now() + 0.42
+				S.Noise:Emit({ kind = K.Step, pos = walker.pos - ROOT, radius = 24, colour = 0, actor = walker })
+				silentAt = now()
+			end
+			if S.Listener.State == "Follow" then
+				followed += 1
+				closest = math.min(closest, (S.Listener.Pos - walker.pos).Magnitude)
+				if not walking and S.Listener.Stance ~= STILL then
+					late = math.max(late, now() - silentAt)
+				end
+			end
+		end)
+		expectEq(walker.state, "Alive")
+		if followed > 20 then
+			break
+		end
+	end
+	expect(followed > 20, "it never followed")
+	expect(closest > 9, "it is supposed to keep its distance, not " .. closest)
+	expect(late < 1, "it stops when you stop")
+end)
+
+tests["the director rests after a peak, and nobody is told where anybody is"] = case(function()
+	local someone = person(S.Map.Data.spawns[1].Position)
+	person(S.Map.Data.spawns[2].Position)
+	awake()
+	S.Director:Begin()
+	expectEq(S.Director.Mood, "Calm")
+	S.Listener:End()
+	run(Config.Director.Rest[2] + 1)
+	expectEq(S.Director.Mood, "Build")
+	run(Config.Director.Flat)
+	for _ = 1, 20 do
+		local spot = S.Director:Where()
+		expect(spot and (spot + ROOT - someone.pos).Magnitude > 8, "that would be cheating")
+	end
+end)
+
+tests["a door creaks, unless it is opened slowly or passed on the other side"] = case(function()
+	local door = S.Map.Data.doors[1]
+	local walker = person(S.Map.Data.spawns[1].Position)
+	person(S.Map.Data.spawns[2].Position)
+	S.Hazards:Begin()
+	local function pass(stance, along)
+		walker.pos = door.hinge + door.along * along + ROOT
+		walker.stance = stance
+		table.clear(made)
+		S.Hazards:Step()
+		walker.pos = S.Map.Data.spawns[1].Position + ROOT
+		walker.stance = STILL
+		run(3.2)
+		for _, spec in made do
+			if spec.kind == K.Hazard and spec.surface == "Door" then
+				return spec.radius
+			end
+		end
+		return nil
+	end
+	expectEq(pass(CROUCH, 2), nil, "slowly")
+	expectEq(pass(STILL, 2), nil)
+	expectEq(pass(WALK, 2), 30)
+	expectNear(pass(SPRINT, 2), 48, 0.01)
+	expectEq(pass(WALK, 5), nil, "there is room to go round")
+end)
+
+tests["a creaking door is a noise, not a decoy"] = case(function()
+	person(S.Map.Data.spawns[1].Position)
+	awake()
+	S.Listener.State = "Listen"
+	local far = S.Listener.Pos - ROOT + Vector3.new(50, 0, 0)
+	S.Listener:Hear({ kind = K.Hazard, surface = "Door", pos = far, radius = 48, colour = 14 }, now())
+	expectEq(S.Listener:Best(now()), nil, "further off than it cares about")
+	S.Listener:Hear({ kind = K.Hazard, surface = "Bell", pos = far, radius = 48, colour = 14 }, now())
+	expect(S.Listener:Best(now()), "a bell still works")
+end)
+
+tests["in a cupboard, standing still always works, and moving never does"] = case(function()
+	local hide = S.Map.Data.hides[1]
+	local hider = person(hide.pos)
+	person(S.Map.Data.spawns[1].Position)
+	person(S.Map.Data.spawns[2].Position)
+	local function creak()
+		S.Noise:Emit({ kind = K.Step, pos = hide.pos, radius = 24, colour = 0, actor = hider })
+	end
+	-- It heard somebody go in there. It comes, stands outside, and goes away again.
+	awake()
+	S.Listener.Pos = hide.front + Vector3.new(14, 3, 0)
+	creak()
+	table.clear(made)
+	local checked, nearest = 0, math.huge
+	run(26, function(dt)
+		hider.stance = STILL
+		if S.Listener.State == "Check" and S.Listener.Stance == STILL then
+			checked += dt
+			nearest = math.min(nearest, (S.Listener.Pos - hider.pos).Magnitude)
+		end
+		expect(S.Listener.State ~= "Loom", "it found somebody who was not there")
+	end)
+	expect(checked > Config.Listener.CheckTime[1] - 1, "it looked for only " .. checked)
+	expect(nearest > 3 and nearest < 5.5, "from " .. nearest)
+	expect(tells("Drag") >= 1 and tells("Breath") >= 1 and tells("Click") >= 1)
+	expectEq(hider.state, "Alive")
+	expect(S.Listener:Hidden(hider, now()))
+	expectEq(S.Listener:Reach(hider, now()), 0)
+	hider.stance = WALK
+	expect(not S.Listener:Hidden(hider, now()))
+	expectEq(S.Listener:Reach(hider, now()), Config.Listener.Radius)
+	hider.stance = STILL
+	S.Listener:Enrage()
+	expect(S.Listener:Reach(hider, now()) > 0, "not in overtime")
+end)
+
+tests["the same cupboard three times is once too often, and still not the end"] = case(function()
+	local hide = S.Map.Data.hides[1]
+	local hider = person(hide.pos)
+	person(S.Map.Data.spawns[1].Position)
+	person(S.Map.Data.spawns[2].Position)
+	awake()
+	local loomed = false
+	for try = 1, Config.Listener.Trust + 1 do
+		S.Listener.Pos, S.Listener.State = hide.front + Vector3.new(14, 3, 0), "Prowl"
+		S.Noise:Emit({ kind = K.Step, pos = hide.pos, radius = 24, colour = 0, actor = hider })
+		run(26, function()
+			loomed = loomed or S.Listener.State == "Loom"
+		end)
+		expectEq(loomed, try > Config.Listener.Trust, "visit " .. try)
+	end
+	run(4)
+	expectEq(hider.state, "Alive", "it bent down, nobody moved, it left")
+end)
+
+tests["it looks into empty cupboards as well"] = case(function()
+	person(S.Map.Data.spawns[1].Position)
+	local hide = S.Map.Data.hides[1]
+	local visits = 0
+	for _ = 1, 12 do
+		awake()
+		S.Listener.Pos = hide.front + Vector3.new(16, 3, 0)
+		S.Noise:Emit({ kind = K.Bottle, pos = hide.front + Vector3.new(8, 0, 0), radius = 55, colour = 0 })
+		run(26, function()
+			if S.Listener.State == "Check" and S.Listener.Stance == STILL then
+				visits += 1
+			end
+		end)
+		if visits > 20 then
+			break
+		end
+	end
+	expect(visits > 20, "it never looked")
+end)
+
+-- Several people at once -------------------------------------------------------------------------------------------
+-- Numbers refer to docs/multiplayer.md.
+
+local function stepBy(actor, radius)
+	S.Noise:Emit({ kind = K.Step, pos = actor.pos - ROOT, radius = radius or 24, colour = 0, actor = actor })
+end
+
+-- Somebody it is standing over, and somebody else `away` studs further along the same corridor.
+local function pair(away)
+	local from, heading, length = corridor()
+	local spot = from + heading * math.min(length * 0.5, 16)
+	local first = person(spot)
+	local second = person(spot + heading * away)
+	person(S.Map.Data.spawns[1].Position)
+	person(S.Map.Data.spawns[2].Position)
+	awake()
+	S.Listener.Pos = spot - heading * 2.2 + ROOT
+	run(0.1)
+	expectEq(S.Listener.State, "Loom")
+	return first, second
+end
+
+tests["M1 with two in reach it goes for the nearest, whoever joined first"] = case(function()
+	local from, heading = corridor()
+	for _, nearestJoinedFirst in { true, false } do
+		for _, actor in S.Actors:All() do
+			S.Actors:Remove(actor)
+		end
+		local spot = from + heading * 14
+		local a = person(spot + heading * (if nearestJoinedFirst then 2 else 3.9))
+		local b = person(spot + heading * (if nearestJoinedFirst then 3.9 else 2))
+		person(S.Map.Data.spawns[1].Position)
+		awake()
+		S.Listener.Pos = spot + ROOT
+		stepBy(a, 7)
+		stepBy(b, 7)
+		run(0.05)
+		expectEq(S.Listener.State, "Loom")
+		expectEq(S.Listener:Subject(), if nearestJoinedFirst then a else b)
+	end
+end)
+
+tests["M2 of two walkers it hears, it follows the nearer one, and does not dither"] = case(function()
+	local from, heading, length = corridor()
+	local near, far = person(from + heading * 18), person(from + heading * math.min(length, 34))
+	person(S.Map.Data.spawns[1].Position)
+	local subjects, changes, last = {}, 0, nil
+	awake()
+	local nextStep = 0
+	run(7, function()
+		if now() >= nextStep and S.Listener.State ~= "Loom" then
+			nextStep = now() + 0.42
+			stepBy(near)
+			stepBy(far)
+		end
+		local subject = S.Listener:Subject()
+		if subject and subject ~= last then
+			changes += 1
+			last = subject
+		end
+		if subject then
+			subjects[subject] = (subjects[subject] or 0) + 1
+		end
+	end)
+	expect((subjects[near] or 0) > (subjects[far] or 0) * 3, "it should have kept to the nearer one")
+	expect(changes <= 3, "it changed its mind " .. changes .. " times")
+end)
+
+tests["M3 while it follows one, a runner close by takes its attention, a walker does not"] = case(function()
+	local from, heading = corridor()
+	local followed, other = person(from + heading * 18), person(from + heading * 26)
+	person(S.Map.Data.spawns[1].Position)
+	local function untilFollowing()
+		for _ = 1, 12 do
+			awake()
+			stepBy(followed)
+			run(2.2, function()
+				if S.Listener.State == "Follow" then
+					stepBy(followed, 7)
+				end
+			end)
+			if S.Listener.State == "Follow" then
+				return
+			end
+		end
+		error("it never followed")
+	end
+	untilFollowing()
+	stepBy(other)
+	run(0.2)
+	expectEq(S.Listener:Subject(), followed, "a walker further off changes nothing")
+	stepBy(other, 48)
+	run(0.2)
+	expect(S.Listener.State ~= "Follow", "somebody ran past and it did not care")
+	expectEq(S.Listener:Subject(), other)
+end)
+
+tests["M4 whoever makes a noise beside it while it stands over somebody else is next"] = case(function()
+	local first, second = pair(6)
+	run(Config.Listener.LoomGrace + 0.6)
+	stepBy(second, 7)
+	run(0.2)
+	expectEq(S.Listener:Subject(), first, "creeping away from it has to work")
+	stepBy(second)
+	run(0.2)
+	expectEq(S.Listener.State, "Loom")
+	expectEq(S.Listener:Subject(), second)
+	expectEq(first.state, "Alive")
+	expectEq(second.state, "Alive", "they get the same chance to stand still")
+	expectEq(S.Listener:Reach(first, now()), 0, "and the first one is let go")
+end)
+
+tests["M5 killing somebody while it stands over them is not free"] = case(function()
+	local first, second = pair(5)
+	run(Config.Listener.LoomGrace + 0.6)
+	S.Noise:Emit({ kind = K.Strike, pos = second.pos - ROOT, radius = 45, colour = second.colour, actor = second })
+	S.Combat:Eliminate(first, second, "Strike")
+	run(0.3)
+	expectEq(first.state, "Ghost")
+	expectEq(S.Listener.State, "Loom")
+	expectEq(S.Listener:Subject(), second)
+end)
+
+tests["M6 the person it is after can leave the game at any moment"] = case(function()
+	for _, how in { "Loom", "Follow", "Hunt" } do
+		local from, heading = corridor()
+		local gone = person(from + heading * 12)
+		person(S.Map.Data.spawns[1].Position)
+		person(S.Map.Data.spawns[2].Position)
+		awake()
+		if how == "Loom" then
+			S.Listener.Pos = gone.pos - heading * 2.2
+		end
+		stepBy(gone, if how == "Hunt" then 48 else 24)
+		run(if how == "Loom" then 0.2 else 2)
+		S.Combat:Eliminate(gone, nil, "Left")
+		S.Actors:Remove(gone)
+		run(12)
+		expect(S.Listener:Subject() ~= gone, how .. ": it is waiting for somebody who has left")
+		expect(S.Listener.State ~= "Loom" and S.Listener.State ~= "Follow", how .. ": stuck in " .. S.Listener.State)
+	end
+end)
+
+tests["M7 two in one cupboard: the one who fidgets is the one it finds"] = case(function()
+	local hide = S.Map.Data.hides[1]
+	local still, fidget = person(hide.pos), person(hide.pos)
+	person(S.Map.Data.spawns[1].Position)
+	awake()
+	S.Listener.Pos = hide.front + ROOT
+	run(1.5)
+	expect(S.Listener:Hidden(still, now()) and S.Listener:Hidden(fidget, now()))
+	S.Listener.Pos, S.Listener.State = hide.front + ROOT, "Listen"
+	stepBy(fidget, 7)
+	S.Listener:Step(0.05)
+	expectEq(S.Listener:Subject(), fidget)
+	expectEq(still.state, "Alive")
+end)
+
+tests["M8 a calm spell for one is not a dull evening for another"] = case(function()
+	local data = S.Map.Data
+	local scared, bored = person(data.spawns[1].Position), nil
+	local best = 0
+	for _, spawn in data.spawns do
+		local away = (spawn.Position - scared.pos).Magnitude
+		if away > best and math.abs(spawn.Position.Y) < 1 then
+			best, bored = away, spawn.Position
+		end
+	end
+	bored = person(bored)
+	awake()
+	S.Director:Begin()
+	run(Config.Director.Flat * 2.6, function()
+		-- It hangs about beside one of them the whole time.
+		S.Listener.Pos, S.Listener.State = scared.pos + Vector3.new(0, 0, 9), "Lurk"
+	end)
+	S.Listener:End()
+	local towards = 0
+	for _ = 1, 20 do
+		local spot = S.Director:Where()
+		if spot and (spot + ROOT - bored.pos).Magnitude < (spot + ROOT - scared.pos).Magnitude then
+			towards += 1
+		end
+	end
+	expect(towards >= 17, `only {towards} of 20 walks went the other person's way`)
+end)
+
+tests["M9 attention is shared out"] = case(function()
+	local from, heading = corridor()
+	local a, b = person(from + heading * 16), person(from + heading * 17)
+	person(S.Map.Data.spawns[1].Position)
+	S.Director:Begin()
+	expectNear(S.Director:Interest(a), S.Director:Interest(b), 1e-6)
+	awake()
+	stepBy(a)
+	run(4, function()
+		if S.Listener:Subject() == a then
+			stepBy(a, 7)
+		end
+	end)
+	expect(S.Director:Interest(b) > S.Director:Interest(a), "it has had its fill of the first one")
+	expect(S.Director:Interest(b) <= 1.6 and S.Director:Interest(a) >= 0.6, "a leaning, not a verdict")
+end)
+
+tests["M10 a door creaks for whoever is nearest it"] = case(function()
+	local door = S.Map.Data.doors[1]
+	local at = door.hinge + door.along * 1.9
+	local far, near = person(at + door.along * 1.9), person(at)
+	far.stance, near.stance = WALK, WALK
+	S.Hazards:Begin()
+	table.clear(made)
+	S.Hazards:Step()
+	for _, spec in made do
+		if spec.surface == "Door" then
+			expectEq(spec.owner, near)
+			return
+		end
+	end
+	error("no creak")
+end)
+
+tests["M11 a slow connection is given longer to stand still"] = case(function()
+	local quick, slow = person(S.Map.Data.spawns[1].Position), person(S.Map.Data.spawns[2].Position)
+	function slow.player:GetNetworkPing()
+		return 0.35
+	end
+	function quick.player:GetNetworkPing()
+		return 0.05
+	end
+	expectNear(S.Listener:Grace(quick), Config.Listener.LoomGrace + 0.05, 1e-6)
+	expectNear(S.Listener:Grace(slow), Config.Listener.LoomGrace + 0.35, 1e-6)
+	function slow.player:GetNetworkPing()
+		return 30 -- unplugging the cable is not a strategy
+	end
+	expect(S.Listener:Grace(slow) <= Config.Listener.LoomGrace + 0.5)
+	expectEq(S.Listener:Grace(S.Actors:AddBot()), Config.Listener.LoomGrace)
+end)
+
+tests["two bottles fool it, the third leads to the hand"] = case(function()
+	local data = S.Map.Data
+	local thrower = person(data.spawns[1].Position)
+	person(data.spawns[2].Position)
+	awake()
+	local from, heading, length = corridor()
+	local spot = from + heading * math.min(length * 0.6, 20)
+	local hand = from + heading * 2
+	for try = 1, 3 do
+		S.Listener.Pos, S.Listener.State = from + heading * 10 + ROOT, "Prowl"
+		S.Noise:Emit({ kind = K.Bottle, pos = spot, radius = 55, colour = 0, actor = thrower, from = hand })
+		local arrived
+		run(8, function()
+			if not arrived and S.Listener.State == "Listen" then
+				arrived = S.Listener.Pos - ROOT
+			end
+		end)
+		expect(arrived, "it did not come to bottle " .. try)
+		local goal = if try < 3 then spot else hand
+		expect((arrived - goal).Magnitude < 4, `bottle {try}: it went {(arrived - goal).Magnitude} studs from where it should have`)
+		run(12) -- it loses interest
+	end
+end)
+
+tests["waiting behind a door, all it gives away is its breath"] = case(function()
+	person(S.Map.Data.spawns[1].Position)
+	local waited, breaths, others = 0, 0, 0
+	for _ = 1, 11 do
+		local from = awake()
+		S.Noise:Emit({ kind = K.Bottle, pos = from, radius = 55, colour = 0 })
+		run(40, function(dt)
+			if S.Listener.State == "Lurk" and S.Listener.Stance == STILL then
+				waited += dt
+				for _, spec in made do
+					if spec.kind == K.ListenerStep then
+						if spec.surface == "Breath" then
+							breaths += 1
+							expect(spec.radius <= 26)
+						else
+							others += 1
+						end
+					end
+				end
+			end
+			table.clear(made)
+		end)
+		if waited > 3 then
+			break
+		end
+	end
+	expect(waited > 3, "it never waited")
+	expect(breaths >= 1 and others <= 1, `{breaths} breaths, {others} other sounds`)
 end)
 
 -- Zone ------------------------------------------------------------------------------------------------------------

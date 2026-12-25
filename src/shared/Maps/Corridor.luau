@@ -83,6 +83,8 @@ return {
 	boxes = B.boxes,
 	rooms = B.rooms,
 	hazards = {},
+	strokes = B.strokes,
+	lamps = B.lamps,
 	nodes = B.nodes,
 	links = B.links,
 	spawns = { CFrame.lookAt(at(6, 0), at(20, 0)) },

@@ -1,6 +1,6 @@
 # Audio
 
-Twenty-five original sounds, all made by `tools/audio/synth.py` (numpy, encoded with ffmpeg). No samples, no third-party material.
+Forty-two original sounds, all made by `tools/audio/synth.py` (numpy, encoded with ffmpeg). No samples, no third-party material.
 44.1 kHz mono OGG. The game runs without them, on sounds built into Roblox; uploading these replaces those.
 
 | File | Seconds | What it is |
@@ -8,7 +8,7 @@ Twenty-five original sounds, all made by `tools/audio/synth.py` (numpy, encoded 
 | `drone` | 20, loops | The empty building: mains, air, something settling |
 | `heartbeat` | 0.5 | One beat. Final silence |
 | `clap` | 0.4 | The player's scan |
-| `step_tile`, `step_carpet`, `step_metal`, `step_glass`, `step_water`, `step_wood` | 0.2 to 0.9 | One footfall on each floor. Concrete uses tile |
+| `step_tile`, `step_carpet`, `step_metal`, `step_glass`, `step_water`, `step_wood` | takes | One footfall on each floor. Concrete uses tile |
 | `bottle` | 1.2 | A thrown bottle breaking |
 | `scream` | 2.7 | The Listener waking, or catching somebody |
 | `snore` | 3.4 | The Listener asleep |
@@ -18,8 +18,20 @@ Twenty-five original sounds, all made by `tools/audio/synth.py` (numpy, encoded 
 | `strike` | 0.4 | Melee swing and hit |
 | `elim` | 2.1 | Somebody is out |
 | `flare` | 2.6 | Flare horn |
+| `listener_step` | takes | One of its feet |
+| `click`, `turn` | takes, 0.7 | It is searching; it has tilted its head |
+| `drag` | 2.1 | Nails along a row of lockers |
+| `loom` | 3.2 | It has found you, and bends down |
+| `pipe`, `settle`, `far_door` | 2.4 to 3.4 | The building, by itself |
+| `hinge`, `chain` | takes, 1.1 | A door, a hanging lamp |
+| `rain`, `thunder` | 7.5, 5.5 | Twice in a hunt |
+| `locker`, `drip` | 0.8, takes | Hazards |
+| `cloth`, `scuff`, `pant` | takes | You: a sleeve, a shoe that stops too fast, breath after running |
 | `ui_tick`, `ui_confirm` | 0.05, 0.5 | Interface |
 | `sting_win`, `sting_lose` | 3.9, 3.0 | End of a round |
+
+**Takes.** All footsteps, and the files marked *takes*, hold three or four versions of the sound, one every 1.25 seconds. The game plays one at a time and never the
+same one twice running. `TAKES` and `SLOT` in `synth.py` must agree with `Audio.Takes` and `TAKE` in `Audio.luau`.
 
 ## Levels
 

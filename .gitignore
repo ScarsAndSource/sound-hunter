@@ -1,6 +1,6 @@
 node_modules/
 .claude/
-preview/
+/preview/
 *.tmp
 *.log
 Thumbs.db
@@ -9,3 +9,4 @@ Thumbs.db
 *.rbxlx.lock
 .shots/
 __pycache__/
+/play/

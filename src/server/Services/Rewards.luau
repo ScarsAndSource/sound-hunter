@@ -99,7 +99,7 @@ function Rewards.Metrics(actor, context)
 		lured = stats.luredElims or 0,
 		nearMiss = flag(closest ~= nil and closest <= 6),
 		silence = flag(context.silenceAt ~= nil and (won or ended > context.silenceAt)),
-		seconds = math.max(0, math.floor(ended - context.startedAt)),
+		seconds = math.max(0, math.floor(ended - math.max(context.startedAt, actor.spawnedAt or 0))), -- not from the start, for somebody who came in late
 		fakes = S.Ghosts:FakesUsed(actor),
 		predicted = flag(S.Ghosts.Results[actor] == true),
 	}

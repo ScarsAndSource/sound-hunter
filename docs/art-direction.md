@@ -30,15 +30,39 @@ names, sigils. That is a rule of the game (Mimic, decoys), not decoration.
 - `Ramp` is the life of anything lit: a hard flash, a drop to a third, a long time going out.
 - The front travels at `Config.Echo.WaveSpeed`, slow enough to watch it come.
 - People are black shapes with a lit rim, for about a second. The Listener is seen only as each foot lands: never moving, always nearer.
+- And never all of it. A sound lights the part that made it: shins, a hand on the lockers, the horn turning. The whole figure is for when it runs at you.
 - The lobby is the detention room under one failing lamp. The replay looks like what a security camera would have kept.
+
+- People are people: shoulders, ribs, hips, a shoe. Their weight moves over the foot that is down.
+- Every surface answers in its own way. Glass glitters, water ripples, metal rings on, curtains and coats swallow the light.
+- The walls have writing on them that only a sound shows. It is never explained and never pointed out. The answer is in `docs/what-happened.md`.
+- Twice a round it rains. One stroke of lightning, then the building in lines while the drops land on it, then the dark again.
 
 ## Fear
 
 `UI/Dread`: sight narrows as the Listener nears and gives on each heartbeat; a scream leaves an after-image; when it takes you, it takes the
 screen. It repeats only what the player can already hear, so it is never an advantage or a cheat. The middle of the screen always stays clear.
 
+## Sound
+
+- A room is a voice. You should know the gym from a corridor with your eyes shut, and a sound round a corner comes through the door.
+- **Silence is the loudest thing we have.** When the Listener stops, everything stops: the building, the drone, your heart.
+- Clicking means it is looking. Silence means it has heard. Breath means it is behind the door. These never lie.
+- The game may lie once a round: two soft steps behind you. Only ever in the ears. The light does not lie.
+- No sound twice in a row the same. A scream is a peak and stays rare.
+
+The side of the screen it was last heard on glows red, and when it stands over you the screen says DO NOT MOVE. It is allowed to be frightening. It is not
+allowed to be unfair: nobody is taken without having been given a chance to stand still.
+
+It ends in one of four ways, chosen by how it found you: the mouth, hands from behind, dragged off while running, or, if you moved while it stood over you, it simply lowers its head.
+
+In a cupboard you see with your own eyes, through slats. The middle stays open: hiding is for watching it stand there, not for being spared the sight.
+
+**Gentle mode** takes out the teeth, the screams, the false footsteps and the guessing: it is always drawn whole. **Captions** put sounds and their direction into words.
+
 ## Interface
 
+- While the Listener is close the clock and the furniture leave the screen.
 - Headlines are scratched, with the strokes in `UI/Alphabet`, 24 px and up. Everything else is Titillium Web SemiBold, never under 14 real px.
 - Flat black, thin rules, wide space. No cards, pills, shadows, gradients as decoration, emoji or icons in colour.
 - *Primary* buttons are a white block and a screen has at most one. *Word* and *Tab* have a line underneath.

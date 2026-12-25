@@ -5,19 +5,21 @@ local Config = {}
 Config.Body = {
 	RootHeight = 3, -- HumanoidRootPart centre above the floor. actor.pos is always the root centre.
 	Radius = 1.2,
+	HideReach = 1.5, -- how close to the middle of a cupboard counts as being in it
 }
 
 Config.Players = {
 	MaxActors = 8,
 	MinActors = 4, -- a round never starts with fewer
 	BotFillTo = 6, -- bots top the lobby up to this many
+	LateJoin = 100, -- seconds into the hunt in which a newcomer still takes over a bot's place instead of watching
 }
 
 Config.Phase = {
 	Lobby = 20,
 	LobbyRematch = 6, -- lobby length once everyone presses Rematch
 	Drop = 4,
-	Hunt = 180,
+	Hunt = 270, -- dread needs time. With the silence and overtime a full round is five and a half minutes
 	Silence = 45,
 	Overtime = 12, -- only if two or more survive the silence
 	Replay = 13,
@@ -90,11 +92,70 @@ Config.Listener = {
 	Stride = 5.5,
 	StepRadius = 42,
 	ScreamRadius = 95,
-	ScreamCooldown = 9,
+	ScreamCooldown = 18, -- a scream is a peak, not a siren
 	Memory = 9, -- seconds before a noise stops being interesting
 	SnoreEvery = 5,
 	SnoreRadius = 26,
 	LingerTime = 2.2,
+
+	StillReach = 2.8, -- it has to all but walk into somebody who is standing still and silent
+	Pause = { 1.1, 1.7 }, -- it hears something, and stops. This silence is the warning
+	ListenTime = 3.6, -- how long it stands where the noise was
+	SharpEars = 1.7, -- how much further it hears while it stands and listens
+	Search = 6, -- walking speed while it looks around
+	Searches = { 1, 3 }, -- places it tries before giving up
+	ClickEvery = { 1.05, 1.5 },
+	ClickRadius = 34,
+	TurnRadius = 24,
+	DragRadius = 30,
+	BreathRadius = 24, -- when it stands behind a door and waits, this is all you get
+	BreathEvery = { 3, 4.4 },
+	WaitTime = { 6, 10 },
+	SoftStep = 28, -- radius of a step when it would rather not be heard
+	Feed = { 12, 18 }, -- how long it stays with somebody it has taken. The only rest anybody gets
+	FeedEars = 9, -- meanwhile it only looks up for noises this close
+	Far = 60, -- it walks, rather than runs, to noises further off than this
+	Focus = 45, -- once it is after somebody, only a bottle, a flare or a hazard further off than this can call it away
+
+	Gap = 14, -- how far behind you it stays when it follows
+	FollowTime = { 11, 19 },
+	FollowStep = 36,
+	Loses = 5, -- seconds without hearing you before it admits it has lost you
+	LoomTime = { 3.4, 4.8 }, -- how long it stands over somebody
+	LoomGrace = 1.1, -- and how long they have to stop moving
+	LoomRadius = 30,
+	Beside = 9, -- while it stands over one person, a noise this close is somebody else asking for it
+	Distract = 26, -- somebody running this close is worth leaving the person it is following for
+	MaxLag = 0.45, -- the most that a slow connection adds to LoomGrace
+	Mercy = 2, -- times a round it does that before running into it is simply the end
+	Spared = { 14, 10, 44 }, -- seconds it then leaves them be: the first time, more for each time after, at most. A fright wears out
+
+	CheckTime = { 5, 7.5 }, -- it looks into a cupboard slowly
+	CheckNear = 24, -- how far from a noise a cupboard may be and still be worth a look
+	CheckChance = 0.45,
+	Trust = 2, -- times a round it is content to stand outside the same cupboard it heard somebody in. After that it bends down
+
+	Learns = 2, -- bottles it falls for before it goes to where they came from
+}
+
+Config.Director = {
+	Rest = { 14, 24 }, -- seconds of quiet after a peak
+	Peak = 20, -- the longest a peak may last
+	Flat = 16, -- seconds without anything frightening before the Listener is nudged closer
+}
+
+-- Twice in a hunt it rains on the roof. Everybody sees the building for a few seconds, and nobody hears much, the Listener included.
+Config.Rain = {
+	At = { 0.34, 0.76 }, -- shares of the hunt
+	Time = 7,
+	Drowns = 0.45, -- how much of its hearing the Listener keeps
+}
+
+Config.Dread = {
+	Lies = 1, -- steps behind you, per round, that nobody took. 0 for an honest game
+	LieAfter = { 55, 120 },
+	LieQuiet = 9, -- only after this many seconds without a sound
+	HouseEvery = { 13, 32 }, -- seconds between a pipe, a beam, a door somewhere
 }
 
 Config.Silence = {

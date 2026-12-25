@@ -1,6 +1,7 @@
 --!nonstrict
 -- The one arena: its data, its waypoint graph and every ray that is cast against it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
 local MapKit = require(Shared.MapKit)
 local Nav = require(Shared.Nav)
 
@@ -54,6 +55,17 @@ end
 -- `feet` is floor level, not the root centre.
 function Map:FloorAt(feet: Vector3): number?
 	return MapKit.FloorAt(Map.Data, feet)
+end
+
+-- The cupboard somebody with their feet here is standing in, or nil.
+function Map:HideAt(feet: Vector3)
+	for _, hide in Map.Data.hides or {} do
+		local offset = feet - hide.pos
+		if math.abs(offset.Y) < 3 and Vector3.new(offset.X, 0, offset.Z).Magnitude < Config.Body.HideReach then
+			return hide
+		end
+	end
+	return nil
 end
 
 function Map:InBounds(pos: Vector3): boolean

@@ -58,7 +58,10 @@ export default {
 			const after = me();
 			if (gap(after.pos, before.pos) < 0.1 || after.state !== "Alive") continue;
 			tried++;
-			if (call(world, map, "Sees", before.pos, after.pos)[0] !== true) crossed++;
+			const sees = (a, b) => call(world, map, "Sees", a, b)[0] === true;
+			// Movement lets a step cut a corner that could be walked round. That is not a wall.
+			const round = [[before, after], [after, before]].some(([p, q]) => { const corner = new Vector3(p.pos.x, before.pos.y, q.pos.z); return sees(before.pos, corner) && sees(corner, after.pos); });
+			if (!sees(before.pos, after.pos) && !round) crossed++;
 		}
 		check(tried > 30, `only ${tried} moves were accepted`);
 		check(crossed === 0, `${crossed} accepted moves went through a wall`);
@@ -152,6 +155,113 @@ export default {
 		playUntil(world, people, () => phase(world) === "Hunt", 200, "the next hunt");
 		check(actors(world).length === 6, `five people should get one bot, got ${actors(world).length} actors`);
 		noErrors(world);
+	},
+	"M12 a stranger who joins just after the start gets a bot's place, not a seat in the stalls": async () => {
+		const world = createWorld({ seed: 41 });
+		const first = new Walker(world, world.join({ name: "First", scripted: true }), { seed: 2, reckless: 0, sprint: 0 });
+		playUntil(world, [first], () => phase(world) === "Hunt", 200, "the hunt");
+		play(world, [first], 8);
+		const client = world.join({ name: "Stranger", scripted: true });
+		const late = new Walker(world, client, { seed: 3, reckless: 0, sprint: 0 });
+		play(world, [first, late], 3);
+		const all = actors(world), me = all.find((a) => a.name === "Stranger");
+		check(me.state === "Alive", `the stranger is ${me.state}`);
+		check(all.length === 6 && all.filter((a) => a.isBot).length === 4, `${all.length} actors, ${all.filter((a) => a.isBot).length} bots`);
+		check(late.round.total === 6 && late.round.roster.some((r) => r.id === me.id && r.alive), "the stranger is not on the roster");
+		check(new Set(all.map((a) => a.colour)).size === 6, "two people have the same colour");
+		const other = all.find((a) => a.name === "First");
+		check(gap(me.pos, other.pos) > 25, `put down ${gap(me.pos, other.pos).toFixed(0)} studs from somebody`);
+		// Dying and joining again is not a second life.
+		const { vm } = world.server, Combat = service(world, "Combat");
+		vm.call(Combat.get("Eliminate"), [Combat, me.raw, undefined, "Circle"]);
+		play(world, [first], 0.5);
+		world.leave(client);
+		play(world, [first], 1);
+		const again = new Walker(world, world.join({ name: "Stranger", userId: client.userId, scripted: true }), { seed: 3 });
+		play(world, [first, again], 2);
+		check(actorOf(world, again.client).state === "Ghost", "came back from the dead");
+		playUntil(world, [first, again], () => again.results.length > 0, 500, "results");
+		noErrors(world);
+	},
+	"M13 joining late in a round means watching, and the round still pays only for time played": async () => {
+		const world = createWorld({ seed: 42 });
+		const first = new Walker(world, world.join({ name: "First", scripted: true }), { seed: 2, reckless: 0, sprint: 0 });
+		playUntil(world, [first], () => phase(world) === "Hunt", 200, "the hunt");
+		play(world, [first], 6);
+		const soon = new Walker(world, world.join({ name: "Soon", scripted: true }), { seed: 4, reckless: 0, sprint: 0 });
+		play(world, [first, soon], 2);
+		const joined = world.time;
+		const round = service(world, "Round");
+		round.set("StartedAt", round.get("StartedAt") - 200); // as if it had been going on for minutes
+		const late = new Walker(world, world.join({ name: "Late", scripted: true }), { seed: 5 });
+		play(world, [first, soon, late], 2);
+		check(actorOf(world, late.client).state === "Ghost", "there is a time after which a round is closed");
+		playUntil(world, [first, soon, late], () => soon.results.length > 0, 500, "results");
+		const played = world.time - joined;
+		check(soon.results[0].survived <= played + 3, `was paid for ${soon.results[0].survived} s after playing ${played.toFixed(0)}`);
+		noErrors(world);
+	},
+	"M14 eight strangers: nobody starts beside anybody, and the traffic stays small": async () => {
+		const world = createWorld({ seed: 43 });
+		const people = Array.from({ length: 8 }, (_, i) => new Walker(world, world.join({ name: `P${i}`, scripted: true }), { seed: i + 1, sprint: 0.3, reckless: 0.4 }));
+		const bytes = new Map(), post = world.post.bind(world);
+		world.post = (from, to, remote, args, reliable) => { if (from === world.server) bytes.set(to, (bytes.get(to) ?? 0) + JSON.stringify(args.map((a) => (a instanceof Uint8Array ? [...a] : a))).length); return post(from, to, remote, args, reliable); };
+		playUntil(world, people, () => phase(world) === "Hunt", 200, "the hunt");
+		const start = actors(world);
+		let nearest = Infinity;
+		for (const a of start) for (const b of start) if (a.id < b.id) nearest = Math.min(nearest, gap(a.pos, b.pos));
+		check(nearest > 20, `two people started ${nearest.toFixed(0)} studs apart`);
+		bytes.clear();
+		const from = world.time;
+		play(world, people, 60);
+		const worst = Math.max(...bytes.values()) / (world.time - from) / 1024;
+		check(worst < 30, `${worst.toFixed(1)} KB a second to one person`); // text is several times larger than what is really sent
+		noErrors(world);
+	},
+	"M16 in a full round of eight, nobody is singled out": async () => {
+		const world = createWorld({ seed: 45, record: false });
+		const people = Array.from({ length: 8 }, (_, i) => new Walker(world, world.join({ name: `P${i}`, scripted: true }), { seed: i + 50, sprint: 0.12, reckless: 0.1 }));
+		const spent = new Map(), listener = service(world, "Listener");
+		// They have the sense to stand still when it is close. Everybody has, the second time.
+		for (const w of people) {
+			let frozen = 0;
+			w.client.on("Noise", (events) => { for (const e of events) if (e.c === 13 && e.k !== 12 && w.pos && gap(e.p, w.pos) < 13) frozen = Math.max(frozen, world.time + (e.f === "Loom" ? 6.5 : 3)); });
+			const walk = w.walk.bind(w);
+			w.walk = (dt) => { if (world.time < frozen) w.client.fire("Move", w.pos, w.yaw, 0); else walk(dt); };
+		}
+		playUntil(world, people, () => phase(world) === "Hunt", 200, "the hunt");
+		const from = world.time;
+		while (phase(world) === "Hunt" && world.time < from + 300) {
+			play(world, people, FRAME * 2);
+			const id = call(world, listener, "Subject")[0]?.get("id");
+			if (id) spent.set(id, (spent.get(id) ?? 0) + 1);
+		}
+		const total = [...spent.values()].reduce((a, b) => a + b, 0), most = Math.max(...spent.values());
+		check(world.time - from > 150, `the hunt was over in ${(world.time - from).toFixed(0)} s`);
+		check(spent.size >= 5, `it only ever noticed ${spent.size} of eight`);
+		check(most / total < 0.45, `one person had ${Math.round((most / total) * 100)}% of its attention`);
+		noErrors(world);
+	},
+	"M15 on a bad phone connection you can still stop in time": async () => {
+		const world = createWorld({ seed: 44, latency: 0.18, loss: 0.1 });
+		const client = world.join({ name: "Phone", scripted: true });
+		const me = new Walker(world, client, { seed: 2, reckless: 0, sprint: 0 });
+		const others = [0, 1].map((i) => new Walker(world, world.join({ name: `Other${i}`, scripted: true }), { seed: i + 5, reckless: 0, sprint: 0 }));
+		playUntil(world, [me, ...others], () => phase(world) === "Hunt", 200, "the hunt");
+		const listener = service(world, "Listener");
+		playUntil(world, others, () => !["Asleep", "Gone"].includes(listener.get("State")), 80, "it to wake");
+		let stopAt = Infinity, loomed = 0;
+		client.on("Noise", (events) => { for (const e of events) if (e.c === 13 && e.f === "Loom") { loomed++; stopAt = Math.min(stopAt, world.time + 0.45); } }); // a person's reaction
+		for (let i = 0; i < 160 && listener.get("State") !== "Loom"; i++) {
+			me.stance = 2; me.step(FRAME);
+			const at = actorOf(world, client).pos;
+			listener.set("Pos", new Vector3(at.x + 2.5, at.y, at.z));
+			world.step(FRAME);
+		}
+		check(listener.get("State") === "Loom", `it is in ${listener.get("State")}`);
+		for (let i = 0; i < 150; i++) { if (world.time < stopAt) me.step(FRAME); else if (i % 2) client.fire("Move", me.pos, me.yaw, 0); world.step(FRAME); }
+		check(loomed > 0, "never told");
+		check(actorOf(world, client).state === "Alive", "stopped as fast as anybody can, and died anyway");
 	},
 	"progress survives failing data stores and a rejoin": async () => {
 		const world = createWorld({ seed: 31 });

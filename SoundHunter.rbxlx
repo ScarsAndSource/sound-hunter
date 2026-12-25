@@ -185,19 +185,21 @@ local Config = {}
 Config.Body = {
 	RootHeight = 3, -- HumanoidRootPart centre above the floor. actor.pos is always the root centre.
 	Radius = 1.2,
+	HideReach = 1.5, -- how close to the middle of a cupboard counts as being in it
 }
 
 Config.Players = {
 	MaxActors = 8,
 	MinActors = 4, -- a round never starts with fewer
 	BotFillTo = 6, -- bots top the lobby up to this many
+	LateJoin = 100, -- seconds into the hunt in which a newcomer still takes over a bot's place instead of watching
 }
 
 Config.Phase = {
 	Lobby = 20,
 	LobbyRematch = 6, -- lobby length once everyone presses Rematch
 	Drop = 4,
-	Hunt = 180,
+	Hunt = 270, -- dread needs time. With the silence and overtime a full round is five and a half minutes
 	Silence = 45,
 	Overtime = 12, -- only if two or more survive the silence
 	Replay = 13,
@@ -270,11 +272,70 @@ Config.Listener = {
 	Stride = 5.5,
 	StepRadius = 42,
 	ScreamRadius = 95,
-	ScreamCooldown = 9,
+	ScreamCooldown = 18, -- a scream is a peak, not a siren
 	Memory = 9, -- seconds before a noise stops being interesting
 	SnoreEvery = 5,
 	SnoreRadius = 26,
 	LingerTime = 2.2,
+
+	StillReach = 2.8, -- it has to all but walk into somebody who is standing still and silent
+	Pause = { 1.1, 1.7 }, -- it hears something, and stops. This silence is the warning
+	ListenTime = 3.6, -- how long it stands where the noise was
+	SharpEars = 1.7, -- how much further it hears while it stands and listens
+	Search = 6, -- walking speed while it looks around
+	Searches = { 1, 3 }, -- places it tries before giving up
+	ClickEvery = { 1.05, 1.5 },
+	ClickRadius = 34,
+	TurnRadius = 24,
+	DragRadius = 30,
+	BreathRadius = 24, -- when it stands behind a door and waits, this is all you get
+	BreathEvery = { 3, 4.4 },
+	WaitTime = { 6, 10 },
+	SoftStep = 28, -- radius of a step when it would rather not be heard
+	Feed = { 12, 18 }, -- how long it stays with somebody it has taken. The only rest anybody gets
+	FeedEars = 9, -- meanwhile it only looks up for noises this close
+	Far = 60, -- it walks, rather than runs, to noises further off than this
+	Focus = 45, -- once it is after somebody, only a bottle, a flare or a hazard further off than this can call it away
+
+	Gap = 14, -- how far behind you it stays when it follows
+	FollowTime = { 11, 19 },
+	FollowStep = 36,
+	Loses = 5, -- seconds without hearing you before it admits it has lost you
+	LoomTime = { 3.4, 4.8 }, -- how long it stands over somebody
+	LoomGrace = 1.1, -- and how long they have to stop moving
+	LoomRadius = 30,
+	Beside = 9, -- while it stands over one person, a noise this close is somebody else asking for it
+	Distract = 26, -- somebody running this close is worth leaving the person it is following for
+	MaxLag = 0.45, -- the most that a slow connection adds to LoomGrace
+	Mercy = 2, -- times a round it does that before running into it is simply the end
+	Spared = { 14, 10, 44 }, -- seconds it then leaves them be: the first time, more for each time after, at most. A fright wears out
+
+	CheckTime = { 5, 7.5 }, -- it looks into a cupboard slowly
+	CheckNear = 24, -- how far from a noise a cupboard may be and still be worth a look
+	CheckChance = 0.45,
+	Trust = 2, -- times a round it is content to stand outside the same cupboard it heard somebody in. After that it bends down
+
+	Learns = 2, -- bottles it falls for before it goes to where they came from
+}
+
+Config.Director = {
+	Rest = { 14, 24 }, -- seconds of quiet after a peak
+	Peak = 20, -- the longest a peak may last
+	Flat = 16, -- seconds without anything frightening before the Listener is nudged closer
+}
+
+-- Twice in a hunt it rains on the roof. Everybody sees the building for a few seconds, and nobody hears much, the Listener included.
+Config.Rain = {
+	At = { 0.34, 0.76 }, -- shares of the hunt
+	Time = 7,
+	Drowns = 0.45, -- how much of its hearing the Listener keeps
+}
+
+Config.Dread = {
+	Lies = 1, -- steps behind you, per round, that nobody took. 0 for an honest game
+	LieAfter = { 55, 120 },
+	LieQuiet = 9, -- only after this many seconds without a sound
+	HouseEvery = { 13, 32 }, -- seconds between a pipe, a beam, a door somewhere
 }
 
 Config.Silence = {
@@ -1184,7 +1245,7 @@ MapKit.Paint = {
 
 function MapKit.Builder()
 	local P = MapKit.Paint
-	local B = { boxes = {}, nodes = {}, links = {}, rooms = {}, hazards = {} }
+	local B = { boxes = {}, nodes = {}, links = {}, rooms = {}, hazards = {}, lamps = {}, strokes = {}, hides = {} }
 	local names = {}
 	local rad = math.rad
 
@@ -1197,6 +1258,12 @@ function MapKit.Builder()
 		end
 		table.insert(B.boxes, box)
 		return box
+	end
+
+	-- A line with nothing behind it: a slot, a seam, a scratch.
+	function B.stroke(frame, ax, ay, az, bx, by, bz)
+		local a, b = frame * Vector3.new(ax, ay, az), frame * Vector3.new(bx, by, bz)
+		table.insert(B.strokes, { a = a, b = b, mid = (a + b) / 2, hazard = false, box = 0 })
 	end
 
 	-- Axis-aligned box from its extents.
@@ -1313,13 +1380,27 @@ function MapKit.Builder()
 			local depth = if i % 2 == 0 then 1.5 else 1.62
 			local f = B.mount(facing, face, start + i * 3 + 1.5, y)
 			B.piece(f, "Metal", CORAL[(i * 3 + count) % 5 + 1], 0, 3.5, depth / 2, 3, 7, depth)
+			-- Three slots to breathe through and a handle.
+			for slot = 0, 2 do
+				B.stroke(f, -0.7, 5.9 - slot * 0.32, depth + 0.03, 0.7, 5.9 - slot * 0.32, depth + 0.03)
+			end
+			B.stroke(f, 1.05, 3.1, depth + 0.03, 1.05, 3.9, depth + 0.03)
 		end
+	end
+
+	-- A thin leg is one line, not the twelve edges of a very thin box.
+	function B.leg(frame, ax, ay, az, bx, by, bz, thickness)
+		B.rod(frame, P.Iron, ax, ay, az, bx, by, bz, thickness, { outline = false })
+		B.stroke(frame, ax, ay, az, bx, by, bz)
 	end
 
 	function B.desk(x, z, degrees, y, lit)
 		local f = B.frame(x, y or 0, z, degrees)
 		B.piece(f, "Wood", lit or P.Oak, 0, 2.9, 0, 4, 0.3, 2.4)
-		B.piece(f, "Metal", P.Iron, 0, 1.375, 0.7, 3.6, 2.75, 0.2)
+		B.piece(f, "Metal", P.Iron, 0, 2.1, 0.8, 3.5, 1.3, 0.16)
+		for _, leg in { { -1.8, -1 }, { 1.8, -1 }, { -1.8, 1 }, { 1.8, 1 } } do
+			B.leg(f, leg[1], 0, leg[2], leg[1] * 0.95, 2.75, leg[2] * 0.9, 0.16)
+		end
 	end
 
 	-- Cantilever classroom chair. `tip` lays it on its back.
@@ -1330,13 +1411,37 @@ function MapKit.Builder()
 		end
 		lit = lit or P.Ochre
 		B.piece(f, "Wood", lit, 0, 1.75, 0, 1.7, 0.2, 1.7)
-		B.piece(f, "Wood", lit, 0, 2, 0.85, 1.7, 3.9, 0.2)
+		B.piece(f, "Wood", lit, 0, 2.6, 0.85, 1.66, 2.5, 0.16) -- down past shin height, where Movement looks for walls
+		for side = -1, 1, 2 do
+			B.leg(f, side * 0.72, 0, 0.95, side * 0.72, 3.9, 0.85, 0.14)
+			B.leg(f, side * 0.76, 0, -0.78, side * 0.7, 1.65, -0.66, 0.14)
+		end
+	end
+
+	-- A tall cupboard with no door left to speak of. Stand inside, stand still, and there is nobody there.
+	-- pos: the middle of it. front: where somebody would stand to look in. yaw: the way out.
+	function B.hide(facing, face, along, y)
+		local f = B.mount(facing, face, along, y)
+		for side = -1, 1, 2 do
+			B.piece(f, "Wood", P.Dark, side * 1.88, 3.95, 1.6, 0.26, 7.9, 3.2)
+			for slat = 0, 3 do
+				B.stroke(f, side * 2.03, 2.2 + slat * 1.4, 0.4, side * 2.03, 2.2 + slat * 1.4, 2.9)
+			end
+		end
+		B.piece(f, "Wood", P.Wood, 0, 8.04, 1.66, 4.3, 0.28, 3.5)
+		B.rod(f, P.Steel, -1.74, 7.1, 0.7, 1.74, 7.1, 0.7, 0.12, { collide = false, outline = false })
+		B.stroke(f, -1.74, 7.1, 0.7, 1.74, 7.1, 0.7)
+		local out = (f * Vector3.new(0, 0, 1)) - f.Position
+		table.insert(B.hides, { pos = f * Vector3.new(0, 0, 1.6), front = f * Vector3.new(0, 0, 5.6), yaw = math.atan2(-out.X, -out.Z) })
 	end
 
 	function B.lamp(x, y, z, drop)
 		local f = B.frame(x, y, z)
-		B.rod(f, P.Iron, 0, 0, 0, 0, -drop, 0, 0.12, { collide = false })
-		B.tube(f, "Metal", P.Teal, 0, -drop - 0.35, 0, 1.3, 0.7, "y", { collide = false })
+		-- No fixed outline: it hangs, and Controllers/House lets it swing.
+		B.rod(f, P.Iron, 0, 0, 0, 0, -drop, 0, 0.12, { collide = false, outline = false })
+		local flex = #B.boxes
+		B.tube(f, "Metal", P.Teal, 0, -drop - 0.35, 0, 1.3, 0.7, "y", { collide = false, outline = false })
+		table.insert(B.lamps, { pivot = Vector3.new(x, y, z), drop = drop, boxes = { flex, #B.boxes } })
 	end
 
 	-- Broken glass: overlapping plates, each a hair taller than the last so their faces never coincide.
@@ -1383,8 +1488,9 @@ function MapKit.Builder()
 		B.piece(f, "Metal", P.Teal, 0, 1.6, 0, 0.2, 3.2, length)
 	end
 
-	function B.room(name, x0, x1, y0, y1, z0, z1)
-		table.insert(B.rooms, { name = name, min = Vector3.new(x0, y0, z0), max = Vector3.new(x1, y1, z1) })
+	-- `walls`: "Tile" where they are tiled, which only the echo cares about.
+	function B.room(name, x0, x1, y0, y1, z0, z1, walls)
+		table.insert(B.rooms, { name = name, min = Vector3.new(x0, y0, z0), max = Vector3.new(x1, y1, z1), walls = walls })
 	end
 
 	function B.hazard(id, kind, pos, trigger, noise, cooldown, every)
@@ -1509,6 +1615,8 @@ return {
 	boxes = B.boxes,
 	rooms = B.rooms,
 	hazards = {},
+	strokes = B.strokes,
+	lamps = B.lamps,
 	nodes = B.nodes,
 	links = B.links,
 	spawns = { CFrame.lookAt(at(6, 0), at(20, 0)) },
@@ -1661,12 +1769,12 @@ B.room("Music Room", 24.5, 71.5, 0, 15, -74, -34.5)
 B.room("Cloakroom", 72.5, 94, 0, 15, -74, -34.5)
 B.room("Locker Hall", -94, 94, 0, 15, -33.5, -20.5)
 B.room("Stair Hall", -94, -58.5, 0, 31, -19.5, 13.5)
-B.room("Showers", -57.5, -26.5, 0, 15, -19.5, 13.5)
+B.room("Showers", -57.5, -26.5, 0, 15, -19.5, 13.5, "Tile")
 B.room("Boiler Room", -25.5, 3.5, 0, 15, -19.5, 13.5)
 B.room("Sick Bay", 4.5, 33.5, 0, 15, -19.5, 13.5)
 B.room("East Corridor", 34.5, 47.5, 0, 15, -19.5, 25.5)
 B.room("Canteen", 48.5, 94, 0, 15, -19.5, 29.5)
-B.room("Kitchen", 48.5, 94, 0, 15, 30.5, 53.5)
+B.room("Kitchen", 48.5, 94, 0, 15, 30.5, 53.5, "Tile")
 B.room("Scenery Dock", 48.5, 94, 0, 15, 54.5, 74)
 B.room("Entrance Hall", -94, -50.5, 0, 15, 14.5, 74)
 B.room("South Corridor", -49.5, 34.5, 0, 15, 14.5, 25.5)
@@ -1909,8 +2017,16 @@ for row, x in { 79, 87 } do
 			local coat = f * CFrame.new(0, 0, -11 + i * 4.4) * CFrame.Angles(0, math.rad((i * 47) % 50 - 25), 0)
 			local lit = ({ P.Moss, P.Terracotta, P.Teal, P.Dark, P.Ochre })[(i + row * 2) % 5 + 1]
 			local length = 3.4 + (i * 5) % 3 * 0.5
-			piece(coat, "Carpet", lit, 0, 6.4 - length / 2, 0, 1.7, length, 0.8, GHOST)
-			piece(coat, "Carpet", lit, 0, 6.65, 0, 0.8, 0.9, 0.7, GHOST)
+			-- Shoulders, a skirt, sleeves that hang a little forward, and a hood with nobody in it.
+			piece(coat, "Carpet", lit, 0, 5.75, 0, 1.5, 1.3, 0.62, GHOST)
+			piece(coat, "Carpet", lit, 0, 5.2 - (length - 1.3) / 2, 0.04, 1.8, length - 1.1, 0.84, GHOST)
+			tube(coat, "Carpet", lit, 0, 6.3, 0, 0.3, 1.56, "x", GHOST)
+			tube(coat, "Carpet", lit, 0, 6.75, 0.08, 0.36, 0.5, "x", GHOST)
+			for side = -1, 1, 2 do
+				rod(coat, lit, side * 0.86, 6.25, 0, side * 1.06, 3.9, -0.22, 0.34, { collide = false, outline = false })
+				B.stroke(coat, side * 1.03, 6.3, 0, side * 1.24, 3.9, -0.22)
+			end
+			rod(coat, P.Steel, 0, 7, 0.1, 0, 7.4, 0, 0.08, GHOST)
 		end
 	end
 end
@@ -2208,6 +2324,12 @@ do -- crash mats under the broken rail: the quick way down from the gallery
 		local f = frame(-7 + (i % 2) * 0.4, 0, 31 + (i % 3) * 0.3, (i * 5) % 8 - 4)
 		piece(f, "Carpet", if i % 2 == 0 then P.Teal else P.Moss, 0, 1.25 + i * 2.5, 0, 9, 2.5, 6.5)
 	end
+end
+do -- a hand bell, left in the middle of the floor. The whole hall answers it
+	local f = frame(-13, 0, 57, 20)
+	tube(f, "Metal", P.Ochre, 0, 0.45, 0, 0.55, 0.8, "y", { collide = false, outline = "hazard" })
+	rod(f, P.Wood, 0, 0.85, 0, 0.5, 1.5, 0, 0.16, { collide = false, outline = "hazard" })
+	B.hazard("GymBell", "Bell", Vector3.new(-13, 0, 57), 2.4, 120, 25)
 end
 for i, x in { -42, -37 } do -- ropes
 	local f = frame(x, 0, 58)
@@ -2729,6 +2851,37 @@ local function at(x, z, y)
 	return Vector3.new(x, y or 0, z)
 end
 
+-- Door leaves. Nothing stops you walking through the frame; the leaf only swings. `along` is where it points when shut, `into`
+-- the room it opens to. Each fills half its doorway, and creaks if you go through that half on your feet: crouch, or keep to the other side.
+local DOORS = {
+	{ hinge = at(-37.5, -34.2), along = at(1, 0), into = at(0, -1) },
+	{ hinge = at(0.5, -34.2), along = at(-1, 0), into = at(0, -1) },
+	{ hinge = at(32, -34.2), along = at(1, 0), into = at(0, -1) },
+	{ hinge = at(8.5, -19.8), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(-7.5, -19.8), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(-46.5, -19.8), along = at(-1, 0), into = at(0, 1) },
+	{ hinge = at(6, 26.2), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(48.2, -12), along = at(0, 1), into = at(1, 0) },
+	{ hinge = at(-53.5, -19.8, UP), along = at(1, 0), into = at(0, 1) },
+	{ hinge = at(-12.5, -19.8, UP), along = at(1, 0), into = at(0, 1) },
+}
+for index, door in DOORS do
+	B.hazard("Door" .. index, "Door", door.hinge + door.along * 1.9, 2.1, 30, 3)
+end
+
+-- Cupboards ---------------------------------------------------------------------------------------------------------
+
+B.hide("+z", -33.5, -52, 0)
+B.hide("-z", -20.5, 4, 0)
+B.hide("-z", 25.5, -17, 0)
+B.hide("+x", -49.5, 61, 0)
+B.hide("-z", -34.5, 50, 0)
+B.hide("-z", 29.5, 81, 0)
+B.hide("+x", -94, 50, 0)
+B.hide("-x", -58.5, -12, 0)
+B.hide("+z", -33.5, 0, UP)
+B.hide("+x", -57.5, -14, UP)
+
 local function spawn(x, z, lookX, lookZ, y)
 	return CFrame.lookAt(at(x, z, y), at(lookX, lookZ, y))
 end
@@ -2739,6 +2892,10 @@ return {
 	bounds = { min = Vector3.new(-94, 0, -74), max = Vector3.new(94, 31, 74) },
 	boxes = B.boxes,
 	rooms = B.rooms,
+	strokes = B.strokes,
+	lamps = B.lamps,
+	doors = DOORS,
+	hides = B.hides,
 	hazards = B.hazards,
 	nodes = B.nodes,
 	links = B.links,
@@ -3414,6 +3571,7 @@ local ORDER = {
 	"Items",
 	"Hazards",
 	"Listener",
+	"Director",
 	"Zone",
 	"Ghosts",
 	"Bots",
@@ -3644,7 +3802,7 @@ function Actors:Start()
 	end)
 end
 
--- Bots give up their places between rounds, never during one.
+-- Spare bots go between rounds. During one, only Round takes a bot away, to give its place to a person.
 function Actors:Step()
 	if S.Round.Phase ~= "Lobby" and S.Round.Phase ~= "Waiting" then
 		return
@@ -4060,6 +4218,8 @@ local NEWCOMER_LEVEL = 3 -- anybody below this gets gentler opponents
 local SENSE = { [STILL] = 3.6, [CROUCH] = 5, [WALK] = 7, [SPRINT] = 7 } -- studs at which a body in the open is noticed
 local STRIKE_FROM = Config.Strike.Reach - 1.2
 local PANIC = 11 -- studs at which running away beats sneaking away
+local SHUN = 30 -- studs around the last place the Listener was heard that nobody goes to look at
+local SHUN_FOR = 20
 local PATHS_PER_STEP = 2
 local PATH_EVERY = 0.6
 
@@ -4081,6 +4241,8 @@ local brains = {} -- [actor] = brain
 local running = false
 local pathBudget = 0
 local graceUntil = 0
+local BACK_OFF = 18 -- seconds after any swing at a person in which no other bot tries
+local warned = {} -- [actor] = until when they are left in peace. Nobody's first swing lands
 local quietUntil = 0 -- until then bots mostly leave each other alone
 
 local function now(): number
@@ -4156,7 +4318,8 @@ function Bots:Begin()
 	local base = Bots.SkillFor(lowest)
 	local time = now()
 	quietUntil = time + 50
-	graceUntil = time + if lowest < NEWCOMER_LEVEL then 15 else 5
+	graceUntil = time + if lowest < NEWCOMER_LEVEL then 40 else 12
+	table.clear(warned)
 	for _, actor in S.Actors:Alive() do
 		if actor.isBot then
 			local persona = actor.persona or CAST[1]
@@ -4253,6 +4416,14 @@ local function hear(brain, spec, time: number)
 			closing = last ~= nil and time - last.at < 3 and distance < last.distance,
 			asleep = kind == Kind.Snore,
 		}
+		if spec.surface == "Loom" and distance < 8 then
+			-- It is standing over them. Everybody knows what to do. Not everybody can.
+			if S.Director:Ahead() or chance(0.5 + 0.45 * brain.skill) then
+				brain.freezeUntil = math.max(brain.freezeUntil, time + 5.5)
+				brain.sight = nil
+				brain.blindUntil = time + 5.5
+			end
+		end
 		return
 	end
 
@@ -4317,6 +4488,12 @@ local function circle(ahead: number): (Vector3?, number)
 	return zone.c, S.Zone:RadiusAt(now() + ahead)
 end
 
+-- Whatever happened over there, the Listener is with it.
+local function shunned(brain, pos: Vector3): boolean
+	local threat = brain.threat
+	return threat ~= nil and now() - threat.at < SHUN_FOR and (pos - threat.pos).Magnitude < SHUN
+end
+
 local function somewhere(brain): Vector3
 	local actor = brain.actor
 	local centre, radius = circle(8)
@@ -4331,7 +4508,7 @@ local function somewhere(brain): Vector3
 	for _ = 1, 4 do
 		local spot = S.Map.Nav:RandomPoint(rng)
 		local score = -math.abs(flatDistance(spot, feet(actor)) - 45)
-		if brain.threat and now() - brain.threat.at < 15 then
+		if brain.threat and now() - brain.threat.at < SHUN_FOR then
 			score += math.min(60, (spot - brain.threat.pos).Magnitude) * 1.5
 		end
 		if not best or score > bestScore then
@@ -4387,6 +4564,28 @@ local function slipAway(brain, time: number)
 	end
 	brain.freezeUntil = 0
 	brain.fleeUntil = time + 3
+end
+
+-- Into the nearest cupboard, if it is close, empty, and not past the thing they are hiding from.
+local function takeCover(brain): boolean
+	local here, best, nearest = feet(brain.actor), nil, 20
+	for _, hide in S.Map.Data.hides or {} do
+		local away = (hide.pos - here).Magnitude
+		if away < nearest and math.abs(hide.pos.Y - here.Y) < 3 and (hide.pos - brain.threat.pos).Magnitude > away + 6 then
+			local taken = false
+			for _, other in S.Actors:Alive() do
+				taken = taken or (other ~= brain.actor and S.Map:HideAt(feet(other)) == hide)
+			end
+			if not taken then
+				best, nearest = hide, away
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	go(brain, "Hide", best.pos, CROUCH)
+	return true
 end
 
 local function ambush(brain)
@@ -4457,6 +4656,9 @@ local function follow(brain, clue)
 	local time = now()
 	brain.clue = clue
 	local distance = (clue.pos - feet(brain.actor)).Magnitude
+	if shunned(brain, clue.pos) and chance(0.9 - brain.bold * 0.25) then
+		return
+	end
 	if brain.mode == "Flee" and time < (brain.fleeUntil or 0) then
 		return
 	end
@@ -4530,7 +4732,7 @@ local function swing(brain, time: number)
 		-- because a school emptied before the person playing has met anybody is no fun.
 		local nerveless = (1 - brain.bold) * 0.35
 		if target.isBot then
-			nerveless = if time < quietUntil then 0.9 else 0.45
+			nerveless = if S.Director:Ahead() then 1 elseif time < quietUntil then 0.9 else 0.6
 		end
 		brain.sight.fights = not chance(nerveless)
 	end
@@ -4542,10 +4744,22 @@ local function swing(brain, time: number)
 		brain.fleeUntil = time + 3
 		return
 	end
+	if not target.isBot and time < (warned[target] or 0) then
+		brain.sight = nil
+		brain.blindUntil = time + 2.5
+		flee(brain, feet(target))
+		return
+	end
 	local yaw = yawTo(actor.pos, target.pos) + rng:NextNumber(-0.25, 0.25)
 	local clumsy = lerp(0.5, 0.12, brain.skill)
 	if target.isBot then
 		clumsy += 0.3 -- or they would finish each other off before anybody met them
+	end
+	if not target.isBot then
+		if not warned[target] then
+			clumsy = 1
+		end
+		warned[target] = time + BACK_OFF -- the first one goes past your ear. You will not need telling twice
 	end
 	if chance(clumsy) then
 		-- A proper miss, wide enough for the other person to hear exactly how close it was.
@@ -4579,6 +4793,8 @@ local function arrive(brain, time: number)
 			halt(brain, rng:NextNumber(0.8, 2.4))
 		end
 		brain.mode = "Wander"
+	elseif mode == "Hide" then
+		halt(brain, rng:NextNumber(7, 14))
 	elseif mode == "Flee" then
 		if chance(0.3 + brain.patient * 0.5) then
 			ambush(brain)
@@ -4604,6 +4820,12 @@ local function heedListener(brain, time: number): boolean
 		return false
 	end
 	local distance = (threat.pos - feet(brain.actor)).Magnitude
+	if S.Map:HideAt(feet(brain.actor)) and not brain.path then
+		brain.freezeUntil = math.max(brain.freezeUntil, time + 2.5)
+		return true
+	elseif brain.mode == "Hide" then
+		return false
+	end
 	if brain.mode == "Flee" then
 		if brain.stance > CROUCH and distance > PANIC then
 			brain.stance = CROUCH
@@ -4615,11 +4837,17 @@ local function heedListener(brain, time: number): boolean
 		brain.nerveUntil = time + 8
 		brain.hopes = chance(0.55 * (1 - brain.skill))
 	end
-	if distance < PANIC or (distance < 34 and threat.closing and not brain.hopes) then
-		slipAway(brain, time)
+	if distance < PANIC and chance(0.35 + 0.6 * brain.skill) then
+		-- It takes whoever moves. Most people find that out from somebody else.
+		brain.freezeUntil = math.max(brain.freezeUntil, time + rng:NextNumber(2.4, 3.8))
+		return true
+	elseif distance < PANIC or (distance < 34 and threat.closing and not brain.hopes) then
+		if not (chance(0.3 + 0.4 * brain.skill) and takeCover(brain)) then
+			slipAway(brain, time)
+		end
 		return true
 	elseif distance < 28 then
-		brain.freezeUntil = math.max(brain.freezeUntil, time + rng:NextNumber(0.8, 1.6))
+		brain.freezeUntil = math.max(brain.freezeUntil, time + rng:NextNumber(1.4, 2.6)) -- its silence counts for as much as its steps
 		return true
 	end
 	return false
@@ -4921,6 +5149,7 @@ function Combat:Throw(actor, direction: Vector3): boolean
 		velocity = aim.Unit * Config.Bottle.Speed,
 		bounced = false,
 		thrownAt = time,
+		from = actor.pos - ROOT,
 		actor = actor,
 	})
 	return true
@@ -4934,6 +5163,7 @@ local function smash(bottle, pos: Vector3)
 		radius = Config.Bottle.Radius,
 		colour = 0,
 		actor = bottle.actor,
+		from = bottle.from,
 	})
 end
 
@@ -5400,6 +5630,8 @@ local SETTINGS = {
 	end,
 	soundCompass = toggle,
 	reducedFlash = toggle,
+	gentle = toggle,
+	captions = toggle,
 	cameraShake = between(0, 1),
 	volume = between(0, 1),
 	sensitivity = between(0.1, 4),
@@ -5423,6 +5655,232 @@ function Data:SetSettings(player: Player, settings)
 end
 
 return Data
+]]></ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX243679A2FE77CDDD6BCC647D3CF6F0D2">
+					<Properties>
+						<string name="Name">Director</string>
+						<ProtectedString name="Source"><![CDATA[--!nonstrict
+--[[
+	Keeps the fear from going flat. It follows how tense things are for the people playing and moves the round between
+	building up, a peak and a rest. It only ever says where the Listener might like to walk next and how quarrelsome the
+	bots are: it never tells anybody where somebody is, and it cannot kill.
+]]
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+
+local Director = {
+	Mood = "Calm", -- "Calm" | "Build" | "Peak"
+	Tension = 0, -- 0 to 1, the most frightened person alive
+}
+
+local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
+local WEIGHT = { Loom = 1.3, Hunt = 1, Follow = 1, Heard = 0.9, Listen = 0.8, Lurk = 0.6, Check = 1, Search = 0.7, Prowl = 0.6, Feed = 0.4 }
+local AUDIBLE = 48 -- studs within which the Listener frightens anybody
+
+local S
+local rng = Random.new()
+local tension = {} -- [actor]
+local flat = {} -- [actor] = since when nothing has frightened them
+local attention = {} -- [actor] = seconds the Listener has spent on them
+local running = false
+local since, startedAt = 0, 0
+local rest = 0
+local gone, total = 0, 0
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+function Director:Init(services)
+	S = services
+end
+
+function Director:Start()
+	S.Combat.Eliminated:Connect(function()
+		if running then
+			gone += 1
+		end
+	end)
+end
+
+local function turn(mood: string)
+	Director.Mood = mood
+	since = now()
+	if mood == "Calm" then
+		rest = rng:NextNumber(Config.Director.Rest[1], Config.Director.Rest[2])
+	end
+end
+
+function Director:Begin()
+	table.clear(tension)
+	table.clear(flat)
+	table.clear(attention)
+	running = true
+	gone, total = 0, #S.Actors:Alive()
+	Director.Tension = 0
+	startedAt = now()
+	turn("Calm")
+end
+
+function Director:End()
+	running = false
+	table.clear(tension)
+	table.clear(flat)
+	table.clear(attention)
+	Director.Tension = 0
+end
+
+-- The people it does this for. With nobody but bots about, any of them will do.
+local function audience()
+	local people, everybody = {}, S.Actors:Alive()
+	for _, actor in everybody do
+		if not actor.isBot then
+			table.insert(people, actor)
+		end
+	end
+	return if #people > 0 then people else everybody
+end
+
+-- Have as many gone as should have by now? Then nobody else needs to for a while.
+function Director:Ahead(): boolean
+	if not running or total < 3 then
+		return false
+	end
+	local along = math.clamp((now() - startedAt) / Config.Phase.Hunt, 0, 1)
+	return S.Round.Phase == "Hunt" and gone >= 1 + (total - 2) * along ^ 1.15
+end
+
+-- The same moments the clients work out for themselves (Controllers/House).
+function Director:Raining(): boolean
+	if not running or S.Round.Phase ~= "Hunt" then
+		return false
+	end
+	local along = now() - (S.Round.EndsAt - Config.Phase.Hunt)
+	for _, share in Config.Rain.At do
+		local start = share * Config.Phase.Hunt
+		if along >= start and along < start + Config.Rain.Time then
+			return true
+		end
+	end
+	return false
+end
+
+-- How well it hears, in the current mood and weather.
+function Director:Ears(): number
+	local ears = if running and Director.Mood == "Calm" then 0.75 else 1
+	return if Director:Raining() then ears * Config.Rain.Drowns else ears
+end
+
+-- Somewhere for the Listener to take its walk, or nil when any place will do. Never closer than earshot, never exact.
+function Director:Where(): Vector3?
+	if not running then
+		return nil
+	end
+	local people = audience()
+	if #people == 0 then
+		return nil
+	end
+	-- Whoever has had the longest dull stretch. Ties are broken by chance, never by who joined first.
+	local time = now()
+	local someone, dullest = nil, -1
+	for _, actor in people do
+		local dull = time - (flat[actor] or startedAt) + rng:NextNumber()
+		if dull > dullest then
+			someone, dullest = actor, dull
+		end
+	end
+	-- One person's peak must not send everybody else to sleep: in a calm spell it leaves those it frightened, not the building.
+	local patience = if Director.Mood == "Calm" then Config.Director.Flat * 1.5 else Config.Director.Flat
+	local visit = dullest >= patience and (Director.Mood ~= "Calm" or #people > 1)
+	if not visit and Director.Mood ~= "Calm" then
+		return nil
+	end
+	local best, bestScore
+	for _ = 1, 14 do
+		local spot = S.Map.Nav:RandomPoint(rng)
+		local nearest, shaken = math.huge, math.huge
+		for _, actor in people do
+			local away = (spot - actor.pos + ROOT).Magnitude
+			nearest = math.min(nearest, away)
+			if (tension[actor] or 0) > 0.3 then
+				shaken = math.min(shaken, away)
+			end
+		end
+		local score
+		if visit then
+			-- Past them, close enough to be heard going by.
+			score = -math.abs((spot - someone.pos + ROOT).Magnitude - rng:NextNumber(24, 40))
+			if nearest < 18 then
+				score -= 60
+			end
+			if Director.Mood == "Calm" then
+				score += math.min(shaken, 60)
+			end
+		else
+			score = math.min(nearest, 90)
+		end
+		if not best or score > bestScore then
+			best, bestScore = spot, score
+		end
+	end
+	return best
+end
+
+-- A leaning towards whoever it has spent the least time on, so that eight people share it. Bots only get what is left.
+function Director:Interest(actor): number
+	if not running or actor.isBot then
+		return 1
+	end
+	local people, total = audience(), 0
+	for _, other in people do
+		total += attention[other] or 0
+	end
+	local fair = total / math.max(1, #people)
+	return math.clamp(1.15 * (fair + 6) / ((attention[actor] or 0) + 6), 0.6, 1.6)
+end
+
+function Director:Step(dt: number)
+	if not running or not S.Round.Live then
+		return
+	end
+	local time = now()
+	local monster = S.Listener
+	local most = 0
+	for _, actor in audience() do
+		local felt = 0
+		if monster.State ~= "Asleep" and monster.State ~= "Gone" then
+			local distance = (monster.Pos - actor.pos).Magnitude
+			felt = math.clamp(1.15 - distance / AUDIBLE, 0, 1) * (WEIGHT[monster.State] or 0.5)
+		end
+		local level = tension[actor] or 0
+		level = if felt > level then level + (felt - level) * math.min(1, dt * 1.2) else math.max(felt, level - dt * 0.055)
+		tension[actor] = level
+		if level > 0.3 or not flat[actor] then
+			flat[actor] = time
+		end
+		most = math.max(most, level)
+	end
+	Director.Tension = most
+	local subject = monster:Subject()
+	if subject then
+		attention[subject] = (attention[subject] or 0) + dt
+	end
+
+	local mood, age = Director.Mood, time - since
+	if S.Round.Phase ~= "Hunt" then
+		return
+	elseif mood == "Calm" and age > rest then
+		turn("Build")
+	elseif mood == "Build" and most > 0.75 then
+		turn("Peak")
+	elseif mood == "Peak" and (age > Config.Director.Peak or most < 0.45) then
+		turn("Calm")
+	end
+end
+
+return Director
 ]]></ProtectedString>
 					</Properties>
 				</Item>
@@ -5833,6 +6291,7 @@ local Hazards = {
 
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
 local REACH_UP = 5 -- storeys are independent
+local SHOVED = 1.6 -- a door you run into is this much louder than one you walk into
 
 local S
 local rng = Random.new()
@@ -5864,7 +6323,7 @@ local function sound(entry, actor, time: number)
 	S.Noise:Emit({
 		kind = Config.Noise.Hazard,
 		pos = hazard.pos,
-		radius = hazard.noise,
+		radius = hazard.noise * (if hazard.kind == "Door" and actor and actor.stance == Config.Stance.Sprint then SHOVED else 1),
 		colour = Palette.HazardIndex,
 		owner = actor, -- whoever tripped it takes the credit, but nobody is told
 		surface = hazard.kind,
@@ -5873,15 +6332,19 @@ local function sound(entry, actor, time: number)
 end
 
 local function tripper(hazard, alive)
+	-- A door does not mind being opened slowly.
+	local quietest = if hazard.kind == "Door" then Config.Stance.Walk else Config.Stance.Crouch
+	local nearest, closest = nil, math.huge
 	for _, actor in alive do
-		if actor.stance ~= Config.Stance.Still then
+		if actor.stance >= quietest then
 			local offset = actor.pos - ROOT - hazard.pos
-			if math.abs(offset.Y) <= REACH_UP and Vector3.new(offset.X, 0, offset.Z).Magnitude <= hazard.trigger then
-				return actor
+			local away = Vector3.new(offset.X, 0, offset.Z).Magnitude
+			if math.abs(offset.Y) <= REACH_UP and away <= hazard.trigger and away < closest then
+				nearest, closest = actor, away
 			end
 		end
 	end
-	return nil
+	return nearest
 end
 
 function Hazards:Step()
@@ -6222,9 +6685,24 @@ return Items
 					<Properties>
 						<string name="Name">Listener</string>
 						<ProtectedString name="Source"><![CDATA[--!nonstrict
--- The thing that lives in the boiler room. It cannot see. It does not need to.
+--[[
+	The thing that lives in the boiler room. It cannot see. It does not need to.
+
+	What it does, and what it sounds like while it does it, because every one of these can be learned:
+	  Prowl   walks its rounds, mostly to places where it has heard somebody before. Steps, now and then a click
+	  Heard   stops dead. Not a sound. It has heard something, and this is the moment to stop moving
+	  Hunt    goes to where the noise was, not to who made it
+	  Listen  stands there, clicking, and hears better than usual. You can be two metres away if you are still
+	  Search  tries a few places round about
+	  Check   stands in front of a cupboard and takes its time. Nails down the side, breath, one click. It looks into empty ones too
+	  Follow  walks behind somebody, stepping when they step and stopping just after they stop
+	  Loom    has reached somebody, and stands over them. Whoever does not move is left alone. Whoever moves is not
+	  Feed    stays with whoever it took, breathing. It is not interested in you, unless you come close
+	  Lurk    goes to a doorway and stands behind it. Its breath is all there is to hear
+]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
+local MapKit = require(Shared.MapKit)
 local Palette = require(Shared.Palette)
 
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
@@ -6233,10 +6711,14 @@ local Listener = {
 	Pos = ROOT, -- root centre, like every other body
 	Yaw = 0,
 	Stance = Config.Stance.Still,
-	State = "Gone", -- "Asleep" | "Prowl" | "Hunt" | "Linger" | "Gone"
+	State = "Gone", -- "Asleep" | "Prowl" | "Heard" | "Hunt" | "Listen" | "Search" | "Check" | "Follow" | "Loom" | "Lurk" | "Feed" | "Linger" | "Gone"
 }
 
-local FRESH = 1.6 -- seconds a noise counts as "just now" for the final rush
+local FRESH = 3.2 -- seconds a noise counts as "just now" for the final rush, its own hesitation included
+local RUSH = 1.6 -- seconds it can keep that up
+local LOUD = 20 -- radius of a noise worth running for. Anything fainter it only walks to
+local MISHEARS = 0.05 -- studs of error per stud of distance, so the last place you were heard is not quite where you are
+local GIVEN_AWAY = 1.2 -- seconds after a noise in which standing still does not help yet
 local SAME_PLACE = 8 -- studs: noises this close together are one thing to investigate
 local BETTER = 1.2 -- a new noise must beat the current one by this much, or it dithers
 local REPLAN_EVERY = 0.25
@@ -6245,12 +6727,16 @@ local TURN = 7 -- radians per second
 local STUCK_AFTER = 1.5
 local STUCK_MOVE = 0.75
 local PROWL_PAUSE = 1
+local SETTLE = 0.9 -- seconds between arriving and the first click
+local ALONG = 3.7 -- how far a hand reaches
+local HAUNTS = 10 -- places it remembers somebody having been
+local CURIOUS = 0.6 -- share of its rounds that go past one of them
 local ENRAGED = 1.15
 local MAX_MEMORY = 24
 
 local S
 local rng = Random.new()
-local noises = {} -- { pos, radius, time, credit }
+local noises = {} -- { pos, radius, time, credit, kind, from?, trick? }
 local target -- the noise being hunted
 local lure -- the noise that brought it to where it is now, kept while it lingers
 local path = {}
@@ -6261,6 +6747,22 @@ local stride = 0
 local enraged = false
 local stuckPos, stuckAt = Vector3.zero, 0
 local sweep = 1
+local pauseUntil, listenUntil, waitUntil, rushUntil = 0, 0, 0, 0
+local clickAt, dragAt, breathAt = 0, 0, 0
+local searches, searchAround = 0, Vector3.zero
+local soft = false -- it is putting its feet down carefully
+local fooled = 0 -- bottles it has walked to and found nobody
+local haunts = {} -- { pos, time, weight }
+local loudAt = {} -- [actor] = when they last made a noise
+local prey -- the actor it is following or standing over
+local preyAt, preyPos, followUntil = 0, Vector3.zero, 0
+local loomFrom, loomUntil = 0, 0
+local meddler -- somebody who made a noise beside it while it was standing over somebody else
+local met, followed, spared = {}, {}, {} -- [actor] = times stood over, times followed, left alone until
+local cupboard -- the hide it is on its way to, or standing in front of
+local known, looked = {}, {} -- [hide] = times it heard somebody in there, when it last looked in
+local checkUntil, scratchAt, peekAt = 0, 0, 0
+local doors -- nodes beside a doorway: { pos, towards }
 
 local IGNORED = {
 	[Config.Noise.ListenerStep] = true,
@@ -6268,6 +6770,18 @@ local IGNORED = {
 	[Config.Noise.Snore] = true,
 	[Config.Noise.Hum] = true,
 }
+
+local BUSY = { Check = true, Heard = true, Hunt = true, Listen = true, Search = true, Follow = true, Loom = true }
+local QUIET_ENOUGH = 40 -- radius: walkers get followed, runners get chased
+local ONE_TOO_MANY = 0.62 -- seconds it goes on walking after you have stopped
+local LURES = { [Config.Noise.Bottle] = true, [Config.Noise.Hazard] = true, [Config.Noise.Flare] = true }
+
+-- Loud and deliberate enough to call it away. A door is neither: somebody only walked through it.
+local function lures(spec): boolean
+	return LURES[spec.kind] == true and spec.surface ~= "Door"
+end
+
+local SHARP = { Check = true, Listen = true, Lurk = true, Heard = true }
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -6301,10 +6815,55 @@ function Listener:Hear(spec, time: number)
 	if Listener.State == "Gone" or IGNORED[spec.kind] or spec.colour == Palette.ListenerIndex then
 		return
 	end
-	if (spec.pos - feet()).Magnitude > Listener:Earshot(spec.radius) then
+	if spec.actor then
+		loudAt[spec.actor] = time
+	end
+	local actor = spec.actor
+	if actor and spec.kind == Config.Noise.Step and time < (spared[actor] or 0) then
 		return
 	end
-	table.insert(noises, { pos = spec.pos, radius = spec.radius, time = time, credit = spec.owner or spec.actor })
+	if Listener.State == "Loom" then
+		if actor and actor ~= prey and not spec.fake and spec.radius >= LOUD and time >= loomFrom and (spec.pos - feet()).Magnitude <= Config.Listener.Beside then
+			meddler = actor -- dealt with in its own step, not in the middle of theirs
+			return
+		end
+		-- Otherwise only one person matters now. A bottle in the next room still might.
+		if not lures(spec) or time < loomFrom then
+			return
+		end
+	elseif Listener.State == "Follow" then
+		if actor == prey and not spec.fake then
+			preyAt, preyPos = time, spec.pos
+			if spec.radius < QUIET_ENOUGH then
+				return -- as long as you walk, it walks
+			end
+		elseif not lures(spec) and not (actor and spec.radius >= QUIET_ENOUGH and (spec.pos - feet()).Magnitude <= Config.Listener.Distract) then
+			return -- it has made its choice
+		end
+	end
+	if Listener.State == "Feed" and (spec.pos - feet()).Magnitude > Config.Listener.FeedEars then
+		return
+	end
+	local sharp = if SHARP[Listener.State] then Config.Listener.SharpEars else 1
+	if (spec.pos - feet()).Magnitude > Listener:Earshot(spec.radius) * sharp * S.Director:Ears() then
+		return
+	end
+	if BUSY[Listener.State] and not enraged and not lures(spec) and (spec.pos - feet()).Magnitude > Config.Listener.Focus then
+		return
+	end
+	local pos, trick = spec.pos, false
+	if spec.from and fooled >= Config.Listener.Learns then
+		-- It has walked to enough broken bottles. This time it goes to where the arm was.
+		pos, trick = spec.from, true
+	end
+	local hide = S.Map:HideAt(pos)
+	if hide then
+		pos = hide.front -- it will not fold itself into a cupboard. It will stand outside
+	else
+		local error = math.min(4, (pos - feet()).Magnitude * MISHEARS)
+		pos += Vector3.new(rng:NextNumber(-error, error), 0, rng:NextNumber(-error, error))
+	end
+	table.insert(noises, { pos = pos, radius = spec.radius, time = time, credit = spec.owner or spec.actor, maker = if spec.fake then nil else spec.actor, kind = spec.kind, trick = trick, hide = hide })
 	if #noises > MAX_MEMORY then
 		table.remove(noises, 1)
 	end
@@ -6319,6 +6878,9 @@ function Listener:Best(time: number)
 			table.remove(noises, index)
 		else
 			local score = Listener:Score(noise, time)
+			if noise.maker and score > 0 then
+				score *= S.Director:Interest(noise.maker)
+			end
 			if score > 0 and (not bestScore or score > bestScore) then
 				best, bestScore = noise, score
 			end
@@ -6346,6 +6908,87 @@ local function scream(time: number, force: boolean?)
 	})
 end
 
+-- A sound it makes on purpose, or cannot help. On the wire it is one of its steps with a name instead of a floor.
+local function tell(name: string, radius: number)
+	S.Noise:Emit({
+		kind = Config.Noise.ListenerStep,
+		pos = feet(),
+		radius = radius,
+		colour = Palette.ListenerIndex,
+		yaw = Listener.Yaw,
+		stance = Listener.Stance,
+		surface = name,
+		tell = true,
+	})
+end
+
+local function between(range): number
+	return rng:NextNumber(range[1], range[2])
+end
+
+local function click(time: number)
+	if time >= clickAt then
+		clickAt = time + between(Config.Listener.ClickEvery)
+		tell("Click", Config.Listener.ClickRadius)
+	end
+end
+
+local function remember(pos: Vector3, weight: number, time: number)
+	for _, haunt in haunts do
+		if (haunt.pos - pos).Magnitude < 14 then
+			haunt.pos, haunt.time, haunt.weight = pos, time, math.min(120, haunt.weight * 0.8 + weight)
+			return
+		end
+	end
+	table.insert(haunts, { pos = pos, time = time, weight = weight })
+	if #haunts > HAUNTS then
+		table.remove(haunts, 1)
+	end
+end
+
+-- Somewhere it has heard people before, that it is not standing in already.
+local function haunt(time: number): Vector3?
+	local total, choices = 0, {}
+	for _, entry in haunts do
+		if (entry.pos - feet()).Magnitude > 24 then
+			local weight = entry.weight / (1 + (time - entry.time) / 40)
+			total += weight
+			table.insert(choices, { pos = entry.pos, weight = weight })
+		end
+	end
+	local pick = rng:NextNumber() * total
+	for _, choice in choices do
+		pick -= choice.weight
+		if pick <= 0 then
+			return choice.pos
+		end
+	end
+	return nil
+end
+
+-- Beside every doorway, just inside: the last place anybody looks.
+local function doorways()
+	if doors then
+		return doors
+	end
+	doors = {}
+	local nav, data = S.Map.Nav, S.Map.Data
+	for _, pair in nav.links do
+		local a, b = nav.nodes[pair[1]], nav.nodes[pair[2]]
+		local one, other = MapKit.RoomAt(data, a + ROOT), MapKit.RoomAt(data, b + ROOT)
+		-- A point in the doorway itself belongs to no room, and nobody waits in a doorway.
+		if one ~= other and math.abs(a.Y - b.Y) < 1 then
+			if one then
+				table.insert(doors, { pos = a, towards = b })
+			end
+			if other then
+				table.insert(doors, { pos = b, towards = a })
+			end
+		end
+	end
+	return doors
+end
+
 local function walkable(from: Vector3, to: Vector3): boolean
 	local lift = Vector3.new(0, 2.5, 0)
 	return S.Map:Sees(from + lift, to + lift)
@@ -6368,18 +7011,123 @@ local function plan(to: Vector3)
 end
 
 local function prowl()
+	local time = now()
 	Listener.State = "Prowl"
 	target, lure = nil, nil
-	plan(S.Map.Nav:RandomPoint(rng))
+	local place = S.Director:Where() or (if rng:NextNumber() < CURIOUS then haunt(time) else nil)
+	prey = nil
+	soft = place ~= nil and not enraged and rng:NextNumber() < 0.4
+	clickAt = time + rng:NextNumber(2.5, 5)
+	plan(place or S.Map.Nav:RandomPoint(rng))
+end
+
+local function halt()
+	Listener.Stance = Config.Stance.Still
+	sweep = if rng:NextNumber() < 0.5 then -1 else 1
+	path = {}
+	pathIndex = 1
 end
 
 local function linger(time: number, seconds: number)
 	Listener.State = "Linger"
-	Listener.Stance = Config.Stance.Still
 	lingerUntil = time + if enraged then seconds * 0.4 else seconds
-	sweep = if rng:NextNumber() < 0.5 then -1 else 1
-	path = {}
-	pathIndex = 1
+	halt()
+end
+
+-- It stands where the noise was, and now it is the one keeping quiet enough to hear you.
+local function listen(time: number, seconds: number)
+	Listener.State = "Listen"
+	listenUntil = time + seconds
+	clickAt = time + SETTLE
+	halt()
+	tell("Turn", Config.Listener.TurnRadius)
+end
+
+-- Another place to look, near where the noise was.
+local function search()
+	local from = feet()
+	local best, bestScore
+	for _, node in S.Map.Nav.nodes do
+		local away = (node - searchAround).Magnitude
+		if away < 30 and math.abs(node.Y - searchAround.Y) < 4 and (node - from).Magnitude > 8 then
+			local score = rng:NextNumber(0, 24) - away * 0.5
+			if not best or score > bestScore then
+				best, bestScore = node, score
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	Listener.State = "Search"
+	soft = false
+	plan(best)
+	return true
+end
+
+-- It would rather you came to it.
+local function lurk(time: number): boolean
+	local from = feet()
+	local best, bestScore
+	for _, door in doorways() do
+		local away = (door.pos - from).Magnitude
+		if away > 6 and away < 42 and math.abs(door.pos.Y - from.Y) < 4 then
+			local score = rng:NextNumber(0, 20) - away * 0.3
+			if not best or score > bestScore then
+				best, bestScore = door, score
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	Listener.State = "Lurk"
+	soft = true
+	waitUntil = 0 -- set on arrival
+	searchAround = best.towards
+	plan(best.pos)
+	return true
+end
+
+local function approach(hide)
+	Listener.State = "Check"
+	cupboard, checkUntil = hide, 0
+	soft = false
+	plan(hide.front)
+end
+
+-- Goes to look into a cupboard near where the noise was. Any cupboard: it does not know who is in it, and neither do you.
+local function visit(time: number): boolean
+	local best, nearest
+	for _, hide in S.Map.Data.hides or {} do
+		local away = (hide.pos - searchAround).Magnitude
+		if away < Config.Listener.CheckNear and math.abs(hide.pos.Y - feet().Y) < 4 and time - (looked[hide] or -math.huge) > 40 then
+			if not nearest or away < nearest then
+				best, nearest = hide, away
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	approach(best)
+	return true
+end
+
+local function giveUp(time: number)
+	if rng:NextNumber() < Config.Listener.CheckChance and visit(time) then
+		return
+	end
+	if searches > 0 then
+		searches -= 1
+		if search() then
+			return
+		end
+	end
+	if rng:NextNumber() < 0.45 and lurk(time) then
+		return
+	end
+	prowl()
 end
 
 -- Whatever was here has been dealt with, and so has everything it heard before setting off.
@@ -6393,23 +7141,141 @@ local function forget(before: number, around: Vector3)
 end
 
 local function hunt(noise, time: number)
-	local lockedOn = target == nil
+	local lockedOn = Listener.State ~= "Hunt"
 	target, lure = noise, noise
 	plannedAt = time
 	Listener.State = "Hunt"
+	soft = false
 	plan(noise.pos)
-	if lockedOn then
-		scream(time)
+	if noise.radius >= LOUD and time - noise.time <= FRESH and (noise.pos - feet()).Magnitude <= Config.Listener.RageRange then
+		rushUntil = time + RUSH
+		if lockedOn then
+			scream(time)
+		end
 	end
+end
+
+-- The first thing it does about a noise is nothing at all.
+local function notice(noise, time: number)
+	remember(noise.pos, noise.radius, time)
+	if Listener.State == "Heard" then
+		target, lure = noise, noise
+	elseif enraged or Listener.State == "Hunt" then
+		hunt(noise, time)
+	else
+		target, lure = noise, noise
+		plannedAt = time
+		Listener.State = "Heard"
+		pauseUntil = time + between(Config.Listener.Pause)
+		halt()
+		if noise.trick then
+			tell("Turn", Config.Listener.TurnRadius) -- the head goes round, away from the glass
+		end
+	end
+end
+
+local function spare(actor, time: number)
+	local first, more, most = table.unpack(Config.Listener.Spared)
+	spared[actor] = time + math.min(most, first + more * math.max(0, (met[actor] or 0) - 1))
+end
+
+local function follow(noise, time: number)
+	prey = noise.maker
+	target, lure = nil, noise
+	table.clear(noises)
+	Listener.State = "Follow"
+	soft = false
+	followed[prey] = (followed[prey] or 0) + 1
+	preyAt, preyPos = time, if noise.hide then noise.hide.pos else noise.pos
+	followUntil = time + between(Config.Listener.FollowTime)
+	plannedAt = 0
+	breathAt = time + 2
+	path, pathIndex = {}, 1
+end
+
+-- Somebody walking gets company. Somebody running gets chased.
+local function worthFollowing(noise): boolean
+	local maker = noise.maker
+	if not maker or maker.state ~= "Alive" or noise.kind ~= Config.Noise.Step or noise.radius >= QUIET_ENOUGH then
+		return false
+	end
+	local away = (noise.pos - feet()).Magnitude
+	return away > 7 and away < Config.Listener.Focus and rng:NextNumber() < 0.9 / (1 + 0.5 * (followed[maker] or 0))
+end
+
+-- How long somebody has to stop moving. The order to stop has to reach them and the news that they did has to come back.
+function Listener:Grace(actor): number
+	local lag = 0
+	if actor.player then
+		local ok, ping = pcall(function()
+			return actor.player:GetNetworkPing()
+		end)
+		lag = if ok and type(ping) == "number" and ping == ping then math.clamp(ping, 0, Config.Listener.MaxLag) else 0
+	end
+	return Config.Listener.LoomGrace + lag
+end
+
+local function loom(actor, time: number)
+	prey = actor
+	target, meddler = nil, nil
+	table.clear(noises)
+	Listener.State = "Loom"
+	met[actor] = (met[actor] or 0) + 1
+	loomFrom = time + Listener:Grace(actor)
+	loomUntil = loomFrom + between(Config.Listener.LoomTime)
+	breathAt = loomFrom
+	halt()
+	local offset = actor.pos - Listener.Pos
+	if Vector3.new(offset.X, 0, offset.Z).Magnitude > 0.2 then
+		Listener.Yaw = math.atan2(-offset.X, -offset.Z) % (2 * math.pi)
+	end
+	tell("Loom", Config.Listener.LoomRadius)
+end
+
+-- Standing in front of a cupboard, in no hurry at all.
+local function look(hide, time: number)
+	Listener.State = "Check"
+	cupboard, looked[hide] = hide, time
+	checkUntil = time + between(Config.Listener.CheckTime)
+	scratchAt, breathAt, peekAt = time + 0.5, time + 1.9, checkUntil - 1.4
+	halt()
+end
+
+-- Nobody within a few steps of a broken bottle: it has been had.
+local function arrive(time: number)
+	local noise = target
+	target = nil
+	forget(noise.time, noise.pos)
+	if noise.kind == Config.Noise.Bottle and not noise.trick then
+		local somebody = false
+		for _, actor in S.Actors:Alive() do
+			somebody = somebody or (actor.pos - Listener.Pos).Magnitude < 12
+		end
+		if not somebody then
+			fooled += 1
+		end
+	end
+	if enraged then
+		linger(time, Config.Listener.LingerTime)
+		return
+	end
+	if noise.hide then
+		known[noise.hide] = (known[noise.hide] or 0) + 1
+		searches = 0
+		look(noise.hide, time)
+		return
+	end
+	searchAround = noise.pos
+	searches = rng:NextInteger(Config.Listener.Searches[1], Config.Listener.Searches[2])
+	listen(time, Config.Listener.ListenTime)
 end
 
 local function speedNow(time: number): number
 	local speed = Config.Listener.Prowl
 	if Listener.State == "Hunt" then
-		speed = Config.Listener.Hunt
-		if target and time - target.time <= FRESH and (target.pos - feet()).Magnitude <= Config.Listener.RageRange then
-			speed = Config.Listener.Rage
-		end
+		speed = if time < rushUntil then Config.Listener.Rage elseif target and (target.radius < LOUD or (target.pos - feet()).Magnitude > Config.Listener.Far) then Config.Listener.Prowl else Config.Listener.Hunt
+	elseif Listener.State ~= "Prowl" then
+		speed = Config.Listener.Search
 	end
 	if enraged then
 		speed = math.max(speed, Config.Listener.Hunt) * ENRAGED
@@ -6462,7 +7328,7 @@ local function walk(speed: number, dt: number): boolean
 			S.Noise:Emit({
 				kind = Config.Noise.ListenerStep,
 				pos = feet(),
-				radius = Config.Listener.StepRadius,
+				radius = if soft then Config.Listener.SoftStep elseif Listener.State == "Follow" then Config.Listener.FollowStep else Config.Listener.StepRadius,
 				colour = Palette.ListenerIndex,
 				yaw = Listener.Yaw,
 				stance = Listener.Stance,
@@ -6473,19 +7339,197 @@ local function walk(speed: number, dt: number): boolean
 	return pathIndex > #path
 end
 
+-- Passing a row of lockers, it lets its nails run along them.
+local function trail(time: number)
+	if soft or time < dragAt then
+		return
+	end
+	dragAt = time + 0.3
+	local right = Vector3.new(math.cos(Listener.Yaw), 0, -math.sin(Listener.Yaw)) * ALONG
+	for _, side in { right, -right } do
+		local hit = S.Map:Cast(Listener.Pos, side)
+		if hit and hit.Instance:GetAttribute("Surface") == "Metal" then
+			dragAt = time + rng:NextNumber(1.5, 2)
+			tell("Drag", Config.Listener.DragRadius)
+			return
+		end
+	end
+end
+
+-- In a cupboard, not moving, and quiet for a moment: there is nobody there. In overtime there is.
+function Listener:Hidden(actor, time: number): boolean
+	return actor.stance == Config.Stance.Still
+		and time - (loudAt[actor] or -math.huge) >= GIVEN_AWAY
+		and S.Map:HideAt(actor.pos - ROOT) ~= nil
+end
+
+-- It takes whoever it can still hear. Somebody who has frozen it has to walk into.
+function Listener:Reach(actor, time: number): number
+	if time < (spared[actor] or 0) and not enraged then
+		return 0
+	elseif Listener.State == "Feed" then
+		return Config.Listener.StillReach
+	elseif not enraged and Listener:Hidden(actor, time) then
+		return 0
+	elseif enraged or actor.stance ~= Config.Stance.Still or time - (loudAt[actor] or -math.huge) < GIVEN_AWAY then
+		return Config.Listener.Radius
+	end
+	return Config.Listener.StillReach
+end
+
+local function face(pos: Vector3, dt: number)
+	local offset = pos - feet()
+	if Vector3.new(offset.X, 0, offset.Z).Magnitude > 0.5 then
+		turnTowards(math.atan2(-offset.X, -offset.Z), dt)
+	end
+end
+
+local function take(actor, time: number): boolean
+	local credit = lure and lure.credit
+	if not S.Combat:Eliminate(actor, nil, "Listener") then
+		return false
+	end
+	if credit and credit ~= actor then
+		credit.stats.luredElims += 1
+	end
+	target, prey = nil, nil
+	table.clear(noises) -- the scream it just caused is not news, and nothing before it matters now
+	if enraged then
+		linger(time, Config.Listener.LingerTime)
+	else
+		Listener.State = "Feed"
+		waitUntil = time + between(Config.Listener.Feed)
+		breathAt = time + 2.5
+		halt()
+	end
+	return true
+end
+
+-- Reaching somebody is not the end of them. Not the first time, and never if they stand still.
 local function touch(time: number)
-	for _, actor in S.Actors:Alive() do
-		if (actor.pos - Listener.Pos).Magnitude <= Config.Listener.Radius and S.Map:SeesBody(Listener.Pos, actor.pos) then
-			local credit = lure and lure.credit
-			if S.Combat:Eliminate(actor, nil, "Listener") then
-				if credit and credit ~= actor then
-					credit.stats.luredElims += 1
-				end
-				target = nil
-				forget(-math.huge, feet()) -- the scream it just caused is not news
-				linger(time, Config.Listener.LingerTime)
-				return
+	if Listener.State == "Loom" then
+		return
+	end
+	-- The nearest, not whoever happens to be first on the list.
+	local actor, nearest
+	for _, other in S.Actors:Alive() do
+		local away = (other.pos - Listener.Pos).Magnitude
+		if (not nearest or away < nearest) and away <= Listener:Reach(other, time) and S.Map:SeesBody(Listener.Pos, other.pos) then
+			actor, nearest = other, away
+		end
+	end
+	if not actor then
+		return
+	end
+	local merciful = (met[actor] or 0) < Config.Listener.Mercy or actor.stance == Config.Stance.Still or (actor.isBot and S.Director:Ahead())
+	if not enraged and merciful then
+		loom(actor, time)
+	else
+		take(actor, time)
+	end
+end
+
+local function standOver(time: number, dt: number)
+	if meddler then
+		local other = meddler
+		meddler = nil
+		if other.state == "Alive" then
+			if prey and prey.state == "Alive" then
+				spare(prey, time)
 			end
+			lure = nil
+			loom(other, time)
+			return
+		end
+	end
+	if not prey or prey.state ~= "Alive" then
+		prowl()
+		return
+	end
+	face(prey.pos - ROOT, dt)
+	if time >= breathAt then
+		breathAt = time + 1.5
+		tell("Breath", Config.Listener.LoomRadius)
+	end
+	if time >= loomFrom and (prey.stance ~= Config.Stance.Still or (loudAt[prey] or -math.huge) > loomFrom) then
+		if not (prey.isBot and S.Director:Ahead()) and take(prey, time) then
+			return
+		end
+	end
+	if time >= loomUntil then
+		spare(prey, time)
+		prowl()
+	end
+end
+
+local function lookInto(time: number, dt: number)
+	face(cupboard.pos, dt)
+	if time >= scratchAt then
+		scratchAt = math.huge
+		tell("Drag", Config.Listener.DragRadius)
+	elseif time >= peekAt then
+		peekAt = math.huge
+		if (known[cupboard] or 0) > Config.Listener.Trust then
+			-- It has heard somebody in here once too often.
+			for _, actor in S.Actors:Alive() do
+				if S.Map:HideAt(actor.pos - ROOT) == cupboard then
+					known[cupboard] = 0
+					loom(actor, time)
+					return
+				end
+			end
+		end
+		tell("Click", Config.Listener.ClickRadius)
+	elseif time >= breathAt then
+		breathAt = time + 1.8
+		tell("Breath", Config.Listener.BreathRadius)
+	end
+	if time >= checkUntil then
+		giveUp(time)
+	end
+end
+
+-- Two sets of footsteps that are nearly one.
+local function trailPrey(time: number, dt: number)
+	if not prey or prey.state ~= "Alive" then
+		prowl()
+		return
+	end
+	local away = (preyPos - feet()).Magnitude
+	if time - preyAt > Config.Listener.Loses then
+		searchAround, searches = preyPos, 1
+		local hide = S.Map:HideAt(preyPos)
+		if hide then
+			-- The steps went in there and did not come out.
+			known[hide] = (known[hide] or 0) + 1
+			approach(hide)
+			return
+		end
+		listen(time, Config.Listener.ListenTime)
+	elseif time >= followUntil and time - preyAt < 1 then
+		if (followed[prey] or 0) > 1 and S.Director.Mood ~= "Calm" then
+			hunt({ pos = preyPos, radius = LOUD, time = time, credit = prey, maker = prey, kind = Config.Noise.Step }, time)
+		else
+			-- And then there is only one set again.
+			spare(prey, time)
+			if not lurk(time) then
+				prowl()
+			end
+		end
+	elseif time - preyAt < ONE_TOO_MANY and away > Config.Listener.Gap then
+		if time - plannedAt > 0.4 then
+			plannedAt = time
+			plan(preyPos)
+		end
+		walk(if away > Config.Listener.Gap + 7 then Config.Listener.Hunt else 10, dt)
+	else
+		if Listener.Stance ~= Config.Stance.Still then
+			halt()
+		end
+		face(preyPos, dt * 0.6)
+		if time - preyAt > 1.4 and time >= breathAt then
+			breathAt = time + 2.4
+			tell("Breath", Config.Listener.BreathRadius)
 		end
 	end
 end
@@ -6494,6 +7538,16 @@ local function wake(time: number)
 	scream(time, true)
 	table.clear(noises) -- it was asleep: only what happens from now on counts
 	prowl()
+end
+
+-- Who it is after, if it is after somebody. For the director and for tests.
+function Listener:Subject()
+	if Listener.State == "Loom" or Listener.State == "Follow" then
+		return prey
+	elseif Listener.State == "Heard" or Listener.State == "Hunt" then
+		return target and target.maker
+	end
+	return nil
 end
 
 function Listener:Begin()
@@ -6507,6 +7561,13 @@ function Listener:Begin()
 	path, pathIndex = {}, 1
 	stride = 0
 	enraged = false
+	fooled, searches, soft = 0, 0, false
+	haunts, loudAt = {}, {}
+	met, followed, spared, prey, meddler = {}, {}, {}, nil, nil
+	pauseUntil, listenUntil, waitUntil, rushUntil = 0, 0, 0, 0
+	cupboard, checkUntil = nil, 0
+	known, looked = {}, {}
+	clickAt, dragAt, breathAt = 0, 0, 0
 	wakeAt = time + Config.Listener.SleepTime * S.Rules.Current.listenerSleep
 	snoreAt = time + 1
 	screamAt = 0
@@ -6517,6 +7578,8 @@ function Listener:End()
 	Listener.Stance = Config.Stance.Still
 	noises = {}
 	target, lure = nil, nil
+	loudAt, haunts = {}, {}
+	met, followed, spared, prey, meddler = {}, {}, {}, nil, nil
 	enraged = false
 end
 
@@ -6531,6 +7594,9 @@ function Listener:Enrage()
 		wake(time)
 	else
 		scream(time, true)
+		if Listener.State ~= "Hunt" then
+			prowl() -- no more standing about
+		end
 	end
 end
 
@@ -6543,6 +7609,55 @@ local function nearestLiving()
 		end
 	end
 	return nearest
+end
+
+-- Every state in which it is on its feet and going somewhere.
+local function go(time: number, dt: number)
+	if enraged and not target and time - plannedAt >= 1 then
+		plannedAt = time
+		local prey = nearestLiving()
+		if prey then
+			plan(prey.pos - ROOT)
+		end
+	end
+	local ended = walk(speedNow(time), dt)
+	if Listener.State == "Hunt" then
+		if ended or (target.pos - feet()).Magnitude < ARRIVE then
+			arrive(time)
+			return
+		end
+	else
+		trail(time)
+		if Listener.State == "Prowl" and not soft and time >= clickAt then
+			clickAt = time + rng:NextNumber(4, 7)
+			tell("Click", Config.Listener.ClickRadius)
+		end
+		if ended then
+			if Listener.State == "Search" then
+				listen(time, Config.Listener.ListenTime * 0.55)
+			elseif Listener.State == "Check" then
+				if (cupboard.front - feet()).Magnitude < 3 then
+					look(cupboard, time)
+				else
+					prowl()
+				end
+			elseif Listener.State == "Lurk" then
+				waitUntil = time + between(Config.Listener.WaitTime)
+				breathAt = time + 1.5
+				halt()
+			else
+				linger(time, PROWL_PAUSE)
+			end
+			return
+		end
+	end
+
+	if (Listener.Pos - stuckPos).Magnitude > STUCK_MOVE then
+		stuckPos, stuckAt = Listener.Pos, time
+	elseif time - stuckAt > STUCK_AFTER then
+		forget(time, feet())
+		prowl()
+	end
 end
 
 function Listener:Step(dt: number)
@@ -6572,40 +7687,50 @@ function Listener:Step(dt: number)
 	local best, score = Listener:Best(time)
 	if best and best ~= target and (not target or time - plannedAt >= REPLAN_EVERY) then
 		if not target or score > math.max(0, Listener:Score(target, time)) * BETTER then
-			hunt(best, time)
+			notice(best, time)
 		end
 	end
 
-	if Listener.State == "Linger" then
+	local state = Listener.State
+	if state == "Linger" then
 		turnTowards(Listener.Yaw + sweep * 1.4, dt * 0.35)
 		if time >= lingerUntil then
 			prowl()
 		end
-	else
-		if enraged and not target and time - plannedAt >= 1 then
-			plannedAt = time
-			local prey = nearestLiving()
-			if prey then
-				plan(prey.pos - ROOT)
+	elseif state == "Heard" then
+		face(target.pos, dt * 0.5)
+		if time >= pauseUntil then
+			if worthFollowing(target) then
+				follow(target, time)
+			else
+				hunt(target, time)
 			end
 		end
-		local ended = walk(speedNow(time), dt)
-		if Listener.State == "Hunt" then
-			if ended or (target.pos - feet()).Magnitude < ARRIVE then
-				forget(target.time, target.pos)
-				target = nil
-				linger(time, Config.Listener.LingerTime)
-			end
-		elseif ended then
-			linger(time, PROWL_PAUSE)
+	elseif state == "Check" and checkUntil > 0 then
+		lookInto(time, dt)
+	elseif state == "Follow" then
+		trailPrey(time, dt)
+	elseif state == "Loom" then
+		standOver(time, dt)
+	elseif state == "Listen" then
+		turnTowards(Listener.Yaw + sweep * 1.4, dt * 0.2)
+		click(time)
+		if time >= listenUntil then
+			giveUp(time)
 		end
-
-		if (Listener.Pos - stuckPos).Magnitude > STUCK_MOVE then
-			stuckPos, stuckAt = Listener.Pos, time
-		elseif time - stuckAt > STUCK_AFTER and Listener.State ~= "Linger" then
-			forget(time, feet())
+	elseif state == "Feed" or (state == "Lurk" and waitUntil > 0) then
+		if state == "Lurk" then
+			face(searchAround, dt * 0.4)
+		end
+		if time >= breathAt then
+			breathAt = time + between(Config.Listener.BreathEvery)
+			tell("Breath", Config.Listener.BreathRadius)
+		end
+		if time >= waitUntil then
 			prowl()
 		end
+	else
+		go(time, dt)
 	end
 
 	touch(time)
@@ -6621,6 +7746,7 @@ return Listener
 						<ProtectedString name="Source"><![CDATA[--!nonstrict
 -- The one arena: its data, its waypoint graph and every ray that is cast against it.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
 local MapKit = require(Shared.MapKit)
 local Nav = require(Shared.Nav)
 
@@ -6674,6 +7800,17 @@ end
 -- `feet` is floor level, not the root centre.
 function Map:FloorAt(feet: Vector3): number?
 	return MapKit.FloorAt(Map.Data, feet)
+end
+
+-- The cupboard somebody with their feet here is standing in, or nil.
+function Map:HideAt(feet: Vector3)
+	for _, hide in Map.Data.hides or {} do
+		local offset = feet - hide.pos
+		if math.abs(offset.Y) < 3 and Vector3.new(offset.X, 0, offset.Z).Magnitude < Config.Body.HideReach then
+			return hide
+		end
+	end
+	return nil
 end
 
 function Map:InBounds(pos: Vector3): boolean
@@ -7077,7 +8214,9 @@ end
 		actor?      the body that made it. Its client gets w = true, and a waiting Mimic is spent
 		owner?      who is responsible without being the source (decoys, tripped hazards). Server only
 		yaw?, stance?
-		surface?    sent as `f`: floor surface, hazard kind or item name
+		surface?    sent as `f`: floor surface, hazard kind, item name or what the Listener is doing
+		from?       server only: where a bottle was thrown from. The Listener learns to care
+		tell?       server only: a sound the Listener made that is not a step
 		echoes?     sent to spec.actor and nobody else
 		silentTo?   an actor who should not get this event
 		only?       private: one actor hears it, and neither the Listener nor bots notice
@@ -7328,7 +8467,7 @@ function Replay:Start()
 		if spec.kind == Config.Noise.Strike and spec.actor then
 			strikes[spec.actor.id] = at
 		end
-		if spec.kind ~= Config.Noise.Hum then
+		if spec.kind ~= Config.Noise.Hum and not spec.tell and spec.surface ~= "Door" then -- a clip does not say which hazard it was
 			table.insert(noises, {
 				t = at,
 				k = spec.kind,
@@ -7372,12 +8511,12 @@ function Replay:Begin()
 	people[Codec.ListenerId] = { id = Codec.ListenerId, name = "The Listener", colour = Palette.ListenerIndex }
 end
 
-local LISTENER_STANCE = {
-	Asleep = Config.Stance.Still,
-	Linger = Config.Stance.Still,
-	Prowl = Config.Stance.Walk,
-	Hunt = Config.Stance.Sprint,
-}
+-- Somebody who took a bot's place after the start.
+function Replay:Join(actor)
+	if running then
+		people[actor.id] = { id = actor.id, name = actor.name, colour = actor.colour }
+	end
+end
 
 local function record(at: number, alive)
 	local entries = {}
@@ -7385,8 +8524,8 @@ local function record(at: number, alive)
 		table.insert(entries, { id = actor.id, pos = roundVector(actor.pos), yaw = round(actor.yaw), stance = actor.stance })
 	end
 	local listener = S.Listener
-	local stance = LISTENER_STANCE[listener.State]
-	if listener.Pos and stance then
+	local stance = listener.Stance or Config.Stance.Still
+	if listener.Pos and listener.State ~= "Gone" then
 		listenerPose = { id = Codec.ListenerId, pos = roundVector(listener.Pos), yaw = round(listener.Yaw or 0), stance = stance }
 	end
 	-- Once it is sent away it keeps standing where it was, so it does not blink out of its own kill.
@@ -7600,7 +8739,7 @@ function Rewards.Metrics(actor, context)
 		lured = stats.luredElims or 0,
 		nearMiss = flag(closest ~= nil and closest <= 6),
 		silence = flag(context.silenceAt ~= nil and (won or ended > context.silenceAt)),
-		seconds = math.max(0, math.floor(ended - context.startedAt)),
+		seconds = math.max(0, math.floor(ended - math.max(context.startedAt, actor.spawnedAt or 0))), -- not from the start, for somebody who came in late
 		fakes = S.Ghosts:FakesUsed(actor),
 		predicted = flag(S.Ghosts.Results[actor] == true),
 	}
@@ -7952,6 +9091,7 @@ local cast = {} -- actors in this round, in roster order
 local fallen = {} -- the same actors, in the order they went out
 local out = {} -- [actor] = true
 local diedAt = {} -- [actor] = server time
+local spent = {} -- [userId] = true: has had their life this round, so coming back is not another one
 local deserted = {} -- [actor] = true: left for the tutorial, so no pay
 local closing -- { at, winner, overtime } while the last elimination rings out
 local dirty = false
@@ -8183,12 +9323,55 @@ local function placeGhost(actor)
 	S.Actors:Place(actor, CFrame.new(centre), "Ghost")
 end
 
+-- The free spawn furthest from everybody alive and from the Listener.
+local function quietSpawn(): CFrame
+	local best, bestDistance = S.Map.Data.spawns[1], -1
+	for _, spawn in S.Map.Data.spawns do
+		local nearest = if S.Listener.Pos then (S.Listener.Pos - spawn.Position).Magnitude else math.huge
+		for _, actor in S.Actors:Alive() do
+			nearest = math.min(nearest, (actor.pos - spawn.Position).Magnitude)
+		end
+		if nearest > bestDistance then
+			best, bestDistance = spawn, nearest
+		end
+	end
+	return best
+end
+
+-- With rounds this long, a stranger who arrives a minute in would watch for four. A bot gives up its place instead.
+local function takeSeat(actor): boolean
+	local open = Round.Phase == "Drop" or (Round.Phase == "Hunt" and now() - Round.StartedAt < Config.Players.LateJoin)
+	if not open or closing or spent[actor.userId] or table.find(cast, actor) then
+		return false
+	end
+	local seat
+	for index, other in cast do
+		-- The least involved one: nobody should lose a bot they were fighting to a stranger.
+		if other.isBot and not out[other] and (not seat or other.elims < cast[seat].elims) then
+			seat = index
+		end
+	end
+	if not seat then
+		return false
+	end
+	local bot = cast[seat]
+	cast[seat] = actor
+	deserted[actor] = nil
+	call("Actors", "SetState", bot, "Ghost")
+	call("Actors", "Remove", bot)
+	call("Actors", "ResetForRound", actor)
+	call("Actors", "Place", actor, quietSpawn(), "Alive")
+	call("Replay", "Join", actor)
+	return true
+end
+
 local function toDrop()
 	table.clear(cast)
 	table.clear(fallen)
 	table.clear(out)
 	table.clear(diedAt)
 	table.clear(deserted)
+	table.clear(spent)
 	closing = nil
 	Round.Number += 1
 	Round.SilenceAt = nil
@@ -8220,6 +9403,7 @@ local function toHunt()
 	call("Items", "Begin")
 	call("Hazards", "Begin")
 	call("Listener", "Begin")
+	call("Director", "Begin")
 	call("Replay", "Begin")
 	call("Bots", "Begin")
 	Round.Started:Fire()
@@ -8242,6 +9426,7 @@ end
 local function stopArena()
 	call("Zone", "End")
 	call("Listener", "End")
+	call("Director", "End")
 	call("Hazards", "End")
 	call("Items", "End")
 	call("Bots", "End")
@@ -8253,6 +9438,9 @@ local function fall(actor)
 	end
 	out[actor] = true
 	diedAt[actor] = now()
+	if actor.player then
+		spent[actor.userId] = true
+	end
 	table.insert(fallen, actor)
 	actor.placement = #cast - #fallen + 1
 	Round:Touch()
@@ -8445,6 +9633,10 @@ end
 
 -- Puts a player who has just become available where the round can use them.
 function Round:Admit(actor)
+	if takeSeat(actor) then
+		Round:Touch()
+		return
+	end
 	if Round.Phase == "Drop" or Round.Live then
 		placeGhost(actor)
 		if S.Zone.State then
@@ -10014,26 +11206,46 @@ return Sand
 --[[
 	Every sound in the game. Until somebody uploads the recordings in assets/audio, each one is layered out of sounds that
 	ship with the engine: pitched, cut short, filtered and sent through a room.
+
+	What this file adds to a plain sound: it rings in the room it was made in and comes through the door it came through
+	(World/Acoustics), the player has a body that breathes, the building settles, and sometimes everything stops.
 ]]
 local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
+local MapKit = require(Shared.MapKit)
+local Modifiers = require(Shared.Modifiers)
+local Signal = require(Shared.Signal)
+local Acoustics = require(script.Parent.Parent.World.Acoustics)
 local Quality = require(script.Parent.Parent.World.Quality)
 
-local Audio = {}
+local Audio = {
+	Hush = 0, -- 0 to 1: how completely the background has dropped out
+	Murmured = Signal.new(), -- (name, position?) the building or your own body made a sound nobody else gets
+	Lies = 0, -- steps this round that nobody took
+}
 
 -- Paste asset ids here after uploading assets/audio. 0 keeps the layered version.
 Audio.Uploaded = {
 	drone = 0, heartbeat = 0, clap = 0, step_tile = 0, step_carpet = 0, step_metal = 0, step_glass = 0, step_water = 0,
 	step_wood = 0, bottle = 0, scream = 0, bell = 0, piano = 0, cymbal = 0, drum = 0, hum = 0, strike = 0, elim = 0,
 	ui_tick = 0, ui_confirm = 0, sting_win = 0, sting_lose = 0, breath = 0, snore = 0, flare = 0,
+	click = 0, listener_step = 0, drag = 0, turn = 0, pipe = 0, settle = 0, far_door = 0, locker = 0, drip = 0,
+	cloth = 0, scuff = 0, pant = 0, loom = 0, rain = 0, thunder = 0, hinge = 0, chain = 0,
 }
+-- Recordings that hold several takes, one every TAKE seconds, so that no two steps in a row are the same step.
+Audio.Takes = {
+	step_tile = 4, step_carpet = 4, step_metal = 4, step_glass = 4, step_water = 4, step_wood = 4,
+	listener_step = 4, click = 4, hinge = 3, drip = 3, cloth = 4, scuff = 3, pant = 4,
+}
+local TAKE = 1.25
 
 --[[
 	Layers: { file, speed, volume, cut = seconds until it is stopped, at = seconds until it starts, low, mid, high = decibels }.
-	room: which group it plays through. gain: overall loudness. upload: key in Audio.Uploaded when it differs from the name.
+	room: "Monster" for the Listener's own voice, "Hall" for sounds that are not in the world but should still ring. Whatever
+	has a place rings in the room it is in. gain: overall loudness. upload: key in Audio.Uploaded when it differs from the name.
 ]]
 local STEP, LAND, SNAP = "action_footsteps_plastic.mp3", "action_jump_land.mp3", "snap.mp3"
 local PING, THUD, CLICK, SWITCH = "electronicpingshort.wav", "collide.wav", "clickfast.wav", "switch.wav"
@@ -10043,27 +11255,48 @@ local RASP = "unsheath.wav"
 Audio.Sounds = {
 	step_tile = { { STEP, 1.12, 0.7, cut = 0.2 }, { CLICK, 0.7, 0.1, high = -8 } },
 	step_carpet = { { LAND, 0.8, 0.4, cut = 0.22, mid = -8, high = -30 } },
-	step_metal = { { STEP, 1.4, 0.5, cut = 0.18 }, { THUD, 1.7, 0.4, low = -14, high = 4 }, { PING, 0.62, 0.07, low = -20 }, room = "Pipe" },
+	step_metal = { { STEP, 1.4, 0.5, cut = 0.18 }, { THUD, 1.7, 0.4, low = -14, high = 4 }, { PING, 0.62, 0.07, low = -20 } },
 	step_glass = { { SNAP, 1.9, 0.34, high = 4 }, { SWITCH, 2.3, 0.3, at = 0.03, high = 5 }, { CLICK, 1.5, 0.25, at = 0.07 } },
 	step_water = { { WATER, 1.6, 0.4, cut = 0.4 }, { "action_swim.mp3", 1.5, 0.22, cut = 0.3, at = 0.04 } },
 	step_wood = { { STEP, 0.78, 0.75, cut = 0.24, low = 4, high = -6 }, { "Kerplunk.wav", 0.7, 0.12, high = -12 } },
-	clap = { { SNAP, 0.86, 1 }, { "flashbulb.wav", 1.5, 0.35, low = -10 }, { "hit.wav", 1.3, 0.3, high = -4 }, room = "Hall" },
-	bottle = { { SNAP, 1.6, 0.9, high = 4 }, { THUD, 2.4, 0.4, low = -20 }, { SWITCH, 2.1, 0.45, at = 0.05, high = 6 }, { CLICK, 1.7, 0.4, at = 0.12 }, { CLICK, 2.2, 0.3, at = 0.21 }, room = "Hall" },
+	clap = { { SNAP, 0.86, 1 }, { "flashbulb.wav", 1.5, 0.35, low = -10 }, { "hit.wav", 1.3, 0.3, high = -4 } },
+	bottle = { { SNAP, 1.6, 0.9, high = 4 }, { THUD, 2.4, 0.4, low = -20 }, { SWITCH, 2.1, 0.45, at = 0.05, high = 6 }, { CLICK, 1.7, 0.4, at = 0.12 }, { CLICK, 2.2, 0.3, at = 0.21 } },
 	strike = { { "swordslash.wav", 0.8, 0.7 }, { "swordlunge.wav", 1.15, 0.35, high = -6 } },
-	elim = { { "splat.wav", 0.6, 0.7, high = -8 }, { BASS, 0.7, 0.9, high = -20 }, { "Rocket shot.wav", 0.5, 0.35, high = -24 }, room = "Hall" },
+	elim = { { "splat.wav", 0.6, 0.7, high = -8 }, { BASS, 0.7, 0.9, high = -20 }, { "Rocket shot.wav", 0.5, 0.35, high = -24 } },
 	scream = { { GHOST, 1.7, 1, low = -10 }, { GROAN, 0.42, 0.9 }, { THUNDER, 1.1, 0.5, high = -10 }, room = "Monster", gain = 1.3 },
 	listener_step = { { THUD, 0.36, 0.9, low = 6, high = -20 }, { LAND, 0.5, 0.6, high = -14 }, { RASP, 0.42, 0.12, at = 0.08, low = -20 }, room = "Monster" },
 	snore = { { GROAN, 0.3, 0.5, low = 4, high = -24 }, room = "Monster" },
-	flare = { { "victory.wav", 0.42, 0.6, cut = 1.6 }, { "Rocket shot.wav", 0.75, 0.6 }, { THUNDER, 1.5, 0.3 }, room = "Hall", gain = 1.2 },
+	flare = { { "victory.wav", 0.42, 0.6, cut = 1.6 }, { "Rocket shot.wav", 0.75, 0.6 }, { THUNDER, 1.5, 0.3 }, gain = 1.2 },
 	heartbeat = { { THUD, 0.42, 0.9, low = 8, mid = -18, high = -60 }, { THUD, 0.36, 0.6, at = 0.2, low = 8, mid = -18, high = -60 } },
-	bell = { { PING, 0.5, 0.7 }, { PING, 0.756, 0.4 }, { PING, 1.19, 0.2, at = 0.01 }, room = "Pipe" },
-	piano = { { PING, 0.42, 0.5, high = -12 }, { PING, 0.445, 0.45, at = 0.03, high = -12 }, { PING, 0.63, 0.35, at = 0.05, high = -12 }, { BASS, 1.4, 0.5 }, room = "Hall" },
-	cymbal = { { RASP, 0.8, 0.7, low = -20, high = 6 }, { "flashbulb.wav", 0.6, 0.5, low = -20 }, room = "Pipe" },
-	drum = { { BASS, 0.6, 1, high = -20 }, { THUD, 0.6, 0.6, high = -10 }, room = "Hall" },
-	locker = { { THUD, 0.8, 0.7 }, { THUD, 1.45, 0.4, at = 0.09, low = -10 }, { RASP, 0.6, 0.15, at = 0.05 }, room = "Pipe" },
-	drip = { { WATER, 2.4, 0.3, cut = 0.2 }, { PING, 2.1, 0.06, at = 0.04 }, room = "Pipe" },
+	bell = { { PING, 0.5, 0.7 }, { PING, 0.756, 0.4 }, { PING, 1.19, 0.2, at = 0.01 } },
+	piano = { { PING, 0.42, 0.5, high = -12 }, { PING, 0.445, 0.45, at = 0.03, high = -12 }, { PING, 0.63, 0.35, at = 0.05, high = -12 }, { BASS, 1.4, 0.5 } },
+	cymbal = { { RASP, 0.8, 0.7, low = -20, high = 6 }, { "flashbulb.wav", 0.6, 0.5, low = -20 } },
+	drum = { { BASS, 0.6, 1, high = -20 }, { THUD, 0.6, 0.6, high = -10 } },
+	locker = { { THUD, 0.8, 0.7 }, { THUD, 1.45, 0.4, at = 0.09, low = -10 }, { RASP, 0.6, 0.15, at = 0.05 } },
+	drip = { { WATER, 2.4, 0.3, cut = 0.2 }, { PING, 2.1, 0.06, at = 0.04 } },
 	hum = { { PING, 0.31, 0.16, low = 4, high = -20 } },
-	breath = { { GHOST, 0.6, 0.12, cut = 0.9, low = -20, high = -8 } },
+	breath = { { GHOST, 0.6, 0.12, cut = 0.9, low = -20, high = -8 }, room = "Monster" },
+
+	-- What the Listener does between steps. Learn these.
+	click = { { SNAP, 1.5, 0.5, low = -12 }, { CLICK, 0.62, 0.5, at = 0.09 }, { SNAP, 1.42, 0.45, at = 0.17, low = -12 }, { CLICK, 0.58, 0.45, at = 0.24 }, { CLICK, 0.55, 0.4, at = 0.29 }, room = "Monster" },
+	drag = { { RASP, 0.36, 0.3, low = -24, high = 3 }, { THUD, 1.5, 0.16, at = 0.18, low = -12 }, { THUD, 1.42, 0.16, at = 0.52, low = -12 }, room = "Monster" },
+	loom = { { GROAN, 0.26, 0.9, low = 5, high = -18 }, { GHOST, 0.5, 0.4, at = 0.15, low = -14 }, room = "Monster", gain = 1.2 },
+	rain = { { WATER, 0.5, 0.35, low = -20, high = 4 }, { WATER, 0.62, 0.3, at = 0.4, low = -20, high = 4 }, room = "Hall" },
+	thunder = { { THUNDER, 0.7, 0.8, high = -6 }, room = "Hall" },
+	hinge = { { "Kerplunk.wav", 0.34, 0.18, high = -4 }, { RASP, 0.3, 0.08, at = 0.1, low = -20 } },
+	door = { { "Kerplunk.wav", 0.34, 0.5, high = -2 }, { RASP, 0.3, 0.25, at = 0.1, low = -16 }, { "Kerplunk.wav", 0.42, 0.3, at = 0.4, high = -4 }, upload = "hinge", gain = 1.9 },
+	chain = { { SWITCH, 0.7, 0.16 }, { CLICK, 0.9, 0.1, at = 0.18 }, { SWITCH, 0.66, 0.1, at = 0.42 } },
+	turn = { { "Kerplunk.wav", 0.42, 0.35, low = -10 }, { CLICK, 0.5, 0.3, at = 0.2 }, room = "Monster" },
+
+	-- The building.
+	pipe = { { THUD, 1.1, 0.5, high = -16 }, { PING, 0.24, 0.1, high = -14 }, { THUD, 1.06, 0.35, at = 0.33, high = -16 } },
+	settle = { { GROAN, 0.22, 0.3, low = 4, high = -30 }, { "Kerplunk.wav", 0.5, 0.25, at = 0.45, high = -16 } },
+	far_door = { { "Kerplunk.wav", 0.36, 0.2, high = -10 }, { THUD, 0.55, 0.8, at = 0.5, low = 5, high = -18 } },
+
+	-- You.
+	cloth = { { "action_swim.mp3", 2.6, 0.05, cut = 0.14, low = -30, high = 4 } },
+	scuff = { { RASP, 2.2, 0.16, cut = 0.12, low = -30 }, { STEP, 0.9, 0.3, cut = 0.16 } },
+	pant = { { GHOST, 1.15, 0.07, cut = 0.42, low = -30, high = 2 }, { GHOST, 0.86, 0.09, at = 0.5, cut = 0.5, low = -24, high = -6 } },
 
 	-- Steps cosmetics, laid over whatever the floor says.
 	Shoe = { { STEP, 1.2, 0.5, cut = 0.18 }, upload = "step_tile" },
@@ -10109,22 +11342,32 @@ local FLOORS = {
 	Tile = "step_tile", Concrete = "step_tile", Wood = "step_wood", Carpet = "step_carpet",
 	Metal = "step_metal", Glass = "step_glass", Water = "step_water",
 }
-local HAZARDS = { Piano = "piano", Cymbal = "cymbal", Drum = "drum", Bell = "bell", Locker = "locker", Drip = "drip" }
+local TELLS = { Click = { "click", 0.85 }, Drag = { "drag", 0.8 }, Turn = { "turn", 0.75 }, Breath = { "breath", 0.8 }, Loom = { "loom", 1 } } -- `f` of a ListenerStep
+local HAZARDS = { Piano = "piano", Cymbal = "cymbal", Drum = "drum", Bell = "bell", Locker = "locker", Drip = "drip", Door = "door" }
 local LOUDNESS = { [0] = 0.3, 0.28, 0.6, 0.95 } -- footsteps by stance
 
 local VOICES = { 14, 22, 30 } -- by quality level
-local MUFFLE_HIGH, MUFFLE_MID, MUFFLE_GAIN = -34, -11, 0.62
+local SPACES = 6 -- rooms that can ring at the same time
 local LATEST = 0.45 -- the wave can take longer than this; the ear should not have to
 local LIVE = { Hunt = true, Silence = true, Overtime = true }
+local HOUSE = { { "pipe", 0.5 }, { "settle", 0.6 }, { "far_door", 0.5 }, { "pipe", 0.35 }, { "settle", 0.4 } }
+local WAKE_HUSH = 2.6 -- seconds of nothing before it wakes
 
 local S
 local holder
 local groups = {}
+local master
+local spaces = {} -- { instance, reverb, room, busyUntil, usedAt }
+local rooms = {} -- [name] = Acoustics room
+local paths, heardMap
 local voices = {}
 local waiting = {} -- layers that start later
 local drones = {}
 local droneAsked, droneLevel = 0, 0
 local clock, nextBeat = 0, 0
+local effort, panting, scuffed, topSpeed = 0, 0, 0, 0
+local nextCreak, nextLie, noiseAt = 0, math.huge, 0
+local wakesAt -- server time, or nil
 local rng = Random.new()
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -10148,8 +11391,59 @@ local function group(name: string, volume: number, effects)
 		end
 		effect.Parent = instance
 	end
-	instance.Parent = SoundService
+	instance.Parent = master
 	groups[name] = { instance = instance, volume = volume }
+	return instance
+end
+
+local function shapeSpace(entry, room)
+	entry.room = room.name
+	local reverb = entry.reverb
+	reverb.DecayTime, reverb.WetLevel, reverb.Density, reverb.Diffusion = room.decay, room.wet, room.density, room.diffusion
+end
+
+-- The mixer group that sounds like this room. A few are shared out, and one that is still ringing keeps its walls.
+local function spaceFor(room)
+	local free, nearest
+	for _, entry in spaces do
+		if entry.room == room.name then
+			free = entry
+			break
+		elseif clock >= entry.busyUntil then
+			if not free or entry.usedAt < free.usedAt then
+				free = entry
+			end
+		elseif not nearest or math.abs(entry.reverb.DecayTime - room.decay) < math.abs(nearest.reverb.DecayTime - room.decay) then
+			nearest = entry
+		end
+	end
+	local entry = free or nearest
+	if free and free.room ~= room.name then
+		shapeSpace(free, room)
+	end
+	entry.usedAt = clock
+	entry.busyUntil = clock + room.decay + 1.5
+	return entry.instance
+end
+
+-- The room at a position, as the ear knows it.
+local function roomAt(position: Vector3)
+	local data = S.World and S.World.Data
+	if data ~= heardMap then
+		heardMap = data
+		rooms, paths = {}, nil
+	end
+	local name = data and MapKit.RoomAt(data, position)
+	if not name then
+		return Acoustics.Outside
+	end
+	if not next(rooms) then
+		rooms = Acoustics.Rooms(data)
+	end
+	return rooms[name] or Acoustics.Outside
+end
+Audio.Room = function(_, position)
+	return roomAt(position)
 end
 
 local function buildVoices(count: number)
@@ -10173,9 +11467,7 @@ end
 
 local function refreshVolume()
 	local volume = math.clamp(tonumber(S.State.Settings.volume) or 1, 0, 1)
-	for _, entry in groups do
-		entry.instance.Volume = entry.volume * volume
-	end
+	master.Volume = volume -- groups are nested, so only the outermost one may know about the setting
 end
 
 local function start(layer, options)
@@ -10194,13 +11486,12 @@ local function start(layer, options)
 	local sound, filter = voice.sound, voice.filter
 	sound:Stop()
 	sound.SoundId = layer.id or source(layer[1])
-	sound.SoundGroup = groups[options.room].instance
+	sound.SoundGroup = options.group
 	sound.PlaybackSpeed = layer[2] * options.pitch
 	sound.Volume = layer[3] * options.volume
-	local muffled = options.muffled
 	filter.LowGain = layer.low or 0
-	filter.MidGain = (layer.mid or 0) + (if muffled then MUFFLE_MID else 0)
-	filter.HighGain = math.max(-80, (layer.high or 0) + (if muffled then MUFFLE_HIGH else 0))
+	filter.MidGain = math.max(-80, (layer.mid or 0) + options.mid)
+	filter.HighGain = math.max(-80, (layer.high or 0) + options.high)
 	if options.pos then
 		sound.Parent = voice.attachment
 		voice.attachment.Position = options.pos
@@ -10213,6 +11504,12 @@ local function start(layer, options)
 	voice.startedAt = clock
 	voice.stopAt = if layer.cut then clock + layer.cut else nil
 	sound.TimePosition = 0
+	if layer.takes then
+		local take = rng:NextInteger(1, layer.takes - 1)
+		layer.last = (layer.last + take) % layer.takes -- never the same one twice running
+		sound.TimePosition = layer.last * TAKE
+		voice.stopAt = clock + (TAKE - 0.04) / sound.PlaybackSpeed
+	end
 	sound:Play()
 end
 
@@ -10224,14 +11521,15 @@ local function layersOf(name: string)
 	if id and id ~= 0 then
 		local key = entry.upload or name
 		if not uploads[key] then
-			uploads[key] = { { "", 1, 0.8, id = "rbxassetid://" .. id } }
+			uploads[key] = { { "", 1, 0.8, id = "rbxassetid://" .. id, takes = Audio.Takes[key], last = 0 } }
 		end
 		return uploads[key]
 	end
 	return entry
 end
 
--- options: pos (Vector3), volume, pitch, delay, parent (a part or attachment to play at), radius, muffled
+-- options: pos (Vector3), volume, pitch, delay, parent (a part or attachment to play at), radius, mid, high (decibels),
+-- at (where it really is, when `pos` is only where it is heard from)
 function Audio:Play(name: string, options)
 	local entry = SOUNDS[name]
 	if not entry or not holder then
@@ -10244,14 +11542,26 @@ function Audio:Play(name: string, options)
 		position = if parent:IsA("Attachment") then parent.WorldPosition elseif parent:IsA("BasePart") then parent.Position else nil
 	end
 	local radius = options.radius or 60
+	local output
+	if entry.room == "Monster" then
+		-- There is only one of it, so its voice can walk from room to room.
+		-- A recording of it is wrong enough already. Only the stock sounds need dressing up.
+		output = groups[if layersOf(name)[1].id then "Throat" else "Monster"].instance
+		output.Parent = spaceFor(roomAt(options.at or position or workspace.CurrentCamera.CFrame.Position))
+	elseif position then
+		output = spaceFor(roomAt(options.at or position))
+	else
+		output = groups[entry.room or "Dry"].instance
+	end
 	local prepared = {
 		pos = position,
 		volume = (options.volume or 1) * (entry.gain or 1),
 		pitch = options.pitch or 1,
-		muffled = options.muffled == true,
+		mid = options.mid or 0,
+		high = options.high or 0,
 		near = math.max(4, radius * 0.14),
 		far = math.max(24, radius * 1.35),
-		room = entry.room or (if position then "Room" else "Dry"),
+		group = output,
 	}
 	for _, layer in ipairs(layersOf(name)) do
 		local at = (options.delay or 0) + (layer.at or 0)
@@ -10275,6 +11585,17 @@ local function ear(): Vector3
 	return workspace.CurrentCamera.CFrame.Position
 end
 
+-- The route a sound takes to the ear, or nil where there is no map to ask.
+local function route(from: Vector3)
+	local world = S.World
+	if not world or not world.Folder or not world.Data then
+		return nil
+	end
+	roomAt(from) -- forgets the old map if this is a new one
+	paths = paths or Acoustics.Paths(world.Data, Audio.Blocked)
+	return paths:Hear(ear(), from, clock)
+end
+
 local function behindWall(from: Vector3, to: Vector3): boolean
 	local map = S.World and S.World.Folder
 	local ray = to - from
@@ -10283,6 +11604,22 @@ local function behindWall(from: Vector3, to: Vector3): boolean
 	end
 	rayParams.FilterDescendantsInstances = { map }
 	return workspace:Raycast(from, ray, rayParams) ~= nil
+end
+Audio.Blocked = behindWall
+
+-- Something that sounds from a place without being a noise in the game: no light, no ring, nobody to hear it but you.
+local function murmur(name: string, position: Vector3, volume: number, pitch: number?)
+	Audio.Murmured:Fire(name, position)
+	local way = route(position)
+	Audio:Play(name, {
+		pos = if way then way.pos else position,
+		at = position,
+		volume = volume * (if way then way.gain else 1),
+		pitch = pitch or rng:NextNumber(0.9, 1.08),
+		radius = 110,
+		mid = way and way.mid,
+		high = way and way.high,
+	})
 end
 
 -- A noise from the network, or a `soft` one from the replay.
@@ -10298,6 +11635,9 @@ function Audio:Noise(event)
 		end
 	elseif event.k == KIND.Hazard then
 		name, volume, pitch = HAZARDS[event.f or ""] or "locker", 0.9, rng:NextNumber(0.97, 1.03)
+	elseif event.k == KIND.ListenerStep and TELLS[event.f or ""] then
+		local tell = TELLS[event.f]
+		name, volume, pitch = tell[1], tell[2], rng:NextNumber(0.94, 1.05)
 	else
 		local entry = NOISES[event.k]
 		if not entry then
@@ -10307,19 +11647,25 @@ function Audio:Noise(event)
 	end
 	local position = event.p + Vector3.new(0, 1.2, 0)
 	local listener = ear()
-	local muffled = not event.w and not event.soft and behindWall(listener, position)
-	if muffled then
-		volume *= MUFFLE_GAIN
+	local way = if event.w or event.soft then nil else route(position)
+	if way then
+		volume *= way.gain
+	end
+	noiseAt = clock
+	if S.State.Settings.gentle and event.c == 13 then
+		volume *= if event.k == KIND.Scream then 0.35 else 0.75
 	end
 	if event.soft then
 		volume *= 0.45
 		pitch *= 0.55 + 0.45 * S.Echo.TimeScale -- slow motion drags the sound down with it
 	end
 	local options = {
-		pos = position,
+		pos = if way then way.pos else position,
+		at = position,
 		volume = volume,
 		pitch = pitch,
-		muffled = muffled,
+		mid = way and way.mid,
+		high = way and way.high,
 		radius = if event.soft then 120 else event.r,
 		-- It arrives with the wave.
 		delay = if event.w or event.soft then 0 else math.min(LATEST, (position - listener).Magnitude / Config.Echo.WaveSpeed),
@@ -10329,6 +11675,9 @@ function Audio:Noise(event)
 		options.pitch = pitch * (overlay.pitch or 1)
 		options.volume = volume * 0.8
 		self:Play(overlay.sound, options)
+	end
+	if event.w and event.k == KIND.Step then
+		self:Play("cloth", { volume = if event.s == Config.Stance.Crouch then 0.55 else 0.35, pitch = rng:NextNumber(0.85, 1.15) })
 	end
 end
 
@@ -10367,15 +11716,21 @@ function Audio:Start()
 	holder.CFrame = CFrame.identity -- so attachment positions are world positions
 	holder.Parent = workspace
 
+	master = Instance.new("SoundGroup")
+	master.Name = "Master"
+	master.Parent = SoundService
 	group("Dry", 0.8, {})
-	group("Room", 1, { ReverbSoundEffect = { DecayTime = 1.1, Density = 1, Diffusion = 0.8, DryLevel = 0, WetLevel = -14 } })
 	group("Hall", 1, { ReverbSoundEffect = { DecayTime = 3.2, Density = 1, Diffusion = 1, DryLevel = 0, WetLevel = -9 } })
-	group("Pipe", 1, { ReverbSoundEffect = { DecayTime = 4.5, Density = 0.35, Diffusion = 0.3, DryLevel = 0, WetLevel = -8 }, EqualizerSoundEffect = { LowGain = -8, MidGain = 2, HighGain = 3 } })
+	for index = 1, SPACES do
+		local instance = group("Space" .. index, 1, { ReverbSoundEffect = { DryLevel = 0 } })
+		spaces[index] = { instance = instance, reverb = instance:FindFirstChildOfClass("ReverbSoundEffect"), busyUntil = 0, usedAt = 0 }
+		shapeSpace(spaces[index], Acoustics.Outside)
+	end
 	group("Monster", 1.1, {
 		PitchShiftSoundEffect = { Octave = 0.72, Priority = 3 },
 		DistortionSoundEffect = { Level = 0.32, Priority = 2 },
-		ReverbSoundEffect = { DecayTime = 3.8, Density = 1, Diffusion = 1, DryLevel = 0, WetLevel = -7, Priority = 1 },
 	})
+	group("Throat", 1.1, {})
 	group("Drone", 1, { TremoloSoundEffect = { Depth = 0.35, Duty = 0.5, Frequency = 0.6 } })
 	self.Groups = groups
 	buildVoices(VOICES[Quality.Level])
@@ -10392,6 +11747,18 @@ function Audio:Start()
 	S.State.SettingsChanged:Connect(refreshVolume)
 	S.State.NoiseHeard:Connect(function(event)
 		self:Noise(event)
+	end)
+	S.State.RoundChanged:Connect(function(round, previous)
+		if round.phase == previous then
+			return
+		end
+		wakesAt = nil
+		if round.phase == "Hunt" then
+			wakesAt = round.endsAt - Config.Phase.Hunt + Config.Listener.SleepTime * Modifiers.Resolve(round.modifier).listenerSleep
+			self.Lies = 0
+			nextLie = clock + rng:NextNumber(Config.Dread.LieAfter[1], Config.Dread.LieAfter[2])
+			nextCreak = clock + rng:NextNumber(4, 12)
+		end
 	end)
 
 	task.spawn(function()
@@ -10417,7 +11784,106 @@ function Audio:Stats()
 			playing += 1
 		end
 	end
-	return { voices = #voices, playing = playing, waiting = #waiting, drone = droneLevel }
+	return { voices = #voices, playing = playing, waiting = #waiting, drone = droneLevel, effort = effort }
+end
+
+-- The moment everything stops. The background goes when the Listener, having been near and noisy, is not; and just
+-- before it wakes. It says nothing the player could not have noticed, but now they notice.
+function Audio:_listen(dt: number, live: boolean)
+	local wanted = 0
+	if live then
+		wanted = S.Listener.Silence or 0
+		local left = wakesAt and wakesAt - S.State.Now()
+		if left and left > -0.4 and left < WAKE_HUSH then
+			wanted = 1
+		end
+	end
+	self.Hush += (wanted - self.Hush) * (1 - math.exp(-dt * (if wanted > self.Hush then 9 else 1.6)))
+end
+
+-- The same, for the things in World/House that move.
+function Audio:Murmur(name: string, position: Vector3, volume: number, pitch: number?)
+	murmur(name, position, volume, pitch)
+end
+
+-- Breath after a run, a shoe that skids, all of it only in your own ears.
+function Audio:_body(dt: number, live: boolean)
+	local character = S.Character
+	local speed = if live and character and character.Active then character.Speed or 0 else 0
+	local running = speed > Config.Move.Speed[2] + 3
+	effort = math.clamp(effort + (if running then dt / 7 else -dt / 9), 0, 1)
+	if not live then
+		effort = 0
+	end
+	topSpeed = math.max(speed, topSpeed - dt * 45)
+	if speed < 1 and topSpeed > 10 and clock > scuffed then
+		scuffed, topSpeed = clock + 1.5, 0
+		self:Play("scuff", { volume = 0.4, pitch = rng:NextNumber(0.92, 1.1) })
+	end
+	if effort > 0.3 and clock >= panting then
+		panting = clock + 1.75 - 0.75 * effort
+		if effort > 0.6 then
+			self.Murmured:Fire("pant")
+		end
+		self:Play("pant", { volume = 0.12 + 0.5 * effort ^ 1.5, pitch = 0.92 + 0.16 * effort })
+	end
+end
+
+-- The building, when nothing else is speaking.
+function Audio:_house(live: boolean)
+	if clock < nextCreak then
+		return
+	end
+	nextCreak = clock + rng:NextNumber(Config.Dread.HouseEvery[1], Config.Dread.HouseEvery[2])
+	local data = S.World and S.World.Data
+	if not live or self.Hush > 0.2 or S.Listener.Proximity > 0.3 or not data or not data.nodes or #data.nodes == 0 then
+		return
+	end
+	local here = ear()
+	for _ = 1, 6 do
+		local place = data.nodes[rng:NextInteger(1, #data.nodes)]
+		local away = (place - here).Magnitude
+		if away > 30 and away < 90 then
+			local pick = HOUSE[rng:NextInteger(1, #HOUSE)]
+			murmur(pick[1], place + Vector3.new(0, 3, 0), pick[2])
+			return
+		end
+	end
+end
+
+--[[
+	The one lie the game tells: two soft steps behind you that nobody took. Never more than Config.Dread.Lies in a round,
+	never while anything real can be heard, and never drawn. The light does not lie.
+]]
+function Audio:_lie()
+	if clock < nextLie then
+		return
+	end
+	nextLie = clock + 2
+	local character = S.Character
+	if self.Lies >= Config.Dread.Lies or S.State.Settings.gentle or S.State.Round.phase ~= "Hunt" or not character or not character.Active then
+		return
+	end
+	if clock - noiseAt < Config.Dread.LieQuiet or S.Listener.Proximity > 0.02 or self.Hush > 0.1 then
+		return
+	end
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	local back = Vector3.new(-look.X, 0, -look.Z)
+	if back.Magnitude < 0.1 then
+		return
+	end
+	local here = ear()
+	local place = here + back.Unit * rng:NextNumber(9, 13)
+	if behindWall(here, place) then
+		return
+	end
+	self.Lies += 1
+	nextLie = clock + rng:NextNumber(Config.Dread.LieAfter[1], Config.Dread.LieAfter[2])
+	local data = S.World.Data
+	local name = data and FLOORS[MapKit.SurfaceAt(data, place - Vector3.new(0, Config.Body.RootHeight, 0))] or "step_tile"
+	for step = 0, 1 do
+		self:Play(name, { pos = place - back.Unit * step * 3, volume = 0.3 - 0.06 * step, pitch = rng:NextNumber(0.88, 0.96), radius = 40, delay = step * 0.62 })
+	end
 end
 
 function Audio:Step(dt)
@@ -10437,10 +11903,15 @@ function Audio:Step(dt)
 	end
 
 	local live = LIVE[S.State.Round.phase] and S.State.Me.state == "Alive"
+	self:_listen(dt, live)
+	self:_body(dt, live)
+	self:_house(live)
+	self:_lie()
+	local loud = 1 - self.Hush
 	local dread = S.Listener.Proximity
 	local closing = if S.Zone.Active then 0.25 + 0.35 * S.Zone.Pressure + 0.4 * S.Zone.Outside else 0
-	local goal = math.clamp(math.max(droneAsked, if live then math.max(0.16, dread, closing) else 0), 0, 1)
-	droneLevel += (goal - droneLevel) * (1 - math.exp(-dt * (if goal > droneLevel then 2.5 else 0.8)))
+	local goal = math.clamp(math.max(droneAsked, if live then math.max(0.16, dread, closing) else 0), 0, 1) * loud
+	droneLevel += (goal - droneLevel) * (1 - math.exp(-dt * (if goal > droneLevel then 2.5 elseif loud < 0.5 then 12 else 0.8)))
 	for _, entry in drones do
 		local volume = droneLevel * entry.share
 		if volume < 0.004 then
@@ -10460,7 +11931,7 @@ function Audio:Step(dt)
 
 	-- Your own heart, once there is a reason for it.
 	local fear = if live then math.max(dread, if S.Zone.Active then S.Zone.Outside else 0) else 0
-	if fear > 0.14 and clock >= nextBeat then
+	if fear > 0.14 and loud > 0.4 and clock >= nextBeat then
 		nextBeat = clock + 1.15 - 0.7 * fear
 		self:Play("heartbeat", { volume = 0.25 + 0.7 * fear })
 	end
@@ -10507,7 +11978,8 @@ local punchPitch, punchRoll, punchBack = Kit.Spring(0, 4.2, 0.55), Kit.Spring(0,
 local trauma, clock = 0, 0
 local queued, queuedAt = nil, 0
 local blendFrom, blendClock, blendTime = nil, 0, 1
-local hidden = false
+local hidden = 0 -- how transparent your own body is
+local shelter, settling = nil, false -- the cupboard the camera is looking out of, and whether it is still turning round
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
 
@@ -10603,7 +12075,7 @@ function Camera:Start()
 		end
 	end)
 	S.Character.Spawned:Connect(function()
-		hidden = false -- a new body starts visible
+		hidden = 0 -- a new body starts visible
 		if self.Mode == "Follow" then
 			self:Snap()
 		end
@@ -10661,6 +12133,21 @@ function Camera:_follow(dt: number): CFrame
 	self.Yaw = Motion.Wrap(self.Yaw - look.X)
 	self.Pitch = math.clamp(self.Pitch - look.Y, PITCH_MIN, PITCH_MAX)
 
+	-- In a cupboard you see with your own eyes, and the first thing you do is turn round to face the way out.
+	local inside = S.House and S.House.Inside
+	if inside ~= shelter then
+		shelter, settling = inside, inside ~= nil
+	end
+	if settling then
+		if math.abs(look.X) > 0.01 or character.Stance ~= Config.Stance.Still then
+			settling = character.Stance ~= Config.Stance.Still
+		else
+			self.Yaw = Motion.Turn(self.Yaw, inside.yaw, 5 * dt)
+			self.Pitch += (0.04 - self.Pitch) * Motion.Blend(5, dt)
+			settling = math.abs(Motion.Wrap(self.Yaw - inside.yaw)) > 0.03
+		end
+	end
+
 	local crouched = input.WantCrouch and character.Active
 	local sprinting = character.Stance == Config.Stance.Sprint
 	local goal = character.Position
@@ -10685,9 +12172,12 @@ function Camera:_follow(dt: number): CFrame
 
 	local turn = CFrame.Angles(0, self.Yaw + swing, 0) * CFrame.Angles(self.Pitch, 0, 0)
 	local head = pivot + UP * headHeight
-	local shoulder = sweep(head, turn.RightVector * (if character.Active then 1.75 else 0))
+	local shoulder = sweep(head, turn.RightVector * (if inside then 0 elseif character.Active then 1.75 else 0))
 	reach += punchBack:Step(dt)
-	local wanted, blocked = sweep(shoulder, -turn.LookVector * math.max(reach, 1))
+	if inside then
+		reach = 0
+	end
+	local wanted, blocked = sweep(shoulder, -turn.LookVector * (if inside then 0.02 else math.max(reach, 1)))
 	local free = (wanted - shoulder).Magnitude
 	if blocked and free < distance then
 		distance = free -- pull in at once, or the camera ends up inside the wall
@@ -10700,21 +12190,22 @@ function Camera:_follow(dt: number): CFrame
 	local lift = math.sin(clock * 1.7) * 0.035 * breath
 	local frame = turn + shoulder - turn.LookVector * distance + UP * lift
 	self:_aim(frame)
-	self:_hideBody(distance < 2.1)
+	self:_hideBody(distance < 2.1, inside ~= nil)
 	return frame * CFrame.Angles(math.sin(clock * 1.7 + 0.8) * 0.0016 * breath, 0, 0)
 end
 
 -- Backed against a wall, your own body would fill the screen.
-function Camera:_hideBody(on: boolean)
-	if hidden == on then
+function Camera:_hideBody(on: boolean, entirely: boolean?)
+	local state = if entirely then 1 elseif on then 0.8 else 0
+	if hidden == state then
 		return
 	end
-	hidden = on
+	hidden = state
 	local rig = S.Character.Rig
 	if rig then
 		for _, part in rig.Model:GetDescendants() do
 			if part:IsA("BasePart") then
-				part.LocalTransparencyModifier = if on then 0.8 else 0
+				part.LocalTransparencyModifier = state
 			end
 		end
 	end
@@ -10819,7 +12310,7 @@ local SEND_EVERY = 1 / Config.Move.SendRate
 local MOVING_PHASES = { Hunt = true, Silence = true, Overtime = true }
 local OFF_STATES = { "Jumping", "FallingDown", "Ragdoll", "Climbing", "Swimming", "Flying", "Seated", "PlatformStanding" }
 
-local root
+local root, outline
 local speed, direction = 0, Vector3.zero
 local moveStance = Config.Stance.Walk
 local aimUntil = 0
@@ -10877,6 +12368,9 @@ function Character:Spawn(position: Vector3, yaw: number?, colour: number?)
 	root.Anchored = true -- released once there is a floor to stand on
 	root.CFrame = CFrame.new(position) * CFrame.Angles(0, yaw or 0, 0)
 	rig.Model.Name = "Body"
+	-- Round limbs hide their own lines from some sides, so your outline follows the camera like everybody else's.
+	outline = S.Phantoms.Outline(rig)
+	outline.FillTransparency = 0.05
 	rig.Model.PrimaryPart = root
 	self.Rig = rig
 	self.Humanoid = buildHumanoid(rig.Model)
@@ -11097,7 +12591,9 @@ function Character:Step(dt)
 	self.Rig:Animate(self.Speed, pose, dt)
 	-- You are drawn by your own noise like everybody else, and never quite lose sight of your hands.
 	heard = math.max(0, heard - dt * 1.5)
-	self.Rig:SetGlow(0.8 + 0.2 * heard)
+	self.Rig:SetGlow(0.45 + 0.4 * heard)
+	outline.OutlineTransparency = 0.5 - 0.4 * heard
+	outline.Enabled = not (S.House and S.House.Inside)
 	self:_send(dt)
 end
 
@@ -11136,6 +12632,7 @@ local PARK = Ring.Park
 local AMBER = 14
 local BUCKETS = 160 -- one per stud travelled; the longest radius is 95
 local SCORE_BINS = 64
+local HELD = 4 -- how brightly a held edge burns: a step of the ramp
 local FAINT = 0.3 -- how bright a ring is next to the numbers below: the surfaces are the picture, the ring only leads the eye
 local THIN = 0.5
 
@@ -11174,10 +12671,20 @@ SURFACES.Glass.shards = 6
 
 local HAZARDS = {
 	Bell = { rings = { { 0, 1, 0.4, 2.6, 0.01 }, { 0.13, 1, 0.3, 2, 0.015 }, { 0.26, 1, 0.22, 1.5, 0.02 }, { 0.39, 1, 0.14, 1.1, 0.025, trail = true } }, reveal = 0.9, share = 0.6, light = 1.2, fade = 1.6, colour = AMBER },
+	Door = { rings = { { 0, 0.9, 0.2, 1.7, 0.03 }, { 0.14, 0.9, 0.14, 1.2, 0.04 }, { 0.3, 0.9, 0.08, 0.8, 0.05, trail = true } }, reveal = 0.62, share = 0.3, light = 0.7, fade = 1.2, colour = AMBER },
 	Drip = { rings = { { 0, 0.3, 0.12, 1.3, 0.004 }, { 0.2, 0.3, 0.09, 0.9, 0.004 }, { 0.4, 0.3, 0.06, 0.6, 0.004, trail = true } }, reveal = 0.4, share = 0.12, light = 0.3, fade = 1.1, colour = AMBER },
 	Cymbal = { rings = { { 0, 1.15, 0.3, 2.8, 0.06 }, { 0.05, 1.1, 0.2, 2, 0.08 }, { 0.1, 1.05, 0.12, 1.4, 0.1, trail = true } }, reveal = 0.9, share = 0.55, light = 1.2, fade = 1.3, colour = AMBER },
 }
+-- The Listener's other sounds. Small: a click shows you a horn and an arm's length of wall.
+local TELLS = {
+	Click = { rings = { { 0, 1.5, 0.2, 1.6, 0.01, "crescent" }, { 0.09, 1.5, 0.14, 1.2, 0.01, "crescent" }, { 0.17, 1.5, 0.1, 0.9, 0.01, "crescent", trail = true } }, reveal = 0.5, share = 0.16, light = 0.55, fade = 0.6 },
+	Turn = { rings = { { 0, 0.4, 0.12, 0.7, 0.04, "breathe" } }, reveal = 0.3, share = 0.06, light = 0.35, fade = 0.8 },
+	Drag = { rings = { { 0, 0.8, 0.14, 1.1, 0.07 }, { 0.2, 0.8, 0.1, 0.8, 0.07, trail = true } }, reveal = 0.55, share = 0.18, light = 0.6, fade = 1.1 },
+	Loom = { rings = { { 0, 0.5, 0.4, 1.6, 0.03, "breathe" } }, reveal = 0.7, share = 0.3, light = 0.9, fade = 2.4 },
+	Breath = { rings = { { 0, 0.2, 0.18, 0.6, 0.02, "breathe" } }, reveal = 0.22, share = 0.05, light = 0.2, fade = 1.5 },
+}
 Echo.Figures = FIGURES
+Echo.Tells = TELLS
 
 local folder
 local clock = 0
@@ -11345,9 +12852,9 @@ local function stepEdges()
 		local hold = slotHold[slot]
 		local level
 		if hold > 0 and age < hold then
-			level = if age < 0.12 then first else math.max(first, 6) -- a held edge drops out of the flash, then burns steadily
+			level = if age < 0.12 then first else math.max(first, HELD) -- a held edge drops out of the flash, then burns steadily
 		else
-			local from = if hold > 0 then math.max(first, 6) else first
+			local from = if hold > 0 then math.max(first, HELD) else first
 			level = from + math.floor((age - hold) / slotFade[slot] * (LAST - from))
 		end
 		if level >= LAST then
@@ -11762,6 +13269,8 @@ function Echo:Ping(event)
 		figure = SURFACES[event.f]
 	elseif event.k == KIND.Hazard and HAZARDS[event.f or ""] then
 		figure = HAZARDS[event.f]
+	elseif event.k == KIND.ListenerStep and TELLS[event.f or ""] then
+		figure = TELLS[event.f]
 	end
 	local colour = figure.colour or event.c or 0
 	local radius = math.clamp(event.r or 20, 2, 150)
@@ -11836,6 +13345,12 @@ function Echo:RevealAll(seconds: number, color, origin: Vector3?)
 	end
 	local from = origin or workspace.CurrentCamera.CFrame.Position
 	launch(from + Vector3.new(0, 1, 0), BUCKETS - 1, SPEED * 1.6, limit, index, 0.95, 1.4, seconds)
+end
+
+-- Every edge there is, faintly, for a while. Rain on the roof.
+function Echo:Wash(seconds: number)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	launch(eye, 70, SPEED * 1.8, math.floor(limit * 0.8), 0, if reducedFlash then 0.5 else 1, 1.6, seconds)
 end
 
 function Echo:Clear()
@@ -12403,6 +13918,503 @@ return Ghost
 ]]></ProtectedString>
 						</Properties>
 					</Item>
+					<Item class="ModuleScript" referent="RBXA5393293E97C169EBDFB80C621A1D743">
+						<Properties>
+							<string name="Name">House</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+--[[
+	The parts of the school that move: doors, hanging lamps, dust, and rain on the roof. All of it is scenery on this client.
+	It stops nobody, it makes no noise the game counts, and it answers only what this player heard, so a swinging lamp never
+	knows more than you do. The rain is the exception everybody shares: it comes at fixed moments, and while it falls the
+	Listener hears badly too.
+]]
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Kit = script.Parent.Parent.World
+local Quality = require(Kit.Quality)
+local Ramp = require(Kit.Ramp)
+local Sonar = require(Kit.Sonar)
+
+local House = {
+	Raining = false,
+	Inside = nil, -- the cupboard you are in: { pos, front, yaw }
+	Hidden = false, -- in it, and still enough that it works
+}
+
+local S
+local N = Config.Noise
+local PARK = CFrame.new(0, 6000, 0)
+local LAST = Ramp.Steps
+local LIVE = { Hunt = true, Silence = true, Overtime = true }
+local DOOR = Vector3.new(3.4, 8.6, 0.2)
+local OPEN = { 1.15, 1.75 } -- radians, about where a door that nobody shut comes to rest
+local FORGET = 22 -- seconds out of sight before a door may have changed its mind
+local GLOW = 1.5 -- seconds a lit edge lasts
+local RIM = 8 -- pieces round a lampshade
+local SPECKS = 34
+
+local folder
+local doors, lamps, specks = {}, {}, {}
+local mapParts, moved = {}, {}
+local clock = 0
+local loaded
+local moveParts, moveFrames = {}, {}
+local rng = Random.new()
+local rainOwed, washAt, struckAt = 0, 0, -100
+local sky -- { host, lights }: lightning, coming in from everywhere at once
+
+function House:Init(services)
+	S = services
+end
+
+local function part(name: string, size: Vector3, glow: boolean): Part
+	local made = Instance.new("Part")
+	made.Name = name
+	made.Size = size
+	made.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	made.Color = Color3.new()
+	made.Anchored = true
+	made.CanCollide = false
+	made.CanQuery = false
+	made.CanTouch = false
+	made.CastShadow = false
+	made.CFrame = PARK
+	made.Parent = folder
+	return made
+end
+
+local function place(item, frame: CFrame)
+	table.insert(moveParts, item)
+	table.insert(moveFrames, frame)
+end
+
+-- A thing that lights when a front reaches it: { strips, litAt, ramp, level }.
+local function kindle(thing, event)
+	local distance = (event.p - thing.at).Magnitude
+	if distance > event.r then
+		return
+	end
+	thing.litAt = clock + distance / Config.Echo.WaveSpeed
+	thing.ramp = Ramp.Get(event.c or 0, 1)
+	thing.first = 1 + math.floor(6 * distance / event.r)
+end
+
+local function glow(thing)
+	local level = LAST
+	if thing.litAt and clock >= thing.litAt then
+		level = thing.first + math.floor((clock - thing.litAt) / GLOW * (LAST - thing.first))
+		if level >= LAST then
+			thing.litAt = nil
+			level = LAST
+		end
+	end
+	if level ~= thing.level then
+		thing.level = level
+		local color = if thing.ramp and level < LAST then thing.ramp[level] else Color3.new()
+		for _, strip in thing.strips do
+			strip.Color = color
+		end
+	end
+end
+
+---------------------------------------------------------------- doors
+
+local function buildDoor(entry)
+	local door = {
+		hinge = entry.hinge, along = entry.along, into = entry.into,
+		at = entry.hinge + entry.along * 1.7 + Vector3.new(0, 4.3, 0),
+		angle = rng:NextNumber(OPEN[1], OPEN[2]), speed = 0, rest = 0, unseen = 0, creakAt = 0,
+		strips = {}, level = LAST,
+		leaf = part("Door", DOOR, false),
+	}
+	door.rest = door.angle
+	-- Its outline, a panel seam and a handle, as offsets from the middle of the leaf.
+	local w, h = DOOR.X / 2, DOOR.Y / 2
+	door.lines = {
+		{ CFrame.new(w, 0, 0), Vector3.new(0.05, h * 2, 0.22) }, { CFrame.new(-w, 0, 0), Vector3.new(0.05, h * 2, 0.22) },
+		{ CFrame.new(0, h, 0), Vector3.new(w * 2, 0.05, 0.22) }, { CFrame.new(0, 0.3, 0), Vector3.new(w * 1.5, 0.035, 0.23) },
+		{ CFrame.new(w - 0.35, -0.6, 0), Vector3.new(0.4, 0.07, 0.5) },
+	}
+	for index, line in door.lines do
+		door.strips[index] = part("Line", line[2], true)
+	end
+	return door
+end
+
+local function drawDoor(door)
+	local out = door.along * math.cos(door.angle) + door.into * math.sin(door.angle)
+	local middle = door.hinge + out * (DOOR.X / 2) + Vector3.new(0, DOOR.Y / 2, 0)
+	local frame = CFrame.fromMatrix(middle, out, Vector3.yAxis, out:Cross(Vector3.yAxis))
+	door.at = middle
+	place(door.leaf, frame)
+	for index, line in door.lines do
+		place(door.strips[index], frame * line[1])
+	end
+	door.drawn = door.angle
+end
+
+-- push: radians per second. Only a real swing creaks.
+local function swing(door, push: number, loud: number)
+	door.speed += push
+	door.rest = math.clamp(door.angle + push * 0.45, 0.25, 1.95)
+	if loud > 0 and clock >= door.creakAt and math.abs(push) > 0.5 then
+		door.creakAt = clock + 2.2
+		S.Audio:Murmur("hinge", door.at, loud, rng:NextNumber(0.82, 1.12))
+	end
+end
+
+local function inSight(position: Vector3): boolean
+	local camera = workspace.CurrentCamera.CFrame
+	local offset = position - camera.Position
+	return offset.Magnitude < 60 and offset.Unit:Dot(camera.LookVector) > 0.35
+end
+
+local function stepDoor(door, dt: number, body: Vector3?, quick: number)
+	if body then
+		local offset = body - door.at
+		if math.abs(offset.Y) < 6 and Vector3.new(offset.X, 0, offset.Z).Magnitude < 2.6 and quick > 2 and math.abs(door.speed) < 0.6 then
+			local side = offset:Dot(door.into)
+			-- Silent: if you went through it on your feet, the server says so, and then everybody hears it.
+			swing(door, (if side > 0 then -1 else 1) * math.clamp(quick / 7, 0.6, 2.4), 0)
+		end
+	end
+	if inSight(door.at) then
+		door.unseen = 0
+	else
+		door.unseen += dt
+		if door.unseen > FORGET then
+			-- You left it like that. You are fairly sure.
+			door.unseen = rng:NextNumber(-20, 0)
+			door.rest = if rng:NextNumber() < 0.35 then rng:NextNumber(0.2, 0.5) else rng:NextNumber(OPEN[1], OPEN[2])
+			door.angle, door.speed = door.rest, 0
+		end
+	end
+	door.speed += ((door.rest - door.angle) * 5 - door.speed * 2.6) * dt
+	door.angle = math.clamp(door.angle + door.speed * dt, 0.15, 2)
+	if math.abs(door.angle - (door.drawn or -1)) > 0.004 then
+		drawDoor(door)
+	end
+	glow(door)
+end
+
+---------------------------------------------------------------- lamps
+
+local function buildLamp(entry)
+	local lamp = {
+		pivot = entry.pivot, drop = entry.drop, boxes = entry.boxes,
+		at = entry.pivot - Vector3.new(0, entry.drop + 0.4, 0),
+		x = 0, z = 0, vx = 0, vz = 0, clinkAt = 0, strips = {}, level = LAST,
+	}
+	lamp.strips[1] = part("Flex", Vector3.new(0.05, entry.drop, 0.05), true)
+	local length = 2 * 1.3 * math.sin(math.pi / RIM)
+	for index = 1, RIM do
+		lamp.strips[index + 1] = part("Rim", Vector3.new(0.05, 0.05, length), true)
+	end
+	return lamp
+end
+
+local function drawLamp(lamp)
+	local top = CFrame.new(lamp.pivot) * CFrame.Angles(lamp.z, 0, lamp.x)
+	place(lamp.strips[1], top * CFrame.new(0, -lamp.drop / 2, 0))
+	for index = 1, RIM do
+		local angle = (index - 0.5) / RIM * 2 * math.pi
+		place(lamp.strips[index + 1], top * CFrame.new(math.cos(angle) * 1.26, -lamp.drop - 0.7, math.sin(angle) * 1.26) * CFrame.Angles(0, -angle, 0))
+	end
+	-- The real flex and shade are parts of the map. On this client they may hang where they like.
+	for _, index in lamp.boxes do
+		local box = mapParts[index]
+		if box and box.Parent then
+			place(box, top * lamp.rest[index])
+			moved[box] = lamp.home[index]
+		end
+	end
+end
+
+local function shove(lamp, from: Vector3, strength: number)
+	local offset = lamp.at - from
+	local flat = Vector3.new(offset.X, 0, offset.Z)
+	flat = if flat.Magnitude > 0.5 then flat.Unit else Vector3.xAxis
+	lamp.vx += flat.X * strength
+	lamp.vz -= flat.Z * strength
+	if clock >= lamp.clinkAt and strength > 0.16 then
+		lamp.clinkAt = clock + 3.5
+		S.Audio:Murmur("chain", lamp.at, math.min(0.6, strength), rng:NextNumber(0.9, 1.1))
+	end
+end
+
+local function stepLamp(lamp, dt: number)
+	if math.abs(lamp.x) + math.abs(lamp.z) + math.abs(lamp.vx) + math.abs(lamp.vz) > 0.0015 then
+		local pull = 22 / lamp.drop
+		lamp.vx += (-lamp.x * pull - lamp.vx * 0.42) * dt
+		lamp.vz += (-lamp.z * pull - lamp.vz * 0.42) * dt
+		lamp.x = math.clamp(lamp.x + lamp.vx * dt, -0.7, 0.7)
+		lamp.z = math.clamp(lamp.z + lamp.vz * dt, -0.7, 0.7)
+		drawLamp(lamp)
+	end
+	glow(lamp)
+end
+
+---------------------------------------------------------------- dust
+
+-- Plaster, shaken off the ceiling. It falls slowly enough to be watched.
+local function shed(at: Vector3, count: number)
+	for _, speck in specks do
+		if count <= 0 then
+			return
+		end
+		if not speck.live then
+			count -= 1
+			speck.live = true
+			speck.born = clock + rng:NextNumber(0, 0.5)
+			speck.life = rng:NextNumber(1.8, 3.4)
+			speck.at = at + Vector3.new(rng:NextNumber(-5, 5), rng:NextNumber(4, 8), rng:NextNumber(-5, 5))
+			speck.drift = Vector3.new(rng:NextNumber(-0.5, 0.5), -rng:NextNumber(1.6, 3), rng:NextNumber(-0.5, 0.5))
+		end
+	end
+end
+
+local function stepDust()
+	local ramp = Ramp.Get(0, 1)
+	for _, speck in specks do
+		if speck.live and clock >= speck.born then
+			local age = clock - speck.born
+			if age > speck.life then
+				speck.live = false
+				place(speck.part, PARK)
+			else
+				speck.part.Color = ramp[math.clamp(9 + math.floor(age / speck.life * (LAST - 9)), 9, LAST)]
+				place(speck.part, CFrame.new(speck.at + speck.drift * age + Vector3.new(math.sin(age * 3 + speck.life) * 0.2, 0, 0)))
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- rain
+
+--[[
+	Seconds of rain left at a server time, or 0. The moments are shares of the hunt, the same for everybody.
+]]
+function House.RainLeft(endsAt: number, time: number): number
+	local from = endsAt - Config.Phase.Hunt
+	for _, share in Config.Rain.At do
+		local start = from + share * Config.Phase.Hunt
+		if time >= start and time < start + Config.Rain.Time then
+			return start + Config.Rain.Time - time
+		end
+	end
+	return 0
+end
+
+-- Two strokes, close together, then a grey that hangs on while it rains. With reduced flashing only the grey.
+local function stepSky(wet: boolean)
+	local age = clock - struckAt
+	local soft = S.State.Settings.reducedFlash == true
+	local flash = if soft then 0 else math.exp(-age * 7) + (if age > 0.28 then 0.8 * math.exp(-(age - 0.28) * 2.6) else 0)
+	local level = if wet then flash * 2.6 + 0.22 * math.min(1, age * 2) else 0
+	for index, light in sky.lights do
+		light.Enabled = level > 0.02
+		light.Brightness = level / (if index == 1 then 1 else 1.4)
+	end
+	if wet then
+		sky.host.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position + Vector3.new(0, 5, 0))
+	end
+end
+
+local function stepRain(dt: number, playing: boolean)
+	local round = S.State.Round
+	local left = if playing and round.phase == "Hunt" then House.RainLeft(round.endsAt, S.State.Now()) else 0
+	local wet = left > 0
+	if wet and not House.Raining then
+		S.Audio:Play("thunder", { volume = 0.8 })
+		S.Audio.Murmured:Fire("thunder")
+		S.Audio:Play("rain", { volume = 0.9, delay = 0.5 })
+		S.Audio.Murmured:Fire("rain")
+		for _, lamp in lamps do
+			shove(lamp, lamp.at + Vector3.new(rng:NextNumber(-1, 1), 0, rng:NextNumber(-1, 1)), 0.14)
+		end
+		washAt = clock + 0.6
+		struckAt = clock
+	end
+	House.Raining = wet
+	stepSky(wet)
+	if not wet then
+		return
+	end
+	-- Every drop is a very small noise on whatever is highest underneath it.
+	if clock >= washAt and left > 1.5 then
+		washAt = clock + 1.6
+		S.Echo:Wash(1.7) -- the whole building in lines, again and again, wherever you have got to
+	end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local strength = math.min(1, left / 1.8, (Config.Rain.Time - left) / 0.7)
+	rainOwed += dt * strength * (if Quality.Level == 1 then 45 elseif Quality.Level == 2 then 130 else 300)
+	local ramp = Ramp.Get(0, 1)
+	while rainOwed >= 1 do
+		rainOwed -= 1
+		local angle, reach = rng:NextNumber(0, 6.28), 3 + 42 * rng:NextNumber() ^ 0.7
+		Sonar.Drop(eye + Vector3.new(math.cos(angle) * reach, rng:NextNumber(4, 7), math.sin(angle) * reach), {
+			radius = 60, speed = 1000, reveal = rng:NextNumber(0.75, 1), life = rng:NextNumber(0.7, 1.5), length = rng:NextNumber(0.15, 0.6), width = 1.8, ramp = ramp,
+		})
+	end
+end
+
+---------------------------------------------------------------- life
+
+local function clear()
+	for box, home in moved do
+		if box.Parent then
+			box.CFrame = home
+		end
+	end
+	table.clear(moved)
+	for _, list in { doors, lamps } do
+		for _, thing in list do
+			if thing.leaf then
+				thing.leaf:Destroy()
+			end
+			for _, strip in thing.strips do
+				strip:Destroy()
+			end
+		end
+		table.clear(list)
+	end
+end
+
+local function load(data)
+	clear()
+	loaded = data
+	mapParts = S.World.Parts or {}
+	if not data then
+		return
+	end
+	for _, entry in data.doors or {} do
+		local door = buildDoor(entry)
+		table.insert(doors, door)
+		drawDoor(door)
+	end
+	for _, entry in data.lamps or {} do
+		local lamp = buildLamp(entry)
+		lamp.rest, lamp.home = {}, {}
+		for _, index in entry.boxes do
+			lamp.home[index] = data.boxes[index].cf
+			lamp.rest[index] = CFrame.new(entry.pivot):Inverse() * data.boxes[index].cf
+		end
+		table.insert(lamps, lamp)
+		drawLamp(lamp)
+	end
+end
+
+function House:Start()
+	folder = Instance.new("Folder")
+	folder.Name = "House"
+	folder.Parent = workspace
+	for index = 1, SPECKS do
+		specks[index] = { part = part("Dust", Vector3.new(0.05, 0.05, 0.05), true), live = false }
+	end
+	local host = part("Sky", Vector3.new(0.05, 0.05, 0.05), false)
+	host.Transparency = 1
+	sky = { host = host, lights = {} }
+	for index, offset in { Vector3.zero, Vector3.new(0, 4, 26), Vector3.new(0, 4, -26) } do
+		local at = Instance.new("Attachment")
+		at.Position = offset
+		at.Parent = host
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(196, 212, 230)
+		light.Range = 60
+		light.Shadows = false
+		light.Enabled = false
+		light.Parent = at
+		sky.lights[index] = light
+	end
+	S.State.NoiseHeard:Connect(function(event)
+		if S.World.LightsOn or not event.p or not event.r then
+			return
+		end
+		for _, door in doors do
+			kindle(door, event)
+		end
+		for _, lamp in lamps do
+			kindle(lamp, event)
+		end
+		if event.k == N.Hazard and event.f == "Door" then
+			for _, door in doors do
+				if (door.hinge + door.along * 1.9 - event.p).Magnitude < 2 and math.abs(door.speed) < 0.8 then
+					swing(door, rng:NextNumber(0.9, 1.5) * (if rng:NextNumber() < 0.5 then -1 else 1), 0)
+				end
+			end
+		end
+		if event.k ~= N.ListenerStep and event.k ~= N.Scream then
+			return
+		end
+		local screaming = event.k == N.Scream
+		if event.k == N.ListenerStep and (event.s or 0) == 0 and event.f ~= "Loom" then
+			return -- it is only standing there
+		end
+		-- It is heavy. Whatever hangs near it knows.
+		for _, lamp in lamps do
+			local away = (lamp.at - event.p).Magnitude
+			local reach = if screaming then 80 else 26
+			if away < reach then
+				shove(lamp, event.p, (if screaming then 0.5 else 0.2) * (1 - away / reach))
+			end
+		end
+		for _, door in doors do
+			if math.abs(door.hinge.Y - event.p.Y) < 4 and Vector3.new(door.at.X - event.p.X, 0, door.at.Z - event.p.Z).Magnitude < 5 then
+				swing(door, rng:NextNumber(0.8, 1.6) * (if (event.p - door.at):Dot(door.into) > 0 then -1 else 1), 0.5)
+			end
+		end
+		local character = S.Character
+		if character and character.Active and (character.Position - event.p).Magnitude < (if screaming then 50 else 15) then
+			shed(character.Position:Lerp(event.p, 0.5), if screaming then 20 else 5)
+		end
+	end)
+end
+
+function House:Step(dt)
+	clock += dt
+	local data = S.World.Data
+	if data ~= loaded then
+		load(data)
+	end
+	folder.Parent = if S.World.LightsOn then nil else workspace
+	local character = S.Character
+	local active = character ~= nil and character.Active == true
+	local playing = LIVE[S.State.Round.phase] == true and S.State.Me.state ~= "Lobby" and S.State.Me.state ~= "Tutorial"
+	self.Inside, self.Hidden = nil, false
+	if active and playing then
+		local feet = character.Position - Vector3.new(0, Config.Body.RootHeight, 0)
+		for _, hide in data and data.hides or {} do
+			local offset = feet - hide.pos
+			if math.abs(offset.Y) < 3 and Vector3.new(offset.X, 0, offset.Z).Magnitude < Config.Body.HideReach then
+				self.Inside = hide
+				self.Hidden = (character.Stance or 0) == Config.Stance.Still
+			end
+		end
+	end
+	for _, door in doors do
+		stepDoor(door, dt, active and character.Position or nil, active and character.Speed or 0)
+	end
+	for _, lamp in lamps do
+		stepLamp(lamp, dt)
+	end
+	stepDust()
+	stepRain(dt, playing)
+	if #moveParts > 0 then
+		workspace:BulkMoveTo(moveParts, moveFrames, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(moveParts)
+		table.clear(moveFrames)
+	end
+end
+
+-- For tests.
+function House:Look()
+	return { doors = doors, lamps = lamps, specks = specks }
+end
+
+return House
+]]></ProtectedString>
+						</Properties>
+					</Item>
 					<Item class="ModuleScript" referent="RBXC023E73B43AEAEF5C0D37F91DA1EE120">
 						<Properties>
 							<string name="Name">Input</string>
@@ -12848,7 +14860,8 @@ return Input
 						<Properties>
 							<string name="Name">Listener</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- The Listener as a client knows it: a run of footfalls. It is drawn between the last two and not a stud further.
+-- The Listener as a client knows it: a run of footfalls. It is drawn between the last two and not a stud further, and
+-- hardly ever all of it: each sound lights the part that made it. You get the whole thing when it is on top of you.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Palette = require(Shared.Palette)
@@ -12857,14 +14870,43 @@ local Listener = {
 	Proximity = 0, -- 0 to 1: how close it last sounded. Drives the HUD, the drone and the heartbeat
 	Position = nil, -- where it was last drawn, floor level, or nil while it is silent
 	Visible = false,
+	Silence = 0, -- 1 while it was near and making noise a moment ago, and now is not
+	Whole = false, -- the last sound showed all of it
+	Looming = false, -- it is standing over you
+	LastHeard = nil, -- where the last sound of it came from, and how long ago
+	Quiet = math.huge,
 }
 
 local S
 local KIND = Config.Noise
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
-local LINGER = 1.15 -- seconds the figure burns on after its last sound
+local LINGER = 1.8 -- seconds the figure burns on after its last sound
 local REACH = Config.Listener.StepRadius * 1.15
 local TAU = 2 * math.pi
+local WHOLE_NEAR, WHOLE_RUNNING = 7, 16 -- studs within which nothing is held back
+-- Seconds of quiet, after each kind of sound, before the quiet means something.
+local PATIENCE = { step = 1, tell = 1.75, Breath = 5 }
+local HOLD = 5 -- the hush lets go again after this long
+local RHYTHM = 0.25 -- how near it has to have been
+-- Joints of the rig: 1 pelvis, 2 chest, 3 neck, 4 head, 5 6 left arm, 7 8 right arm, 9 10 left leg, 11 12 right leg.
+local function joints(...)
+	local set = {}
+	for _, index in { ... } do
+		set[index] = true
+	end
+	return set
+end
+local FAR = 34 -- studs beyond which a step is only shins. Closer, the horn comes with it: you should know what that is
+local SHINS = joints(10, 12)
+local STEPS = { joints(4, 9, 10, 12), joints(3, 4, 10, 12, 6), joints(4, 10, 11, 12), joints(3, 4, 10, 12, 8) }
+local GLIMPSES = {
+	Click = joints(3, 4),
+	Turn = joints(3, 4),
+	Loom = joints(4), -- never used: it always shows all of itself then
+	Drag = joints(7, 8),
+	Breath = joints(4, 8),
+	Scream = joints(2, 3, 4, 5, 7),
+}
 
 local rig, highlight
 local clock = 0
@@ -12875,6 +14917,8 @@ local heardAt = -100
 local screamAt = -100
 local stance = 0
 local dread, dreadAt = 0, -100
+local lastTell -- `f` of the last sound if it was a tell
+local footfalls = 0
 
 function Listener:Init(services)
 	S = services
@@ -12896,7 +14940,9 @@ end
 
 function Listener:Clear()
 	hide()
-	self.Proximity, dread = 0, 0
+	self.Proximity, self.Silence, dread = 0, 0, 0
+	lastTell = nil
+	self.Looming, self.LastHeard, self.Quiet = false, nil, math.huge
 	heardAt, screamAt, dreadAt = -100, -100, -100
 end
 
@@ -12908,8 +14954,32 @@ local function ear(): Vector3
 	return workspace.CurrentCamera.CFrame.Position
 end
 
+-- Which part of it a sound lights up. nil: all of it.
+function Listener:Glimpse(event)
+	local distance = (event.p - ear()).Magnitude
+	if S.State.Round.phase == "Overtime" or distance < WHOLE_NEAR or event.f == "Loom" or S.State.Settings.gentle then
+		return nil
+	elseif event.s == Config.Stance.Sprint and distance < WHOLE_RUNNING then
+		return nil
+	elseif event.k == KIND.Scream then
+		return GLIMPSES.Scream
+	end
+	local part = GLIMPSES[event.f or ""]
+	if part then
+		return part
+	end
+	if distance > FAR then
+		return SHINS
+	end
+	footfalls += 1
+	return STEPS[footfalls % #STEPS + 1]
+end
+
 function Listener:Heard(event)
 	local position = event.p
+	local part = self:Glimpse(event)
+	self.Whole = part == nil
+	rig:Only(part)
 	local gap = clock - heardAt
 	local at = self.Position or to
 	if to and gap < 1.7 and (position - to).Magnitude < 14 then
@@ -12954,11 +15024,18 @@ function Listener:Start()
 		if S.State.Me.state ~= "Ghost" then
 			dread = math.max(near, dread * math.exp(-(clock - dreadAt) * 0.45))
 			dreadAt = clock
+			self.LastHeard = event.p
+			if event.f == "Loom" and distance < 9 then
+				self.Looming = true
+			elseif kind == KIND.ListenerStep and not GLIMPSES[event.f or ""] then
+				self.Looming = false -- it has taken a step: it is over, one way or the other
+			end
+			lastTell = if kind == KIND.Snore then "Snore" elseif GLIMPSES[event.f or ""] then event.f else nil
 			-- Asleep it is only a ring on the floor. You find out what it looks like when it gets up.
 			if kind ~= KIND.Snore and not S.World.LightsOn then
 				self:Heard(event)
 			end
-			if kind == KIND.ListenerStep and distance < 16 and S.Camera then
+			if kind == KIND.ListenerStep and not lastTell and distance < 16 and S.Camera then
 				S.Camera:Shake(0.16 * (1 - distance / 16))
 			end
 		end
@@ -12983,6 +15060,13 @@ function Listener:Step(dt)
 	if self.Proximity < 0.002 then
 		self.Proximity = 0
 	end
+	local since = clock - dreadAt
+	self.Quiet = since
+	if self.Looming and since > 3 then
+		self.Looming = false
+	end
+	local patience = if lastTell then PATIENCE[lastTell] or PATIENCE.tell else PATIENCE.step
+	self.Silence = if dread > RHYTHM and lastTell ~= "Snore" and since > patience and since < patience + HOLD then 1 else 0
 	if not to then
 		return
 	end
@@ -13005,7 +15089,7 @@ function Listener:Step(dt)
 	-- nearer. `Position` still glides underneath, because the camera and the dread want to know where it really is.
 	rig:Pose(CFrame.new(to + ROOT + shudder) * CFrame.Angles(0, toYaw, 0), stance, speed, dt)
 	local fade = math.clamp(1 - (quiet - 0.1) / (LINGER - 0.1), 0, 1)
-	local seen = math.max(fade ^ 3.2, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
+	local seen = math.max(fade ^ 1.8, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
 	rig:SetGlow(seen)
 	highlight.OutlineTransparency = 1 - seen
 	-- Black, not transparent: it is a hole in whatever the wave lights up behind it.
@@ -14367,6 +16451,10 @@ local function monsterStep(stance: number)
 	noise({ k = NOISE.ListenerStep, p = monster.at, r = Config.Listener.StepRadius, c = Palette.ListenerIndex, y = monster.yaw, s = stance })
 end
 
+local function monsterClick()
+	noise({ k = NOISE.ListenerStep, p = monster.at, r = Config.Listener.ClickRadius, c = Palette.ListenerIndex, y = monster.yaw, s = STANCE.Still, f = "Click" })
+end
+
 local function scream()
 	noise({ k = NOISE.Scream, p = monster.at, r = Config.Listener.ScreamRadius, c = Palette.ListenerIndex, y = monster.yaw, s = STANCE.Still })
 end
@@ -14399,12 +16487,12 @@ local function moveMonster(dt: number)
 		end
 		return
 	end
-	-- Standing, it shifts its weight now and then, so you always know roughly where it is.
+	-- Standing, it turns and clicks, as it will in a round, so you always know roughly where it is.
 	monster.idle += dt
-	if monster.idle > 1.5 then
+	if monster.idle > 1.4 then
 		monster.idle = 0
 		monster.yaw = Motion.Wrap(monster.yaw + (if math.sin(clock * 3) > 0 then 0.7 else -0.7))
-		monsterStep(STANCE.Still)
+		monsterClick()
 	end
 end
 
@@ -14745,6 +16833,7 @@ local Config = require(Shared.Config)
 local Kit = script.Parent.Parent.World
 local Quality = require(Kit.Quality)
 local Sonar = require(Kit.Sonar)
+local Traces = require(Kit.Traces)
 
 local World = {
 	Data = nil,
@@ -14880,7 +16969,13 @@ function World:Load(data, folder: Instance?)
 	end
 	local segments = cachedSegments[data]
 	if not segments then
-		segments = require(Shared:WaitForChild("MapKit")).Segments(data, Config.Echo.SegmentLength)
+		segments = table.clone(require(Shared:WaitForChild("MapKit")).Segments(data, Config.Echo.SegmentLength))
+		for _, stroke in data.strokes or {} do
+			table.insert(segments, stroke)
+		end
+		for _, trace in Traces.For(data.id) do
+			table.insert(segments, trace)
+		end
 		cachedSegments[data] = segments
 	end
 	if self.Data == data then -- working the edges out can take a moment
@@ -15481,6 +17576,7 @@ local ORDER = {
 	{ "Character", root.Controllers },
 	{ "Camera", root.Controllers },
 	{ "Listener", root.Controllers },
+	{ "House", root.Controllers },
 	{ "Zone", root.Controllers },
 	{ "Lobby", root.Controllers },
 	{ "Ghost", root.Controllers },
@@ -15488,6 +17584,7 @@ local ORDER = {
 	{ "Tutorial", root.Controllers },
 	{ "Dread", root.UI },
 	{ "Hud", root.UI },
+	{ "Captions", root.UI },
 	{ "Touch", root.UI },
 	{ "Banner", root.UI },
 	{ "GhostHud", root.UI },
@@ -15569,6 +17666,8 @@ local State = {
 		palette = "Normal", -- Normal | Deutan | Protan | Tritan
 		soundCompass = false, -- on-screen direction arcs for players without audio
 		reducedFlash = false,
+		gentle = false, -- frightens less: see docs/art-direction.md
+		captions = false, -- what there is to hear, in words
 		cameraShake = 1, -- 0 to 1
 		volume = 1,
 		sensitivity = 1,
@@ -16189,8 +18288,10 @@ function Banner:_layoutToast()
 	local phase = S.State.Round.phase
 	local playing = S.State.Me.state ~= "Lobby" and (phase == "Drop" or LIVE[phase] == true) or S.State.Me.state == "Tutorial"
 	self.Toast.BackgroundTransparency = if playing then 1 else 0
-	self.Toast.Position = UDim2.fromOffset(left + 40, if playing then top + math.max(76, 66 / Kit.Scale) else size.Y - bottom - 40 * k)
-	self.Toast.Size = UDim2.fromOffset(math.min(820 * k, size.X - left - 80), 34 * k)
+	-- The name of the game stands in the bottom left corner of the menu, so the line starts to the right of it.
+	local from = if playing then left + 40 else math.max(left + 40, size.X * 0.42)
+	self.Toast.Position = UDim2.fromOffset(from, if playing then top + math.max(76, 66 / Kit.Scale) else size.Y - bottom - 44 * k)
+	self.Toast.Size = UDim2.fromOffset(math.min(820 * k, size.X - from - 40), 34 * k)
 	self.ToastTitle.TextSize = 26 * k
 	self.ToastBody.TextSize = Theme.Type.Small[1] * k
 	self.ToastTitle.Size = UDim2.new(1, 0, 1, -4)
@@ -16250,7 +18351,7 @@ function Banner:_wake(heard: boolean)
 		key = "Awake",
 		lines = { line("IT IS", Palette.Listener), line("AWAKE", Palette.Listener) },
 		accent = Palette.Listener,
-		note = if heard then "It hears better than you do." else "Somewhere you could not hear.",
+		note = if heard then "When it clicks, it is looking. When it stops, it has heard." else "Somewhere you could not hear.",
 		hold = 2.3,
 		priority = 3,
 	})
@@ -16629,13 +18730,166 @@ return Banner
 ]]></ProtectedString>
 						</Properties>
 					</Item>
+					<Item class="ModuleScript" referent="RBXD25594B3D74DB22FE5BD1927489D0EBE">
+						<Properties>
+							<string name="Name">Captions</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+-- What there is to hear, in words, for anybody who cannot or would rather not. Only sounds the player really gets, and
+-- where they came from: the same knowledge as the ears have, no more.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Palette = require(Shared.Palette)
+local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
+local Hud = require(script.Parent.Hud)
+
+local Captions = {}
+
+local S
+local N = Config.Noise
+local LINES = 3
+local STAY = 2.6
+local RED = { [N.ListenerStep] = true, [N.Scream] = true, [N.Snore] = true }
+local WORDS = {
+	[N.Step] = "Footsteps", [N.Clap] = "A clap", [N.Bottle] = "Glass breaks", [N.Strike] = "Somebody swings", [N.Elim] = "Somebody falls",
+	[N.Flare] = "An air horn", [N.ListenerStep] = "Heavy steps", [N.Scream] = "It screams", [N.Hum] = "Something hums",
+	[N.Heartbeat] = "A heartbeat", [N.Snore] = "It is snoring",
+}
+local TELLS = { Click = "It clicks, searching", Turn = "Its head turns", Drag = "Nails along metal", Breath = "It breathes", Loom = "It bends over you" }
+local HAZARDS = { Piano = "A piano", Cymbal = "A cymbal", Drum = "A drum", Bell = "The school bell", Locker = "A locker slams", Door = "A door creaks", Drip = "Dripping" }
+local HOUSE = {
+	pipe = "Pipes knock", settle = "The building settles", far_door = "A door closes", rain = "Rain on the roof", thunder = "Thunder",
+	hinge = "A door creaks", chain = "A lamp swings", pant = "You are out of breath",
+}
+
+function Captions:Init(services)
+	S = services
+	self._lines = {}
+end
+
+-- "ahead", "behind", "left", "right", and how far.
+function Captions.Where(from: Vector3, yaw: number, point: Vector3): string
+	local away = (point - from).Magnitude
+	if away < 5 then
+		return "right here"
+	end
+	local turn = Hud.Bearing(from, yaw, point) % 1
+	local side = if turn < 0.125 or turn > 0.875 then "ahead" elseif turn < 0.375 then "right" elseif turn < 0.625 then "behind" else "left"
+	return if away > 45 then side .. ", far" elseif away < 16 then side .. ", close" else side
+end
+
+function Captions:Say(text: string, point: Vector3?, color: Color3?)
+	if not self.Gui or S.State.Settings.captions ~= true then
+		return
+	end
+	local here = S.Character and S.Character.Active and S.Character.Position
+	local where = if point and here then Captions.Where(here, S.Camera and S.Camera.Yaw or 0, point) else nil
+	-- The same thing again only keeps its line alive.
+	for _, line in self._lines do
+		if line.text == text and line.life > 0 then
+			line.life = STAY
+			line.where = where
+			self:_write(line)
+			return
+		end
+	end
+	local oldest = self._lines[1]
+	for _, line in self._lines do
+		if line.life < oldest.life then
+			oldest = line
+		end
+	end
+	self._order += 1
+	oldest.text, oldest.where, oldest.life, oldest.born = text, where, STAY, self._order
+	oldest.color = color or Palette.Bone
+	self:_write(oldest)
+end
+
+function Captions:_write(line)
+	line.label.Text = if line.where then `{line.text}  ({line.where})` else line.text
+	line.label.TextColor3 = line.color
+end
+
+function Captions:Start()
+	local gui, root = Kit.Screen("Captions", 12)
+	self.Gui = gui
+	self._order = 0
+	for index = 1, LINES do
+		self._lines[index] = {
+			label = Kit.Text({ Name = "Line", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 1), BackgroundColor3 = Palette.Void, Parent = root }),
+			life = 0, born = 0, color = Palette.Bone,
+		}
+	end
+	gui.Enabled = false
+	S.State.NoiseHeard:Connect(function(event)
+		if event.w or not event.p or S.State.Me.state == "Ghost" then
+			return
+		end
+		local text = if event.k == N.ListenerStep then TELLS[event.f or ""] or WORDS[event.k]
+			elseif event.k == N.Hazard then HAZARDS[event.f or ""] or "Something falls"
+			else WORDS[event.k]
+		if text then
+			self:Say(text, event.p, if RED[event.k] then Palette.Listener:Lerp(Palette.Bone, 0.35) else nil)
+		end
+	end)
+	if S.Audio and S.Audio.Murmured then
+		S.Audio.Murmured:Connect(function(name, point)
+			if HOUSE[name] then
+				self:Say(HOUSE[name], point, Palette.Ash)
+			end
+		end)
+	end
+end
+
+function Captions:Step(dt)
+	local me = S.State.Me.state
+	local on = S.State.Settings.captions == true and (me == "Alive" or me == "Tutorial")
+	self.Gui.Enabled = on
+	if not on then
+		return
+	end
+	local size, k = Hud.Canvas(), Hud.TypeScale()
+	-- On a phone the lower half is thumbs and the middle is where it stands. That leaves the top left.
+	local corner = Kit.Compact or (S.Input ~= nil and S.Input.Device == "Touch")
+	local left = Hud.Insets()
+	local shown = {}
+	for _, line in self._lines do
+		line.life = math.max(0, line.life - dt)
+		line.label.Visible = line.life > 0
+		if line.life > 0 then
+			table.insert(shown, line)
+		end
+	end
+	table.sort(shown, function(a, b)
+		return a.born > b.born
+	end)
+	for index, line in shown do
+		local label = line.label
+		label.TextSize = Theme.Type.Body[1] * k
+		label.AnchorPoint = if corner then Vector2.zero else Vector2.new(0.5, 1)
+		label.TextXAlignment = if corner then Enum.TextXAlignment.Left else Enum.TextXAlignment.Center
+		label.Size = UDim2.fromOffset(if corner then size.X * 0.36 else math.min(620 * k, size.X * 0.6), 30 * k)
+		label.Position = if corner
+			then UDim2.fromOffset(left + 24 * k, size.Y * 0.2 + (index - 1) * 32 * k)
+			else UDim2.fromOffset(size.X / 2, size.Y - 150 * k - (index - 1) * 32 * k)
+		label.BackgroundTransparency = if corner then 1 else 0.35
+		label.TextTransparency = 1 - math.min(1, line.life * 2)
+	end
+end
+
+return Captions
+]]></ProtectedString>
+						</Properties>
+					</Item>
 					<Item class="ModuleScript" referent="RBXEEFDD687FA7FCB409D28FA00CEF86EBA">
 						<Properties>
 							<string name="Name">Dread</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
 	Fear, as a layer over the picture and under the interface. The edges of your sight close in as the Listener comes nearer
-	and give a little on every beat of your heart; a scream leaves an after-image; and when it takes you, it takes the screen.
+	and give a little on every beat of your heart; when it goes quiet, so does your heart, and the dark leans in; a scream
+	leaves an after-image; and when it takes you, it takes the screen. The side of the screen it was last heard on goes red,
+	so you always know which way it is, and when it stands over you the screen tells you what to do about it.
 	It only repeats what you can already hear, so it gives nothing away.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -16648,6 +18902,7 @@ local Dread = { Biting = false }
 
 local LIVE = { Drop = true, Hunt = true, Silence = true, Overtime = true }
 local TEETH = 22
+local CLOSING = { Hands = 0.34, Drag = 0.4, Swallow = 0.55 } -- the others take their time
 local CLOSE, HELD, GONE = 0.2, 0.42, 0.35 -- seconds the mouth takes to shut, stays shut, and lets go
 
 function Dread:Init(services)
@@ -16656,7 +18911,7 @@ function Dread:Init(services)
 	self._beat, self._pulse, self._flare = 0, 0, 0
 end
 
-local function edge(parent, name, anchor, size, rotation)
+local function edge(parent, name, anchor, size, rotation, color)
 	local frame = Kit.New("Frame", {
 		Name = name,
 		AnchorPoint = anchor,
@@ -16668,7 +18923,7 @@ local function edge(parent, name, anchor, size, rotation)
 	})
 	local gradient = Kit.New("UIGradient", {
 		Rotation = rotation,
-		Color = ColorSequence.new(Color3.new()),
+		Color = ColorSequence.new(color or Color3.new()),
 		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.55), NumberSequenceKeypoint.new(1, 1) }),
 		Parent = frame,
 	})
@@ -16684,6 +18939,28 @@ function Dread:Start()
 		edge(root, "Top", Vector2.new(0, 0), UDim2.fromScale(1, 0.3), 90),
 		edge(root, "Bottom", Vector2.new(0, 1), UDim2.fromScale(1, 0.3), 270),
 	}
+	-- Which way it is. Right, behind, left, ahead: quarters of a turn, clockwise from the front.
+	self.Cues = {
+		{ edge = edge(root, "CueAhead", Vector2.new(0, 0), UDim2.fromScale(1, 0.16), 90, Palette.Listener), turn = 0 },
+		{ edge = edge(root, "CueRight", Vector2.new(1, 0), UDim2.fromScale(0.14, 1), 180, Palette.Listener), turn = 0.25 },
+		{ edge = edge(root, "CueBehind", Vector2.new(0, 1), UDim2.fromScale(1, 0.2), 270, Palette.Listener), turn = 0.5 },
+		{ edge = edge(root, "CueLeft", Vector2.new(0, 0), UDim2.fromScale(0.14, 1), 0, Palette.Listener), turn = 0.75 },
+	}
+	for _, cue in self.Cues do
+		cue.level = 0
+		cue.edge.frame.BackgroundTransparency = 1
+	end
+	self.Order = Kit.Lettering(root, { Name = "Order", Text = "DO NOT MOVE", Cap = 46, Color = Palette.Listener, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.86) })
+	self.Order.Instance.Visible = false
+	-- From inside a cupboard: the slats of what is left of its door. The middle stays open.
+	self.Slats = {}
+	for index, y in { 0.02, 0.15, 0.28, 0.72, 0.85, 0.98 } do
+		self.Slats[index] = Kit.New("Frame", { Name = "Slat", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(1.02, 0.062), Rotation = (index % 3 - 1) * 0.35, BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, Parent = root })
+		Kit.New("Frame", { Name = "Lip", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Palette.Soot, BackgroundTransparency = 1, Parent = self.Slats[index] })
+	end
+	self.Word = Kit.Text({ Name = "Word", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.785), Size = UDim2.fromOffset(640, 40), TextSize = 26, TextTransparency = 1, Parent = root })
+	self._in = Kit.Spring(0, 2.4, 1)
+	self._told = 0
 	self.Flare = Kit.New("Frame", { Name = "Flare", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Palette.Listener, Parent = root })
 
 	-- The horn from the inside: a black iris whose rim is the last thing you see.
@@ -16711,7 +18988,7 @@ function Dread:Start()
 	end)
 	S.State.Eliminated:Connect(function(elim)
 		if elim.id == S.State.Me.id and elim.cause == "Listener" then
-			self:Bite()
+			self:Bite(self:_how())
 		end
 	end)
 	S.State.RoundChanged:Connect(function(round, previous)
@@ -16721,14 +18998,109 @@ function Dread:Start()
 	end)
 end
 
-function Dread:Bite()
+-- How it found you decides how it ends.
+function Dread:_how(): string
+	local monster, character = S.Listener or {}, S.Character or {}
+	if self._loomed then
+		return "Swallow" -- you moved
+	end
+	local at, here = monster.LastHeard, character.Position
+	if at and here then
+		local look = workspace.CurrentCamera.CFrame.LookVector
+		if Vector3.new(at.X - here.X, 0, at.Z - here.Z):Dot(Vector3.new(look.X, 0, look.Z)) < 0 then
+			return "Hands" -- it was behind you
+		end
+	end
+	return if character.Stance == Config.Stance.Sprint then "Drag" else "Mouth"
+end
+
+function Dread:Bite(kind: string?)
 	self.Biting = true
+	self.Kind = kind or "Mouth"
 	self._bite = 0
 	self.BiteGui.Enabled = true
 	if S.Audio and S.Audio.Play then
 		S.Audio:Play("scream", { volume = 0.9, pitch = 1.25 })
 	end
-	self:_mouth(0)
+	self.Rim.Path.Visible = self.Kind == "Mouth" or self.Kind == "Swallow"
+	self.Black.Size, self.Black.Position = UDim2.fromScale(1, 1), UDim2.new()
+	self:_draw(0)
+end
+
+function Dread:_draw(shut: number)
+	if self.Kind == "Hands" then
+		self:_hands(shut)
+	elseif self.Kind == "Drag" then
+		self:_drag(shut)
+	elseif self.Kind == "Swallow" then
+		self:_swallow(shut)
+	else
+		self:_mouth(shut)
+	end
+end
+
+local function stroke(path, points)
+	local control = {}
+	for index, point in points do
+		control[index] = Path2DControlPoint.new(UDim2.fromScale(point.X, point.Y))
+	end
+	path.Visible = #points > 0
+	path:SetControlPoints(control)
+end
+
+-- Fingers, round both sides of your face. Five and five, too long, with one joint more than there should be.
+function Dread:_hands(shut: number)
+	self.Mouth.Size = UDim2.fromScale(1, 1)
+	for index, path in self.Teeth do
+		if index > 20 then
+			path.Visible = false
+			continue
+		end
+		local finger, side = (index - 1) // 2, if index % 2 == 0 then 1 else -1
+		if finger >= 10 then
+			path.Visible = false
+			continue
+		end
+		local row = finger % 5
+		local double = finger >= 5 -- the second stroke gives each finger a thickness
+		local y = 0.24 + row * 0.12 + (if double then 0.022 else 0)
+		local reach = math.max(0, shut * 1.15 - row * 0.04) * (0.4 + 0.12 * math.sin(row * 1.4 + 0.6))
+		local curl = 0.05 * shut + 0.02 * Kit.Hash(row * 3.1)
+		local x = if side < 0 then 0 else 1
+		stroke(path, {
+			Vector2.new(x, y - 0.05),
+			Vector2.new(x - side * reach * 0.42, y - 0.075),
+			Vector2.new(x - side * reach * 0.75, y - 0.03),
+			Vector2.new(x - side * reach * (if double then 0.96 else 1), y + curl),
+		})
+	end
+end
+
+-- You were running. The floor goes one way and you go the other.
+function Dread:_drag(shut: number)
+	self.Mouth.Size = UDim2.fromScale(1, 1)
+	for index, path in self.Teeth do
+		if index > 8 then
+			path.Visible = false
+			continue
+		end
+		local x = 0.18 + (index - 1) * 0.09 + 0.03 * Kit.Hash(index)
+		local top = 0.95 - shut * (0.7 + 0.25 * Kit.Hash(index * 2.3))
+		stroke(path, { Vector2.new(x, 1), Vector2.new(x + 0.02 * (Kit.Hash(index * 5.7) - 0.5), (1 + top) / 2), Vector2.new(x + 0.05 * (Kit.Hash(index * 9.1) - 0.5), top) })
+	end
+	self.Black.Size, self.Black.Position = UDim2.fromScale(1, 0.15 + 0.95 * shut), UDim2.fromScale(0, 0.95 - 0.95 * shut)
+end
+
+-- You moved. No teeth and no hurry: it only has to lower its head.
+function Dread:_swallow(shut: number)
+	local size = Kit.Viewport / Kit.Scale
+	local across = math.max(size.X, size.Y) * (0.04 + 1.5 * shut)
+	self.Mouth.Size = UDim2.fromOffset(across, across)
+	for index, path in self.Teeth do
+		local angle = index / #self.Teeth * 2 * math.pi
+		local out = Vector2.new(math.cos(angle), math.sin(angle))
+		stroke(path, if index % 2 == 0 then { Vector2.new(0.5, 0.5) + out * 0.5, Vector2.new(0.5, 0.5) + out * (0.24 - 0.1 * shut) } else {})
+	end
 end
 
 function Dread:_release()
@@ -16751,6 +19123,7 @@ function Dread:_mouth(shut: number)
 		for n, point in { base - along * 0.03, tip, base + along * 0.03 } do
 			points[n] = Path2DControlPoint.new(UDim2.fromScale(0.5 + point.X, 0.5 + point.Y))
 		end
+		path.Visible = true
 		path:SetControlPoints(points)
 	end
 end
@@ -16761,18 +19134,75 @@ function Dread:_stepBite(dt)
 	end
 	self._bite += dt
 	local t = self._bite
-	if t >= CLOSE + HELD + GONE then
+	local close = CLOSING[self.Kind] or CLOSE
+	if t >= close + HELD + GONE then
 		self:_release()
 		return
 	end
-	local calm = Kit.ReducedFlash
-	self.Mouth.Visible = not calm and t < CLOSE + 0.05
+	local calm = Kit.ReducedFlash or S.State.Settings ~= nil and S.State.Settings.gentle == true
+	self.Mouth.Visible = not calm and t < close + 0.05
 	if self.Mouth.Visible then
-		self:_mouth(math.min(1, t / CLOSE) ^ 2)
+		self:_draw(math.min(1, t / close) ^ 2)
 	end
-	self.Black.BackgroundTransparency = if t < CLOSE
-		then 1 - 0.9 * (t / CLOSE) ^ (if calm then 1 else 3)
-		else math.clamp((t - CLOSE - HELD) / GONE, 0, 1)
+	self.Black.BackgroundTransparency = if t < close
+		then 1 - 0.9 * (t / close) ^ (if calm then 1 elseif self.Kind == "Drag" then 0.5 else 3)
+		else math.clamp((t - close - HELD) / GONE, 0, 1)
+	if t >= close then
+		self.Black.Size, self.Black.Position = UDim2.fromScale(1, 1), UDim2.new()
+	end
+end
+
+function Dread:_shelter(dt: number)
+	local house = S.House or {}
+	local inside, hidden = house.Inside ~= nil, house.Hidden == true
+	self._in.Target = if inside then 1 else 0
+	local shown = math.clamp(self._in:Step(dt), 0, 1)
+	for _, slat in self.Slats do
+		slat.BackgroundTransparency = 1 - 0.94 * shown
+		slat.Lip.BackgroundTransparency = 1 - shown
+	end
+	-- Said each time it changes, then left alone.
+	local word = if not inside then nil elseif hidden then "Hidden, for as long as you do not move." else "Stand still to hide."
+	if word ~= self._word then
+		self._word, self._told = word, 0
+		if word then
+			self.Word.Text = word
+		end
+	end
+	self._told += dt
+	self.Word.TextSize = if Kit.Compact then 38 else 26
+	self.Word.TextTransparency = if word and not (S.Listener and S.Listener.Looming) then math.clamp((self._told - 2.6) / 0.8, 0, 1) else 1
+end
+
+function Dread:_cue(dt: number, near: number)
+	local monster, character = S.Listener or {}, S.Character
+	local at, here = monster.LastHeard, character and character.Position
+	local fresh = math.clamp(1.6 - (monster.Quiet or math.huge) * 0.5, 0, 1) -- it fades like the sound did
+	local turn
+	if at and here and fresh > 0 then
+		local look = workspace.CurrentCamera.CFrame.LookVector
+		local offset = at - here
+		turn = (math.atan2(offset.X, -offset.Z) - math.atan2(look.X, -look.Z)) / (2 * math.pi) % 1
+	end
+	local strength = fresh * math.clamp(near * 1.5 - 0.08, 0, 1) * (if S.State.Settings and S.State.Settings.gentle then 1.2 else 1)
+	for _, cue in self.Cues do
+		local wanted = 0
+		if turn then
+			local apart = math.abs((turn - cue.turn + 0.5) % 1 - 0.5)
+			wanted = math.clamp(1 - apart / 0.2, 0, 1) * strength
+		end
+		cue.level += (wanted - cue.level) * (1 - math.exp(-dt * (if wanted > cue.level then 14 else 3)))
+		cue.edge.frame.BackgroundTransparency = 1 - math.min(0.68, cue.level * 0.66)
+	end
+	local looming = monster.Looming == true
+	if looming ~= self._looming then
+		self._looming = looming
+		self.Order.Instance.Visible = looming
+		if looming then
+			self.Order:Write(0.25)
+		end
+	end
+	self._loomed = looming or (self._loomed and (monster.Quiet or 0) < 0.5)
 end
 
 function Dread:Step(dt)
@@ -16787,7 +19217,8 @@ function Dread:Step(dt)
 	end
 	local near = S.Listener and S.Listener.Proximity
 	near = if type(near) == "number" then math.clamp(near, 0, 1) else 0
-	self._beat += dt * (0.9 + near * 1.7)
+	local hush = S.Audio and S.Audio.Hush or 0
+	self._beat += dt * (0.9 + near * 1.7) * (1 - hush)
 	if self._beat >= 1 then
 		self._beat %= 1
 		self._pulse = math.max(self._pulse, near)
@@ -16795,12 +19226,14 @@ function Dread:Step(dt)
 	self._pulse *= math.exp(-dt * 5)
 	self._flare *= math.exp(-dt * 6)
 	-- The dark comes in to about half way. Further, and it would be hiding things you have a right to see.
-	local reach = 0.72 + 0.62 * near + 0.16 * self._pulse
+	local reach = 0.72 + 0.62 * near + 0.16 * self._pulse + 0.06 * hush
 	for index, entry in self.Edges do
 		local size = entry.size
 		entry.frame.Size = if index <= 2 then UDim2.fromScale(size.X.Scale * reach, 1) else UDim2.fromScale(1, size.Y.Scale * reach)
 		entry.frame.BackgroundTransparency = 1 - shown * (0.62 + 0.36 * near)
 	end
+	self:_cue(dt, near)
+	self:_shelter(dt)
 	self.Flare.BackgroundTransparency = 1 - self._flare * (if Kit.ReducedFlash then 0.05 else 0.24)
 end
 
@@ -18122,6 +20555,7 @@ function Hud:Init(services)
 	self._rise = Kit.Spring(0, 1.6, 1)
 	self._size = Kit.Spring(0.66, 3.5, 0.5)
 	self._show = Kit.Spring(0, 2, 0.9)
+	self._hunted = Kit.Spring(0, 0.8, 1)
 	self._heart, self._predictIn, self._worn, self._outsideAt = 0, 0, 0, 0
 	self._device = "Keyboard"
 end
@@ -18241,7 +20675,15 @@ function Hud:Step(dt)
 	end
 
 	local clock = os.clock()
-	local away = 1 - show
+	-- When it is close there is only the dark. The clock and the furniture come back once it has gone.
+	local near, me = self:_proximity(), S.State.Me.state
+	local looming = S.Listener and S.Listener.Looming == true
+	if me ~= "Alive" or S.State.Settings.gentle or S.State.Round.phase ~= "Hunt" or near < 0.3 and not looming then
+		self._hunted.Target = 0
+	elseif near > 0.55 or looming then
+		self._hunted.Target = 1
+	end
+	local away = math.max(1 - show, math.clamp(self._hunted:Step(dt), 0, 1))
 	local size = Hud.Canvas()
 	if self._dying then
 		-- The line goes dead, then its two halves come off the wall one after the other.
@@ -22427,6 +24869,8 @@ local ROWS = {
 	{ key = "quality", name = "QUALITY", choices = { { "Auto", "AUTO" }, { "High", "HIGH" }, { "Low", "LOW" } } },
 	{ key = "soundCompass", name = "SOUND COMPASS", hint = "Draws where sounds come from, for playing without audio.", choices = { { false, "OFF" }, { true, "ON" } } },
 	{ key = "reducedFlash", name = "REDUCED FLASHING", hint = "Slower, softer light.", choices = { { false, "OFF" }, { true, "ON" } } },
+	{ key = "captions", name = "CAPTIONS", hint = "What there is to hear, in words, and from where.", choices = { { false, "OFF" }, { true, "ON" } } },
+	{ key = "gentle", name = "GENTLE MODE", hint = "No teeth, no tricks, and you always see all of it coming.", choices = { { false, "OFF" }, { true, "ON" } } },
 }
 
 function Settings.Open(ctx)
@@ -22547,8 +24991,8 @@ function Settings.Open(ctx)
 	end
 
 	if L.Compact then
-		-- Seven rows do not fit a phone in one column, so the short ones pair up.
-		local pitch = (L.Bottom - top) / 4
+		-- Nine rows do not fit a phone in one column, so the short ones pair up.
+		local pitch = (L.Bottom - top) / 5
 		local column = (width - 60) * 0.5
 		local label = 270
 		build(ROWS[1], UDim2.fromOffset(L.X, top), UDim2.fromOffset(width, pitch), label)
@@ -23726,6 +26170,179 @@ return TutorialHud
 					<Properties>
 						<string name="Name">World</string>
 					</Properties>
+					<Item class="ModuleScript" referent="RBXAE0FD00BB7E49289151D54E2FC10A80A">
+						<Properties>
+							<string name="Name">Acoustics</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+--[[
+	How the building carries a sound. Two questions: what does a room do to a noise made inside it, and which way does the
+	noise come when there is a wall in between. Both are answered from the map data, so a new map needs no new numbers.
+]]
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local MapKit = require(Shared.MapKit)
+local Nav = require(Shared.Nav)
+
+local Acoustics = {}
+
+local METRE = 0.28 -- one stud in metres
+local PLASTER = 0.085 -- old plaster, doors that do not fit, windows
+local GLAZED = 0.045 -- tiled to the ceiling
+-- Share of the sound a surface keeps for itself.
+local ABSORB = { Tile = 0.03, Concrete = 0.04, Wood = 0.08, Carpet = 0.45, Metal = 0.05, Glass = 0.04, Water = 0.015 }
+local PAPER = 0.3 -- furniture is mostly soft edges, gaps and books
+
+-- What a doorway or a wall does to a voice, in decibels.
+local CORNER = { mid = -2.5, high = -9, gain = 0.88 }
+local THROUGH = { mid = -11, high = -34, gain = 0.62 }
+local AIR = 0.09 -- decibels of treble lost per stud
+local DETOUR, SLACK = 2.4, 26 -- a way round longer than this is no way round: what you hear is the wall
+local EAR = Vector3.new(0, 1.6, 0) -- above a point on the floor: over desks, under door frames
+local CELL = 3
+local KEEP = 1.5 -- seconds a route stays good
+
+Acoustics.Outside = { name = "", decay = 1.4, wet = -13, density = 0.9, diffusion = 0.85 }
+
+local function measure(data, room)
+	local size = (room.max - room.min) * METRE
+	local volume = size.X * size.Y * size.Z
+	local ground = size.X * size.Z
+	local walls = 2 * (size.X + size.Z) * size.Y
+	local floor = MapKit.SurfaceAt(data, Vector3.new((room.min.X + room.max.X) / 2, room.min.Y + 0.5, (room.min.Z + room.max.Z) / 2))
+	return {
+		name = room.name,
+		volume = volume,
+		surface = 2 * ground + walls,
+		absorbed = ground * (ABSORB[floor] or 0.03) + (ground + walls) * (if room.walls == "Tile" then GLAZED else PLASTER),
+		clutter = 0,
+		long = math.max(size.X, size.Z) / math.min(size.X, size.Z),
+	}
+end
+
+--[[
+	{ [room name] = { decay, wet, density, diffusion } }, in the units of ReverbSoundEffect.
+	Sabine: the ring lasts as long as the room is large and hard. The gym takes seconds, the library swallows it whole.
+]]
+function Acoustics.Rooms(data)
+	local measured = {}
+	for _, room in data.rooms do
+		table.insert(measured, { room = room, at = measure(data, room) })
+	end
+	for _, box in data.boxes do
+		if box.kind == "prop" then
+			local p, size = box.cf.Position, box.size * METRE
+			for _, entry in measured do
+				local low, high = entry.room.min, entry.room.max
+				if p.X >= low.X and p.X <= high.X and p.Y >= low.Y and p.Y <= high.Y and p.Z >= low.Z and p.Z <= high.Z then
+					local area = 2 * (size.X * size.Y + size.Y * size.Z + size.X * size.Z)
+					local soft = if box.surface == "Metal" or box.surface == "Glass" or box.surface == "Tile" then ABSORB[box.surface] else PAPER
+					entry.at.absorbed += area * soft * 0.7
+					entry.at.clutter += 1
+					break
+				end
+			end
+		end
+	end
+	local rooms = {}
+	for _, entry in measured do
+		local at = entry.at
+		local decay = math.clamp(0.161 * at.volume / at.absorbed, 0.25, 6)
+		rooms[at.name] = {
+			name = at.name,
+			decay = decay,
+			-- The longer it rings the more of it there is next to the sound itself.
+			wet = math.clamp(-14 + 4.6 * math.log(decay, 2), -22, -5),
+			density = math.clamp(0.35 + at.clutter / 50, 0.35, 1),
+			-- Between two long bare walls a sound flutters instead of blurring. It is how you know a corridor.
+			diffusion = if at.long > 3 then 0.3 else math.clamp(0.55 + at.clutter / 80, 0.55, 1),
+		}
+	end
+	return rooms
+end
+
+-- Where a noise seems to come from, and what is left of it.
+local Paths = {}
+Paths.__index = Paths
+
+-- blocked(a, b): is there something solid between two points?
+function Acoustics.Paths(data, blocked)
+	return setmetatable({ nav = if data.nodes and #data.nodes > 0 then Nav.new(data) else nil, blocked = blocked, known = {}, clearedAt = 0 }, Paths)
+end
+
+local function through(source: Vector3)
+	return { pos = source, mid = THROUGH.mid, high = THROUGH.high, gain = THROUGH.gain, open = false }
+end
+
+function Paths:_find(ear: Vector3, source: Vector3)
+	local direct = (source - ear).Magnitude
+	if not self.blocked(ear, source) then
+		return { pos = source, mid = 0, high = -math.min(10, direct * AIR), gain = 1, open = true }
+	end
+	if not self.nav then
+		return through(source)
+	end
+	local points = self.nav:Path(ear, source)
+	local last = points[#points]
+	if not last or Vector3.new(last.X - source.X, 0, last.Z - source.Z).Magnitude > 6 or math.abs(last.Y - source.Y) > 6 then
+		return through(source)
+	end
+	local length, bend, at, heading = 0, 0, ear, nil
+	local corner = points[1] + EAR
+	local seen = true
+	for _, point in points do
+		local leg = Vector3.new(point.X - at.X, 0, point.Z - at.Z)
+		if leg.Magnitude > 0.5 then
+			if heading then
+				bend += math.acos(math.clamp(heading:Dot(leg.Unit), -1, 1))
+			end
+			heading = leg.Unit
+		end
+		length += (point + EAR - at).Magnitude
+		at = point + EAR
+		seen = seen and not self.blocked(ear, at)
+		if seen then
+			corner = at -- the furthest place on the way that is still in plain sight: usually a doorway
+		end
+	end
+	if length > direct * DETOUR + SLACK then
+		return through(source)
+	end
+	local bends = math.max(1, bend / (math.pi / 2))
+	local toCorner = corner - ear
+	return {
+		pos = if toCorner.Magnitude > 1 then ear + toCorner.Unit * length else source,
+		mid = math.max(THROUGH.mid + 2, CORNER.mid * bends),
+		high = math.max(THROUGH.high + 6, CORNER.high * bends - length * AIR),
+		gain = math.max(THROUGH.gain, CORNER.gain ^ bends),
+		open = false,
+	}
+end
+
+--[[
+	{ pos, mid, high, gain, open }: play the sound at `pos`, with this much taken out of it. Around a corner that is the
+	doorway it comes through, as far away as it had to travel. Straight through a wall it is a thump from the true place.
+]]
+function Paths:Hear(ear: Vector3, source: Vector3, clock: number)
+	if clock - self.clearedAt > KEEP then
+		self.clearedAt = clock
+		table.clear(self.known)
+	end
+	local key = `{math.floor(ear.X / CELL)},{math.floor(ear.Y / 8)},{math.floor(ear.Z / CELL)}:{math.floor(source.X / CELL)},{math.floor(source.Y / 8)},{math.floor(source.Z / CELL)}`
+	local found = self.known[key]
+	if not found then
+		found = self:_find(ear, source)
+		self.known[key] = found
+	end
+	if found.open and found.pos ~= source then
+		found = table.clone(found)
+		found.pos = source
+	end
+	return found
+end
+
+return Acoustics
+]]></ProtectedString>
+						</Properties>
+					</Item>
 					<Item class="ModuleScript" referent="RBX3B3369A9A3BA13FF9CED51A574BD63CA">
 						<Properties>
 							<string name="Name">Marks</string>
@@ -24266,42 +26883,71 @@ local function horn(pieces, frame: CFrame, throat: number, mouth: number, depth:
 	end
 end
 
+-- Round flesh. `along` is the axis a limb runs in; the engine's cylinders lie along X.
+local function limb(at: Vector3, length: number, thick: number, along: string?)
+	local turn = if along == "x" then IDENTITY elseif along == "z" then A(0, math.pi / 2, 0) else A(0, 0, math.pi / 2)
+	return { cf = CFrame.new(at) * turn, size = V(length, thick, thick), shape = "Cylinder" }
+end
+
+local function ball(at: Vector3, size: number)
+	return { cf = CFrame.new(at), size = V(size, size, size), shape = "Ball" }
+end
+
+-- A lit line through several points: the outline of somebody, drawn once down each side.
+local function contour(pieces, thick: number, points)
+	for index = 1, #points - 1 do
+		table.insert(pieces, strip(points[index], points[index + 1], thick))
+	end
+end
+
 -- Joints are listed parents first. at: joint position in the parent's space. main: the part that carries the joint.
+-- An ordinary person, a little underfed. Shoulders, ribs, a waist, hips: enough that a flash across them is somebody.
 local function person()
 	local joints = {
-		{ name = "Pelvis", parent = 0, at = V(0, -0.45, 0), main = { cf = C(0, 0, 0), size = V(0.5, 0.3, 0.3) } },
-		{ name = "Chest", parent = 1, at = V(0, 0.15, 0), main = { cf = C(0, 0.78, 0), size = V(0.16, 1.56, 0.36) } },
-		{ name = "Head", parent = 2, at = V(0, 1.66, 0), main = { cf = C(0, 0.55, -0.04), size = V(0.44, 0.88, 0.54) } },
+		{ name = "Pelvis", parent = 0, at = V(0, -0.45, 0), main = { cf = C(0, 0.02, 0) * A(0, 0, 0), size = V(0.56, 0.4, 0.4), shape = "Cylinder" } },
+		{ name = "Chest", parent = 1, at = V(0, 0.15, 0), main = { cf = C(0, 0.34, 0) * A(0, 0, math.pi / 2), size = V(0.6, 0.5, 0.46), shape = "Cylinder" } },
+		{ name = "Head", parent = 2, at = V(0, 1.66, 0), main = { cf = C(0, 0.56, 0), size = V(0.66, 0.66, 0.66), shape = "Ball" } },
 	}
 	local pieces = { {}, {}, {} }
-	pieces[2] = {
-		flank(1, 0.64, 1.56, 0.4),
-		flank(-1, 0.64, 1.56, 0.4),
-		strip(V(-0.66, 1.58, 0), V(0.66, 1.58, 0), 0.055),
-		strip(V(-0.66, 1.56, 0), V(-0.05, 0.03, 0), 0.045),
-		strip(V(0.66, 1.56, 0), V(0.05, 0.03, 0), 0.045),
-		{ cf = C(0, 1.08, 0) * A(0, 0, math.pi / 4), size = V(0.17, 0.17, 0.46), glow = true, mark = true },
-	}
-	pieces[3] = {
-		-- All the way round the back of the head, because that is the side its owner looks at.
-		strip(V(-0.235, 0.1, 0.22), V(-0.235, 1.0, 0.22), 0.045),
-		strip(V(0.235, 0.1, 0.22), V(0.235, 1.0, 0.22), 0.045),
-		strip(V(-0.25, 1.0, 0.22), V(0.25, 1.0, 0.22), 0.045),
-		strip(V(-0.25, 0.1, 0.22), V(0.25, 0.1, 0.22), 0.04),
-	}
+	local torso, head = pieces[2], pieces[3]
+	table.insert(torso, limb(V(0, 0.92, 0), 0.72, 0.68))
+	table.insert(torso, limb(V(0, 1.4, 0), 1.16, 0.36, "x"))
+	table.insert(torso, limb(V(0, 1.66, 0), 0.34, 0.24))
+	for _, side in { -1, 1 } do
+		contour(torso, 0.042, { V(side * 0.14, 1.74, 0.12), V(side * 0.4, 1.6, 0.1), V(side * 0.62, 1.44, 0.04), V(side * 0.4, 0.92, 0.06), V(side * 0.27, 0.36, 0.05), V(side * 0.32, -0.06, 0.04) })
+	end
+	table.insert(torso, { cf = C(0, 1.08, 0) * A(0, 0, math.pi / 4), size = V(0.17, 0.17, 0.74), glow = true, mark = true })
+	-- Jaw, then the line of the skull from ear to ear, set back because that is the side its owner looks at.
+	table.insert(head, { cf = C(0, 0.3, -0.09), size = V(0.36, 0.26, 0.42) })
+	local skull = {}
+	for index = 0, 8 do
+		local angle = -0.75 + index / 8 * (math.pi + 1.5)
+		table.insert(skull, V(math.cos(angle) * 0.35, 0.57 + math.sin(angle) * 0.36, 0.06))
+	end
+	contour(head, 0.042, skull)
 	for _, side in { -1, 1 } do
 		local shoulder = #joints + 1
-		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.7, 1.5, 0), main = { cf = C(0, -0.57, 0), size = V(0.19, 1.14, 0.21) } })
-		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -1.14, 0), main = { cf = C(0, -0.63, 0), size = V(0.13, 1.26, 0.15) } })
-		pieces[shoulder] = { strip(V(side * 0.11, 0, 0), V(side * 0.11, -1.1, 0), 0.04) }
-		pieces[shoulder + 1] = { strip(V(side * 0.08, -0.04, 0), V(side * 0.08, -1.24, 0), 0.04) }
+		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.7, 1.42, 0), main = { cf = C(0, -0.55, 0) * A(0, 0, math.pi / 2), size = V(1.1, 0.25, 0.25), shape = "Cylinder" } })
+		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -1.12, 0), main = { cf = C(0, -0.5, 0) * A(0, 0, math.pi / 2), size = V(1, 0.19, 0.19), shape = "Cylinder" } })
+		pieces[shoulder] = { ball(V(0, 0, 0), 0.34), strip(V(side * 0.14, 0, 0), V(side * 0.13, -1.06, 0), 0.036) }
+		pieces[shoulder + 1] = {
+			ball(V(0, 0, 0), 0.23),
+			{ cf = C(0, -1.2, -0.02), size = V(0.1, 0.36, 0.2) }, -- a hand, half closed
+			strip(V(side * 0.11, -0.04, 0), V(side * 0.09, -1.02, 0), 0.034),
+			strip(V(side * 0.08, -1.04, 0), V(side * 0.03, -1.38, -0.05), 0.034),
+		}
 	end
 	for _, side in { -1, 1 } do
 		local hip = #joints + 1
-		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.23, 0, 0), main = { cf = C(0, -0.65, 0), size = V(0.25, 1.3, 0.29) } })
-		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -1.3, 0), main = { cf = C(0, -0.62, 0), size = V(0.16, 1.24, 0.2) } })
-		pieces[hip] = { strip(V(side * 0.14, -0.05, 0), V(side * 0.14, -1.26, 0), 0.04) }
-		pieces[hip + 1] = { strip(V(side * 0.1, -0.02, 0), V(side * 0.1, -1.24, 0), 0.04) }
+		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.23, 0, 0), main = { cf = C(0, -0.62, 0) * A(0, 0, math.pi / 2), size = V(1.24, 0.35, 0.35), shape = "Cylinder" } })
+		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -1.3, 0), main = { cf = C(0, -0.56, 0) * A(0, 0, math.pi / 2), size = V(1.12, 0.25, 0.25), shape = "Cylinder" } })
+		pieces[hip] = { strip(V(side * 0.18, 0, 0), V(side * 0.15, -1.24, 0), 0.038) }
+		pieces[hip + 1] = {
+			ball(V(0, 0, 0), 0.29),
+			{ cf = C(0, -1.16, -0.16), size = V(0.24, 0.16, 0.66) }, -- a shoe
+			strip(V(side * 0.14, -0.04, 0), V(side * 0.12, -1.1, 0), 0.036),
+			strip(V(side * 0.12, -1.19, 0.16), V(side * 0.1, -1.19, -0.48), 0.036),
+		}
 	end
 	return { joints = joints, pieces = pieces, height = 5.4, dots = 9 }
 end
@@ -24393,12 +27039,18 @@ local function posePerson(self, speed: number, stance: number, dt: number)
 	local move, crouch, sprint = p.move, p.crouch, p.sprint
 	local cycle = p.phase * TAU
 	local breath = math.sin(p.clock * 1.6 + self._seed) * (1 - move)
+	-- Weight: the hips travel over whichever foot is down, and the body leans into a start and back from a stop.
+	local gained = if dt > 0 then math.clamp((speed - p.speed) / dt, -60, 60) else 0
+	p.speed = speed
+	p.lean += (gained * 0.0045 - p.lean) * (if dt <= 0 then 1 else 1 - math.exp(-dt * 7))
+	local sway = math.sin(cycle) * 0.07 * move + math.sin(p.clock * 0.55 + self._seed) * 0.05 * (1 - move)
+	local tip = math.cos(cycle) * 0.055 * move
 
 	local drop = 0.05 + 0.12 * move + 0.92 * crouch + 0.1 * sprint
 	local bob = math.cos(cycle * 2) * 0.06 * move * (1 + sprint)
-	turn[1] = C(0, bob - drop, 0) * A(0, math.sin(cycle) * 0.12 * move, 0)
+	turn[1] = C(sway, bob - drop, 0) * A(0, math.sin(cycle) * 0.12 * move, tip)
 	local twist = -math.sin(cycle) * (0.16 + 0.14 * sprint) * move
-	turn[2] = A(-(0.03 + 0.06 * move + 0.36 * sprint + 0.55 * crouch) + breath * 0.012, twist, 0)
+	turn[2] = A(-(0.03 + 0.06 * move + 0.36 * sprint + 0.55 * crouch) + breath * 0.012 - p.lean, twist, -tip * 1.7 - sway * 0.5)
 	-- The head stays level and turns a little by itself, listening.
 	turn[3] = A(0.05 * move + 0.28 * sprint + 0.42 * crouch, -twist * 0.8 + math.sin(p.clock * 0.7 + self._seed) * 0.22 * (1 - move), breath * 0.03)
 
@@ -24503,7 +27155,7 @@ end
 
 ---------------------------------------------------------------- building
 
-local function newPart(class: string, name: string, size: Vector3, glow: boolean): BasePart
+local function newPart(class: string, name: string, size: Vector3, glow: boolean, shape: string?): BasePart
 	local part = Instance.new(class)
 	part.Name = name
 	part.Size = size
@@ -24513,6 +27165,9 @@ local function newPart(class: string, name: string, size: Vector3, glow: boolean
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = not glow
+	if shape then
+		part.Shape = Enum.PartType[shape]
+	end
 	part.Massless = true
 	part.Anchored = false
 	return part
@@ -24555,7 +27210,7 @@ function Rig.new(kind: string, colour: number, options)
 		_marks = {}, -- the lit pieces that carry the wearer's own hue
 		_dots = {},
 		_seed = math.random() * 40,
-		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, hold = 1 },
+		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, hold = 1, speed = 0, lean = 0 },
 		_kinematic = false,
 		_level = 0,
 	}, Rig)
@@ -24570,7 +27225,7 @@ function Rig.new(kind: string, colour: number, options)
 	end
 	local mains = {}
 	for index, joint in spec.joints do
-		local main = newPart("Part", joint.name .. (if joint.side then (if joint.side < 0 then "L" else "R") else ""), joint.main.size, false)
+		local main = newPart("Part", joint.name .. (if joint.side then (if joint.side < 0 then "L" else "R") else ""), joint.main.size, false, joint.main.shape)
 		mains[index] = main
 		add(main, index, joint.main.cf)
 		if options.motors ~= false then
@@ -24586,7 +27241,7 @@ function Rig.new(kind: string, colour: number, options)
 		main.Parent = model
 	end
 	local function attach(piece, owner)
-		local part = newPart(if piece.wedge then "WedgePart" else "Part", if piece.glow then "Line" else "Facet", piece.size, piece.glow == true)
+		local part = newPart(if piece.wedge then "WedgePart" else "Part", if piece.glow then "Line" else "Facet", piece.size, piece.glow == true, piece.shape)
 		local index = add(part, owner, piece.cf)
 		if piece.glow then
 			table.insert(if piece.mark then self._marks else self._glow, part)
@@ -24637,7 +27292,7 @@ function Rig:SetColour(colour: number)
 		local points = Chladni.Points(entry.mode[1], entry.mode[2], #self._dots)
 		for index, dot in self._dots do
 			local point = points[(index - 1) % #points + 1]
-			local offset = C(point.X * 0.3, 1.08 + point.Y * 0.3, 0.23)
+			local offset = C(point.X * 0.3, 1.08 + point.Y * 0.3, 0.37)
 			self._offset[dot.index] = offset
 			if dot.weld then
 				dot.weld.C0 = self._spec.joints[2].main.cf:Inverse() * offset
@@ -24708,6 +27363,11 @@ function Rig:_anchor()
 	self._frames[#self._parts] = IDENTITY
 end
 
+-- From the next :Pose() on, draws only these joints: { [joint index] = true }, or nil for all of it.
+function Rig:Only(joints)
+	self._only = joints
+end
+
 -- Places the whole body: `frame` is the root centre, facing its look vector.
 function Rig:Pose(frame: CFrame, stance: number, speed: number, dt: number)
 	if not self._kinematic then
@@ -24721,9 +27381,9 @@ function Rig:Pose(frame: CFrame, stance: number, speed: number, dt: number)
 		local parent = if joint.parent == 0 then frame else world[joint.parent]
 		world[index] = parent * (turn[index] + joint.at)
 	end
-	local frames, owner, offset = self._frames, self._owner, self._offset
+	local frames, owner, offset, only = self._frames, self._owner, self._offset, self._only
 	for index = 1, #owner do
-		frames[index] = world[owner[index]] * offset[index]
+		frames[index] = if only and not only[owner[index]] then PARK else world[owner[index]] * offset[index]
 	end
 	frames[#owner + 1] = frame
 	workspace:BulkMoveTo(self._parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -24979,6 +27639,18 @@ local soft = false
 local rng = Random.new(5)
 local moveParts, moveFrames, moveCount = {}, {}, 0
 
+--[[
+	What each surface does with a sound. keep: share of the dashes that show at all. dim: steps down the ramp it starts at.
+	life: how long it stays. glitter: it breaks into sparks that come and go. ripple: it lights more than once.
+]]
+local ANSWERS = {
+	Glass = { keep = 1, dim = -1, life = 2.1, glitter = true },
+	Metal = { keep = 1, dim = -1, life = 1.35, long = 1.5 },
+	Water = { keep = 1, dim = 0, life = 2, ripple = true, long = 1.7 },
+	Carpet = { keep = 0.42, dim = 4, life = 0.55, long = 0.6 }, -- curtains, coats, mats: the light goes in and stays there
+}
+local PLAIN = { keep = 1, dim = 0, life = 1 }
+
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Include
 Sonar.Targets = {} -- [name] = the folder of solid things that belongs to it
@@ -25056,7 +27728,11 @@ local function retire(dash)
 	move(dash.part, PARK)
 end
 
-local function lay(position: Vector3, normal: Vector3, heading: Vector3, distance: number, spec)
+local function lay(position: Vector3, normal: Vector3, heading: Vector3, distance: number, spec, surface: string?)
+	local answer = ANSWERS[surface or ""] or PLAIN
+	if answer.keep < 1 and rng:NextNumber() > answer.keep then
+		return
+	end
 	local dash = dashes[nextDash]
 	if not dash then
 		return
@@ -25072,13 +27748,18 @@ local function lay(position: Vector3, normal: Vector3, heading: Vector3, distanc
 	local far = distance / spec.radius
 	dash.live, dash.lit = true, false
 	dash.born = clock + distance / spec.speed
-	dash.life = spec.life * (1 - 0.35 * far)
-	dash.first = 1 + math.floor((1 - spec.reveal * (1 - 0.5 * far)) * 7)
+	dash.life = spec.life * (1 - 0.35 * far) * answer.life
+	dash.first = math.clamp(1 + math.floor((1 - spec.reveal * (1 - 0.5 * far)) * 7) + answer.dim, 1, LAST - 4)
+	dash.answer = answer
+	dash.seed = rng:NextNumber(0, 6.28)
 	dash.level = 0
 	dash.ramp = spec.ramp
 	-- Dashes stand further apart the further they went, so they grow to keep the front in one piece.
-	dash.length = math.clamp(distance * rng:NextNumber(0.018, 0.05), 0.08, 0.9)
-	dash.width = rng:NextNumber(0.022, 0.045) * (1 + far * 0.9)
+	dash.length = (spec.length or math.clamp(distance * rng:NextNumber(0.018, 0.05), 0.08, 0.9)) * (answer.long or 1)
+	if answer.glitter then
+		dash.length = rng:NextNumber(0.05, 0.13)
+	end
+	dash.width = rng:NextNumber(0.022, 0.045) * (1 + far * 0.9) * (spec.width or 1)
 	live += 1
 end
 
@@ -25128,7 +27809,7 @@ function Sonar.Cast(origin: Vector3, spec): number
 		-- One that lands beside your eye is a plank across the screen, not part of a wall.
 		if hit and (hit.Position - eye).Magnitude > 5 then
 			hits += 1
-			lay(hit.Position, hit.Normal, heading, hit.Distance, spec)
+			lay(hit.Position, hit.Normal, heading, hit.Distance, spec, hit.Instance:GetAttribute("Surface"))
 		end
 	end
 	for index = 1, spec.runners do
@@ -25138,6 +27819,16 @@ function Sonar.Cast(origin: Vector3, spec): number
 		run(from, heading, if hit then math.max(0.5, hit.Distance - 1.4) else spec.radius, spec)
 	end
 	return hits
+end
+
+-- One drop from above: lands on whatever is highest under it. Rain uses it.
+function Sonar.Drop(from: Vector3, spec)
+	local hit = workspace:Raycast(from, Vector3.new(0, -40, 0), params)
+	if hit then
+		local angle = rng:NextNumber(0, 6.28)
+		lay(hit.Position, hit.Normal, Vector3.new(math.cos(angle), 0, math.sin(angle)), 0, spec, hit.Instance:GetAttribute("Surface"))
+	end
+	return hit ~= nil
 end
 
 local HOLD = 0.32 -- seconds a runner takes to die against what stopped it
@@ -25155,6 +27846,16 @@ function Sonar.Step(dt: number)
 						dash.lit = true
 						dash.part.Size = Vector3.new(dash.width, 0.02, dash.length)
 						move(dash.part, dash.frame)
+					end
+					local answer = dash.answer
+					if answer.glitter then
+						-- Sparks: each on its own clock, most of them dark at any moment.
+						level = if math.sin(clock * (17 + dash.seed) + dash.seed * 9) > 0.45 then math.max(1, level - 5) else LAST - 1
+						if soft then
+							level = math.max(level, 8)
+						end
+					elseif answer.ripple then
+						level = math.clamp(level + math.floor(3.5 * math.sin((clock - dash.born) * 9 + dash.seed)), 1, LAST - 1)
 					end
 					if level ~= dash.level then
 						dash.level = level
@@ -25205,6 +27906,145 @@ function Sonar.Live(): (number, number)
 end
 
 return Sonar
+]]></ProtectedString>
+						</Properties>
+					</Item>
+					<Item class="ModuleScript" referent="RBX0B6343145DB3F94AEA0DEBBE876D454E">
+						<Properties>
+							<string name="Name">Traces</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+--[[
+	What people left on the walls. Nothing marks these: they are lines like any other edge, so they show for as long as a
+	sound passes over them and then they are gone. The game never mentions them. What they add up to is in
+	docs/what-happened.md, and nowhere a player can see.
+]]
+local Alphabet = require(script.Parent.Parent.UI.Alphabet)
+
+local Traces = {}
+
+local UP = Vector3.yAxis
+local OFF = 0.07 -- studs off the plaster
+local UPSTAIRS = 16
+
+-- A place to write: where the wall is, which way it faces, and where along it the writing starts (its left end, to a reader).
+local function wall(facing: string, face: number, along: number, y: number)
+	local normal = if facing == "+x" then Vector3.xAxis elseif facing == "-x" then -Vector3.xAxis elseif facing == "+z" then Vector3.zAxis else -Vector3.zAxis
+	local at = if normal.X ~= 0 then Vector3.new(face, y, along) else Vector3.new(along, y, face)
+	return { at = at + normal * OFF, right = UP:Cross(normal) }
+end
+
+local function line(out, place, ax: number, ay: number, bx: number, by: number)
+	local a = place.at + place.right * ax + UP * ay
+	local b = place.at + place.right * bx + UP * by
+	if (b - a).Magnitude > 0.02 then
+		table.insert(out, { a = a, b = b, mid = (a + b) / 2, hazard = false, box = 0 })
+	end
+end
+
+local function write(out, place, text: string, cap: number)
+	for _, stroke in Alphabet.Strokes(text) do
+		local p = stroke.points
+		for at = 1, #p - 3, 2 do
+			line(out, place, p[at] * cap, (1 - p[at + 1]) * cap, p[at + 2] * cap, (1 - p[at + 3]) * cap)
+		end
+	end
+end
+
+local function ring(out, place, x: number, y: number, radius: number, pieces: number)
+	for index = 1, pieces do
+		local a, b = (index - 1) / pieces * 2 * math.pi, index / pieces * 2 * math.pi
+		line(out, place, x + math.cos(a) * radius, y + math.sin(a) * radius, x + math.cos(b) * radius, y + math.sin(b) * radius)
+	end
+end
+
+local function tally(out, place, count: number)
+	for index = 1, count do
+		local group, within = (index - 1) // 5, (index - 1) % 5
+		local x, y = (group % 4) * 3, -(group // 4) * 2.1
+		if within < 4 then
+			line(out, place, x + within * 0.45, y, x + within * 0.45 + 0.05, y + 1.4)
+		else
+			line(out, place, x - 0.25, y + 0.3, x + 1.7, y + 1.1)
+		end
+	end
+end
+
+local PLACES = {}
+
+function PLACES.School(out)
+	-- They agreed on a day, and kept count.
+	tally(out, wall("+x", -41.5, -38, 6.6), 41)
+	write(out, wall("+z", -33.5, -72, UPSTAIRS + 7.6), "DAY 41", 1.7)
+	write(out, wall("+z", -33.5, -72, UPSTAIRS + 5.4), "NOT ONE WORD", 1.1)
+	for _, x in { -55.5, -10, 26.5, 62 } do
+		write(out, wall("+z", -33.5, x, 6.4), "SHH", 0.9)
+	end
+	write(out, wall("-z", 13.5, -40, 6), "COUNT TO A HUNDRED", 0.7)
+	write(out, wall("+z", -19.5, 54, 7), "WHO RANG IT", 1)
+
+	-- Ruled, and never filled in.
+	local music = wall("-x", 71.5, -72, 8)
+	for system = 0, 1 do
+		for stave = 0, 4 do
+			for piece = 0, 3 do
+				line(out, music, piece * 4, -system * 2.6 - stave * 0.36, piece * 4 + 4, -system * 2.6 - stave * 0.36)
+			end
+		end
+		for _, bar in { 0, 5.4, 10.7, 16 } do
+			line(out, music, bar, -system * 2.6, bar, -system * 2.6 - 1.44)
+		end
+	end
+
+	-- A height chart, by the front door. One of them kept coming back to be measured.
+	local chart = wall("-x", -50.5, 42.6, 0)
+	line(out, chart, 0, 0.2, 0, 5)
+	line(out, chart, 0, 5, 0, 9.8)
+	for _, mark in { { 4, "TOM" }, { 4.6, "IDA" }, { 5.6, "MR H" }, { 6.4, "MR H" }, { 7.5, "MR H" }, { 9, "MR H" } } do
+		line(out, chart, -0.35, mark[1], 0.5, mark[1])
+		write(out, { at = chart.at + chart.right * 0.7 + UP * (mark[1] - 0.2), right = chart.right }, mark[2], 0.42)
+	end
+
+	-- The sick bay's chart, for testing something other than eyes.
+	local chartY = 8
+	for _, row in { { "S", 1.5 }, { "P E A", 1 }, { "K U P I", 0.7 }, { "C A N T H", 0.5 }, { "E A R Y O U", 0.36 } } do
+		chartY -= row[2] + 0.25
+		local place = wall("+x", 4.5, -11, chartY)
+		place.at -= place.right * (Alphabet.Measure(row[1]) * row[2] / 2)
+		write(out, place, row[1], row[2])
+	end
+
+	write(out, wall("-x", 3.5, -16, UPSTAIRS + 7), "HE IS STILL LISTENING", 1.1)
+	write(out, wall("-x", 3.5, -16, UPSTAIRS + 5.3), "FOR US", 1.1)
+
+	-- Where it sleeps, somebody has drawn sound.
+	for index = 1, 5 do
+		ring(out, wall("+x", -25.5, -12, 5.4), 0, 0, index * 0.62, 10 + index * 2)
+	end
+	write(out, wall("+z", -19.5, 0, 9), "SPEAK UP", 0.9)
+
+	-- Four nails, at the height of a hand nobody has, the length of the corridor.
+	for nail = 0, 3 do
+		local place = wall("-z", 25.5, 5, 8.3 + nail * 0.17)
+		for piece = 0, 5 do
+			local a, b = math.sin(piece * 1.7 + nail) * 0.16, math.sin((piece + 1) * 1.7 + nail) * 0.16
+			line(out, place, piece * 6 + nail * 0.3, a, piece * 6 + 5.7 + nail * 0.3, b)
+		end
+	end
+
+	-- Too big for the room it is in to be anything but shouted.
+	write(out, wall("-z", 74, 4, 11), "LOUDER", 3.4)
+end
+
+-- Extra lines for a map, in the shape MapKit.Segments returns. Empty for maps nobody has lived in.
+function Traces.For(id: string)
+	local out = {}
+	if PLACES[id] then
+		PLACES[id](out)
+	end
+	return out
+end
+
+return Traces
 ]]></ProtectedString>
 						</Properties>
 					</Item>

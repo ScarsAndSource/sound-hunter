@@ -70,42 +70,71 @@ local function horn(pieces, frame: CFrame, throat: number, mouth: number, depth:
 	end
 end
 
+-- Round flesh. `along` is the axis a limb runs in; the engine's cylinders lie along X.
+local function limb(at: Vector3, length: number, thick: number, along: string?)
+	local turn = if along == "x" then IDENTITY elseif along == "z" then A(0, math.pi / 2, 0) else A(0, 0, math.pi / 2)
+	return { cf = CFrame.new(at) * turn, size = V(length, thick, thick), shape = "Cylinder" }
+end
+
+local function ball(at: Vector3, size: number)
+	return { cf = CFrame.new(at), size = V(size, size, size), shape = "Ball" }
+end
+
+-- A lit line through several points: the outline of somebody, drawn once down each side.
+local function contour(pieces, thick: number, points)
+	for index = 1, #points - 1 do
+		table.insert(pieces, strip(points[index], points[index + 1], thick))
+	end
+end
+
 -- Joints are listed parents first. at: joint position in the parent's space. main: the part that carries the joint.
+-- An ordinary person, a little underfed. Shoulders, ribs, a waist, hips: enough that a flash across them is somebody.
 local function person()
 	local joints = {
-		{ name = "Pelvis", parent = 0, at = V(0, -0.45, 0), main = { cf = C(0, 0, 0), size = V(0.5, 0.3, 0.3) } },
-		{ name = "Chest", parent = 1, at = V(0, 0.15, 0), main = { cf = C(0, 0.78, 0), size = V(0.16, 1.56, 0.36) } },
-		{ name = "Head", parent = 2, at = V(0, 1.66, 0), main = { cf = C(0, 0.55, -0.04), size = V(0.44, 0.88, 0.54) } },
+		{ name = "Pelvis", parent = 0, at = V(0, -0.45, 0), main = { cf = C(0, 0.02, 0) * A(0, 0, 0), size = V(0.56, 0.4, 0.4), shape = "Cylinder" } },
+		{ name = "Chest", parent = 1, at = V(0, 0.15, 0), main = { cf = C(0, 0.34, 0) * A(0, 0, math.pi / 2), size = V(0.6, 0.5, 0.46), shape = "Cylinder" } },
+		{ name = "Head", parent = 2, at = V(0, 1.66, 0), main = { cf = C(0, 0.56, 0), size = V(0.66, 0.66, 0.66), shape = "Ball" } },
 	}
 	local pieces = { {}, {}, {} }
-	pieces[2] = {
-		flank(1, 0.64, 1.56, 0.4),
-		flank(-1, 0.64, 1.56, 0.4),
-		strip(V(-0.66, 1.58, 0), V(0.66, 1.58, 0), 0.055),
-		strip(V(-0.66, 1.56, 0), V(-0.05, 0.03, 0), 0.045),
-		strip(V(0.66, 1.56, 0), V(0.05, 0.03, 0), 0.045),
-		{ cf = C(0, 1.08, 0) * A(0, 0, math.pi / 4), size = V(0.17, 0.17, 0.46), glow = true, mark = true },
-	}
-	pieces[3] = {
-		-- All the way round the back of the head, because that is the side its owner looks at.
-		strip(V(-0.235, 0.1, 0.22), V(-0.235, 1.0, 0.22), 0.045),
-		strip(V(0.235, 0.1, 0.22), V(0.235, 1.0, 0.22), 0.045),
-		strip(V(-0.25, 1.0, 0.22), V(0.25, 1.0, 0.22), 0.045),
-		strip(V(-0.25, 0.1, 0.22), V(0.25, 0.1, 0.22), 0.04),
-	}
+	local torso, head = pieces[2], pieces[3]
+	table.insert(torso, limb(V(0, 0.92, 0), 0.72, 0.68))
+	table.insert(torso, limb(V(0, 1.4, 0), 1.16, 0.36, "x"))
+	table.insert(torso, limb(V(0, 1.66, 0), 0.34, 0.24))
+	for _, side in { -1, 1 } do
+		contour(torso, 0.042, { V(side * 0.14, 1.74, 0.12), V(side * 0.4, 1.6, 0.1), V(side * 0.62, 1.44, 0.04), V(side * 0.4, 0.92, 0.06), V(side * 0.27, 0.36, 0.05), V(side * 0.32, -0.06, 0.04) })
+	end
+	table.insert(torso, { cf = C(0, 1.08, 0) * A(0, 0, math.pi / 4), size = V(0.17, 0.17, 0.74), glow = true, mark = true })
+	-- Jaw, then the line of the skull from ear to ear, set back because that is the side its owner looks at.
+	table.insert(head, { cf = C(0, 0.3, -0.09), size = V(0.36, 0.26, 0.42) })
+	local skull = {}
+	for index = 0, 8 do
+		local angle = -0.75 + index / 8 * (math.pi + 1.5)
+		table.insert(skull, V(math.cos(angle) * 0.35, 0.57 + math.sin(angle) * 0.36, 0.06))
+	end
+	contour(head, 0.042, skull)
 	for _, side in { -1, 1 } do
 		local shoulder = #joints + 1
-		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.7, 1.5, 0), main = { cf = C(0, -0.57, 0), size = V(0.19, 1.14, 0.21) } })
-		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -1.14, 0), main = { cf = C(0, -0.63, 0), size = V(0.13, 1.26, 0.15) } })
-		pieces[shoulder] = { strip(V(side * 0.11, 0, 0), V(side * 0.11, -1.1, 0), 0.04) }
-		pieces[shoulder + 1] = { strip(V(side * 0.08, -0.04, 0), V(side * 0.08, -1.24, 0), 0.04) }
+		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.7, 1.42, 0), main = { cf = C(0, -0.55, 0) * A(0, 0, math.pi / 2), size = V(1.1, 0.25, 0.25), shape = "Cylinder" } })
+		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -1.12, 0), main = { cf = C(0, -0.5, 0) * A(0, 0, math.pi / 2), size = V(1, 0.19, 0.19), shape = "Cylinder" } })
+		pieces[shoulder] = { ball(V(0, 0, 0), 0.34), strip(V(side * 0.14, 0, 0), V(side * 0.13, -1.06, 0), 0.036) }
+		pieces[shoulder + 1] = {
+			ball(V(0, 0, 0), 0.23),
+			{ cf = C(0, -1.2, -0.02), size = V(0.1, 0.36, 0.2) }, -- a hand, half closed
+			strip(V(side * 0.11, -0.04, 0), V(side * 0.09, -1.02, 0), 0.034),
+			strip(V(side * 0.08, -1.04, 0), V(side * 0.03, -1.38, -0.05), 0.034),
+		}
 	end
 	for _, side in { -1, 1 } do
 		local hip = #joints + 1
-		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.23, 0, 0), main = { cf = C(0, -0.65, 0), size = V(0.25, 1.3, 0.29) } })
-		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -1.3, 0), main = { cf = C(0, -0.62, 0), size = V(0.16, 1.24, 0.2) } })
-		pieces[hip] = { strip(V(side * 0.14, -0.05, 0), V(side * 0.14, -1.26, 0), 0.04) }
-		pieces[hip + 1] = { strip(V(side * 0.1, -0.02, 0), V(side * 0.1, -1.24, 0), 0.04) }
+		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.23, 0, 0), main = { cf = C(0, -0.62, 0) * A(0, 0, math.pi / 2), size = V(1.24, 0.35, 0.35), shape = "Cylinder" } })
+		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -1.3, 0), main = { cf = C(0, -0.56, 0) * A(0, 0, math.pi / 2), size = V(1.12, 0.25, 0.25), shape = "Cylinder" } })
+		pieces[hip] = { strip(V(side * 0.18, 0, 0), V(side * 0.15, -1.24, 0), 0.038) }
+		pieces[hip + 1] = {
+			ball(V(0, 0, 0), 0.29),
+			{ cf = C(0, -1.16, -0.16), size = V(0.24, 0.16, 0.66) }, -- a shoe
+			strip(V(side * 0.14, -0.04, 0), V(side * 0.12, -1.1, 0), 0.036),
+			strip(V(side * 0.12, -1.19, 0.16), V(side * 0.1, -1.19, -0.48), 0.036),
+		}
 	end
 	return { joints = joints, pieces = pieces, height = 5.4, dots = 9 }
 end
@@ -197,12 +226,18 @@ local function posePerson(self, speed: number, stance: number, dt: number)
 	local move, crouch, sprint = p.move, p.crouch, p.sprint
 	local cycle = p.phase * TAU
 	local breath = math.sin(p.clock * 1.6 + self._seed) * (1 - move)
+	-- Weight: the hips travel over whichever foot is down, and the body leans into a start and back from a stop.
+	local gained = if dt > 0 then math.clamp((speed - p.speed) / dt, -60, 60) else 0
+	p.speed = speed
+	p.lean += (gained * 0.0045 - p.lean) * (if dt <= 0 then 1 else 1 - math.exp(-dt * 7))
+	local sway = math.sin(cycle) * 0.07 * move + math.sin(p.clock * 0.55 + self._seed) * 0.05 * (1 - move)
+	local tip = math.cos(cycle) * 0.055 * move
 
 	local drop = 0.05 + 0.12 * move + 0.92 * crouch + 0.1 * sprint
 	local bob = math.cos(cycle * 2) * 0.06 * move * (1 + sprint)
-	turn[1] = C(0, bob - drop, 0) * A(0, math.sin(cycle) * 0.12 * move, 0)
+	turn[1] = C(sway, bob - drop, 0) * A(0, math.sin(cycle) * 0.12 * move, tip)
 	local twist = -math.sin(cycle) * (0.16 + 0.14 * sprint) * move
-	turn[2] = A(-(0.03 + 0.06 * move + 0.36 * sprint + 0.55 * crouch) + breath * 0.012, twist, 0)
+	turn[2] = A(-(0.03 + 0.06 * move + 0.36 * sprint + 0.55 * crouch) + breath * 0.012 - p.lean, twist, -tip * 1.7 - sway * 0.5)
 	-- The head stays level and turns a little by itself, listening.
 	turn[3] = A(0.05 * move + 0.28 * sprint + 0.42 * crouch, -twist * 0.8 + math.sin(p.clock * 0.7 + self._seed) * 0.22 * (1 - move), breath * 0.03)
 
@@ -307,7 +342,7 @@ end
 
 ---------------------------------------------------------------- building
 
-local function newPart(class: string, name: string, size: Vector3, glow: boolean): BasePart
+local function newPart(class: string, name: string, size: Vector3, glow: boolean, shape: string?): BasePart
 	local part = Instance.new(class)
 	part.Name = name
 	part.Size = size
@@ -317,6 +352,9 @@ local function newPart(class: string, name: string, size: Vector3, glow: boolean
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = not glow
+	if shape then
+		part.Shape = Enum.PartType[shape]
+	end
 	part.Massless = true
 	part.Anchored = false
 	return part
@@ -359,7 +397,7 @@ function Rig.new(kind: string, colour: number, options)
 		_marks = {}, -- the lit pieces that carry the wearer's own hue
 		_dots = {},
 		_seed = math.random() * 40,
-		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, hold = 1 },
+		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, hold = 1, speed = 0, lean = 0 },
 		_kinematic = false,
 		_level = 0,
 	}, Rig)
@@ -374,7 +412,7 @@ function Rig.new(kind: string, colour: number, options)
 	end
 	local mains = {}
 	for index, joint in spec.joints do
-		local main = newPart("Part", joint.name .. (if joint.side then (if joint.side < 0 then "L" else "R") else ""), joint.main.size, false)
+		local main = newPart("Part", joint.name .. (if joint.side then (if joint.side < 0 then "L" else "R") else ""), joint.main.size, false, joint.main.shape)
 		mains[index] = main
 		add(main, index, joint.main.cf)
 		if options.motors ~= false then
@@ -390,7 +428,7 @@ function Rig.new(kind: string, colour: number, options)
 		main.Parent = model
 	end
 	local function attach(piece, owner)
-		local part = newPart(if piece.wedge then "WedgePart" else "Part", if piece.glow then "Line" else "Facet", piece.size, piece.glow == true)
+		local part = newPart(if piece.wedge then "WedgePart" else "Part", if piece.glow then "Line" else "Facet", piece.size, piece.glow == true, piece.shape)
 		local index = add(part, owner, piece.cf)
 		if piece.glow then
 			table.insert(if piece.mark then self._marks else self._glow, part)
@@ -441,7 +479,7 @@ function Rig:SetColour(colour: number)
 		local points = Chladni.Points(entry.mode[1], entry.mode[2], #self._dots)
 		for index, dot in self._dots do
 			local point = points[(index - 1) % #points + 1]
-			local offset = C(point.X * 0.3, 1.08 + point.Y * 0.3, 0.23)
+			local offset = C(point.X * 0.3, 1.08 + point.Y * 0.3, 0.37)
 			self._offset[dot.index] = offset
 			if dot.weld then
 				dot.weld.C0 = self._spec.joints[2].main.cf:Inverse() * offset
@@ -512,6 +550,11 @@ function Rig:_anchor()
 	self._frames[#self._parts] = IDENTITY
 end
 
+-- From the next :Pose() on, draws only these joints: { [joint index] = true }, or nil for all of it.
+function Rig:Only(joints)
+	self._only = joints
+end
+
 -- Places the whole body: `frame` is the root centre, facing its look vector.
 function Rig:Pose(frame: CFrame, stance: number, speed: number, dt: number)
 	if not self._kinematic then
@@ -525,9 +568,9 @@ function Rig:Pose(frame: CFrame, stance: number, speed: number, dt: number)
 		local parent = if joint.parent == 0 then frame else world[joint.parent]
 		world[index] = parent * (turn[index] + joint.at)
 	end
-	local frames, owner, offset = self._frames, self._owner, self._offset
+	local frames, owner, offset, only = self._frames, self._owner, self._offset, self._only
 	for index = 1, #owner do
-		frames[index] = world[owner[index]] * offset[index]
+		frames[index] = if only and not only[owner[index]] then PARK else world[owner[index]] * offset[index]
 	end
 	frames[#owner + 1] = frame
 	workspace:BulkMoveTo(self._parts, frames, Enum.BulkMoveMode.FireCFrameChanged)

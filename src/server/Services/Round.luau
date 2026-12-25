@@ -34,6 +34,7 @@ local cast = {} -- actors in this round, in roster order
 local fallen = {} -- the same actors, in the order they went out
 local out = {} -- [actor] = true
 local diedAt = {} -- [actor] = server time
+local spent = {} -- [userId] = true: has had their life this round, so coming back is not another one
 local deserted = {} -- [actor] = true: left for the tutorial, so no pay
 local closing -- { at, winner, overtime } while the last elimination rings out
 local dirty = false
@@ -265,12 +266,55 @@ local function placeGhost(actor)
 	S.Actors:Place(actor, CFrame.new(centre), "Ghost")
 end
 
+-- The free spawn furthest from everybody alive and from the Listener.
+local function quietSpawn(): CFrame
+	local best, bestDistance = S.Map.Data.spawns[1], -1
+	for _, spawn in S.Map.Data.spawns do
+		local nearest = if S.Listener.Pos then (S.Listener.Pos - spawn.Position).Magnitude else math.huge
+		for _, actor in S.Actors:Alive() do
+			nearest = math.min(nearest, (actor.pos - spawn.Position).Magnitude)
+		end
+		if nearest > bestDistance then
+			best, bestDistance = spawn, nearest
+		end
+	end
+	return best
+end
+
+-- With rounds this long, a stranger who arrives a minute in would watch for four. A bot gives up its place instead.
+local function takeSeat(actor): boolean
+	local open = Round.Phase == "Drop" or (Round.Phase == "Hunt" and now() - Round.StartedAt < Config.Players.LateJoin)
+	if not open or closing or spent[actor.userId] or table.find(cast, actor) then
+		return false
+	end
+	local seat
+	for index, other in cast do
+		-- The least involved one: nobody should lose a bot they were fighting to a stranger.
+		if other.isBot and not out[other] and (not seat or other.elims < cast[seat].elims) then
+			seat = index
+		end
+	end
+	if not seat then
+		return false
+	end
+	local bot = cast[seat]
+	cast[seat] = actor
+	deserted[actor] = nil
+	call("Actors", "SetState", bot, "Ghost")
+	call("Actors", "Remove", bot)
+	call("Actors", "ResetForRound", actor)
+	call("Actors", "Place", actor, quietSpawn(), "Alive")
+	call("Replay", "Join", actor)
+	return true
+end
+
 local function toDrop()
 	table.clear(cast)
 	table.clear(fallen)
 	table.clear(out)
 	table.clear(diedAt)
 	table.clear(deserted)
+	table.clear(spent)
 	closing = nil
 	Round.Number += 1
 	Round.SilenceAt = nil
@@ -302,6 +346,7 @@ local function toHunt()
 	call("Items", "Begin")
 	call("Hazards", "Begin")
 	call("Listener", "Begin")
+	call("Director", "Begin")
 	call("Replay", "Begin")
 	call("Bots", "Begin")
 	Round.Started:Fire()
@@ -324,6 +369,7 @@ end
 local function stopArena()
 	call("Zone", "End")
 	call("Listener", "End")
+	call("Director", "End")
 	call("Hazards", "End")
 	call("Items", "End")
 	call("Bots", "End")
@@ -335,6 +381,9 @@ local function fall(actor)
 	end
 	out[actor] = true
 	diedAt[actor] = now()
+	if actor.player then
+		spent[actor.userId] = true
+	end
 	table.insert(fallen, actor)
 	actor.placement = #cast - #fallen + 1
 	Round:Touch()
@@ -527,6 +576,10 @@ end
 
 -- Puts a player who has just become available where the round can use them.
 function Round:Admit(actor)
+	if takeSeat(actor) then
+		Round:Touch()
+		return
+	end
 	if Round.Phase == "Drop" or Round.Live then
 		placeGhost(actor)
 		if S.Zone.State then

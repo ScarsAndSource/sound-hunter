@@ -181,7 +181,7 @@ const soundLength = (s) => { let h = 0; for (const c of s.p.SoundId) h = (h * 31
 const playSound = (s) => {
 	if (s.p.SoundId === "") return [];
 	const { machine } = s;
-	s.p.TimePosition = 0;
+	if (s.p.Playing) s.p.TimePosition = 0; // otherwise it starts where a script last put it
 	s.startedAt = world(s).time;
 	const was = s.p.Playing;
 	s.p.Playing = true;

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Sound Hunter</title>
+<meta name="claude:search" content="A playable browser version of Sound Hunter, a first round of hide and seek in a pitch black school where you only see what sound touches. Walk, clap, throw bottles and strike while a red creature called the Listener hunts by noise. Hide in cupboards and stand still when it bends over you. A dark stealth horror game against bots, for keyboard or phone.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Titillium+Web:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+html,body{margin:0;overscroll-behavior:none;height:100%;background:#000;color:#e4eaee;font:600 16px/1.5 "Titillium Web",Bahnschrift,"Segoe UI",sans-serif;overflow:hidden}
+#stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:100vw;height:min(100vh,64vw);outline:0;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#gui{pointer-events:none}
+#grab{position:absolute;left:50%;top:64%;transform:translate(-50%,-50%);padding:10px 22px;background:#000c;font-size:18px;pointer-events:none}#grab[hidden]{display:none}
+#stick{display:none;position:absolute;width:112px;height:112px;margin:-56px;border:2px solid #59636c;border-radius:50%;pointer-events:none}#stick i{position:absolute;left:34px;top:34px;width:40px;height:40px;border-radius:50%;background:#e4eaee66}
+#big{position:fixed;right:10px;bottom:10px;min-height:44px;padding:0 16px;font-size:15px;background:#14181c;color:#a2adb6}#big:hover{background:#282d33}#big[hidden]{display:none}:fullscreen #big{display:none}
+#intro{position:fixed;inset:0;overflow:auto;display:grid;place-content:center;gap:22px;padding:24px;background:#000}
+#intro::before{content:"";position:fixed;left:50%;top:44%;width:20px;height:20px;margin:-10px;border-radius:50%;border:2px solid #d6e2ec;animation:wave 3.6s linear infinite}
+@keyframes wave{from{transform:scale(1);opacity:.7}to{transform:scale(90);opacity:0}}@media(prefers-reduced-motion:reduce){#intro::before{animation:none;opacity:0}}
+h1{margin:0;font-size:clamp(40px,9vw,84px);line-height:.95;font-weight:700}p{margin:0;max-width:52ch;color:#a2adb6}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 20px}dt{color:#e4eaee}dd{margin:0;color:#808991}
+button{justify-self:start;min-height:52px;padding:0 44px;border:0;background:#e4eaee;color:#090b0d;font:inherit;font-size:22px;cursor:pointer}button:hover{background:#fff}button:focus-visible{outline:3px solid #808991;outline-offset:4px}button:disabled{background:#282d33;color:#808991;cursor:wait}
+#turn{display:none;position:fixed;inset:0;place-content:center;padding:32px;background:#000;font-size:24px;text-align:center}#fault{color:#ff6a70}.touch{display:none}@media(pointer:coarse){#stage{height:100vh}#big{top:10px;right:auto;bottom:auto;left:10px;opacity:.7}@media(orientation:portrait){#turn{display:grid}}dl{display:none}.touch{display:block}}
+</style></head><body>
+<div id="stage" tabindex="0" aria-label="Sound Hunter"><canvas id="scene"></canvas><canvas id="gui"></canvas><div id="grab" hidden>Click to look around</div><div id="stick"><i></i></div></div>
+<button id="big" hidden>Full screen</button>
+<div id="turn">Turn your phone sideways.</div>
+<main id="intro">
+<h1>Sound Hunter</h1>
+<p>You cannot see. You can only hear where things are. Every sound lights what it touches, and tells everyone where you were. Be the last one standing. Use headphones.</p>
+<dl><dt>W A S D</dt><dd>walk</dd><dt>Shift</dt><dd>sprint, which is loud</dd><dt>C</dt><dd>crouch, which is quiet</dd><dt>Space</dt><dd>clap, to see everything for a second</dd><dt>Left click</dt><dd>strike somebody close</dd><dt>Right click</dt><dd>throw a bottle, so it goes there instead</dd><dt>E</dt><dd>use what you picked up</dd></dl>
+<p class="touch">Left thumb walks. Drag on the right to look. The buttons do the rest.</p>
+<button id="play" disabled>Loading</button><div id="fault" role="alert"></div>
+</main>
+<script>/*DATA*/</script>
+<script>/*CODE*/</script>
+</body></html>

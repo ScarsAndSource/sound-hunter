@@ -38,6 +38,8 @@ local NEWCOMER_LEVEL = 3 -- anybody below this gets gentler opponents
 local SENSE = { [STILL] = 3.6, [CROUCH] = 5, [WALK] = 7, [SPRINT] = 7 } -- studs at which a body in the open is noticed
 local STRIKE_FROM = Config.Strike.Reach - 1.2
 local PANIC = 11 -- studs at which running away beats sneaking away
+local SHUN = 30 -- studs around the last place the Listener was heard that nobody goes to look at
+local SHUN_FOR = 20
 local PATHS_PER_STEP = 2
 local PATH_EVERY = 0.6
 
@@ -59,6 +61,8 @@ local brains = {} -- [actor] = brain
 local running = false
 local pathBudget = 0
 local graceUntil = 0
+local BACK_OFF = 18 -- seconds after any swing at a person in which no other bot tries
+local warned = {} -- [actor] = until when they are left in peace. Nobody's first swing lands
 local quietUntil = 0 -- until then bots mostly leave each other alone
 
 local function now(): number
@@ -134,7 +138,8 @@ function Bots:Begin()
 	local base = Bots.SkillFor(lowest)
 	local time = now()
 	quietUntil = time + 50
-	graceUntil = time + if lowest < NEWCOMER_LEVEL then 15 else 5
+	graceUntil = time + if lowest < NEWCOMER_LEVEL then 40 else 12
+	table.clear(warned)
 	for _, actor in S.Actors:Alive() do
 		if actor.isBot then
 			local persona = actor.persona or CAST[1]
@@ -231,6 +236,14 @@ local function hear(brain, spec, time: number)
 			closing = last ~= nil and time - last.at < 3 and distance < last.distance,
 			asleep = kind == Kind.Snore,
 		}
+		if spec.surface == "Loom" and distance < 8 then
+			-- It is standing over them. Everybody knows what to do. Not everybody can.
+			if S.Director:Ahead() or chance(0.5 + 0.45 * brain.skill) then
+				brain.freezeUntil = math.max(brain.freezeUntil, time + 5.5)
+				brain.sight = nil
+				brain.blindUntil = time + 5.5
+			end
+		end
 		return
 	end
 
@@ -295,6 +308,12 @@ local function circle(ahead: number): (Vector3?, number)
 	return zone.c, S.Zone:RadiusAt(now() + ahead)
 end
 
+-- Whatever happened over there, the Listener is with it.
+local function shunned(brain, pos: Vector3): boolean
+	local threat = brain.threat
+	return threat ~= nil and now() - threat.at < SHUN_FOR and (pos - threat.pos).Magnitude < SHUN
+end
+
 local function somewhere(brain): Vector3
 	local actor = brain.actor
 	local centre, radius = circle(8)
@@ -309,7 +328,7 @@ local function somewhere(brain): Vector3
 	for _ = 1, 4 do
 		local spot = S.Map.Nav:RandomPoint(rng)
 		local score = -math.abs(flatDistance(spot, feet(actor)) - 45)
-		if brain.threat and now() - brain.threat.at < 15 then
+		if brain.threat and now() - brain.threat.at < SHUN_FOR then
 			score += math.min(60, (spot - brain.threat.pos).Magnitude) * 1.5
 		end
 		if not best or score > bestScore then
@@ -365,6 +384,28 @@ local function slipAway(brain, time: number)
 	end
 	brain.freezeUntil = 0
 	brain.fleeUntil = time + 3
+end
+
+-- Into the nearest cupboard, if it is close, empty, and not past the thing they are hiding from.
+local function takeCover(brain): boolean
+	local here, best, nearest = feet(brain.actor), nil, 20
+	for _, hide in S.Map.Data.hides or {} do
+		local away = (hide.pos - here).Magnitude
+		if away < nearest and math.abs(hide.pos.Y - here.Y) < 3 and (hide.pos - brain.threat.pos).Magnitude > away + 6 then
+			local taken = false
+			for _, other in S.Actors:Alive() do
+				taken = taken or (other ~= brain.actor and S.Map:HideAt(feet(other)) == hide)
+			end
+			if not taken then
+				best, nearest = hide, away
+			end
+		end
+	end
+	if not best then
+		return false
+	end
+	go(brain, "Hide", best.pos, CROUCH)
+	return true
 end
 
 local function ambush(brain)
@@ -435,6 +476,9 @@ local function follow(brain, clue)
 	local time = now()
 	brain.clue = clue
 	local distance = (clue.pos - feet(brain.actor)).Magnitude
+	if shunned(brain, clue.pos) and chance(0.9 - brain.bold * 0.25) then
+		return
+	end
 	if brain.mode == "Flee" and time < (brain.fleeUntil or 0) then
 		return
 	end
@@ -508,7 +552,7 @@ local function swing(brain, time: number)
 		-- because a school emptied before the person playing has met anybody is no fun.
 		local nerveless = (1 - brain.bold) * 0.35
 		if target.isBot then
-			nerveless = if time < quietUntil then 0.9 else 0.45
+			nerveless = if S.Director:Ahead() then 1 elseif time < quietUntil then 0.9 else 0.6
 		end
 		brain.sight.fights = not chance(nerveless)
 	end
@@ -520,10 +564,22 @@ local function swing(brain, time: number)
 		brain.fleeUntil = time + 3
 		return
 	end
+	if not target.isBot and time < (warned[target] or 0) then
+		brain.sight = nil
+		brain.blindUntil = time + 2.5
+		flee(brain, feet(target))
+		return
+	end
 	local yaw = yawTo(actor.pos, target.pos) + rng:NextNumber(-0.25, 0.25)
 	local clumsy = lerp(0.5, 0.12, brain.skill)
 	if target.isBot then
 		clumsy += 0.3 -- or they would finish each other off before anybody met them
+	end
+	if not target.isBot then
+		if not warned[target] then
+			clumsy = 1
+		end
+		warned[target] = time + BACK_OFF -- the first one goes past your ear. You will not need telling twice
 	end
 	if chance(clumsy) then
 		-- A proper miss, wide enough for the other person to hear exactly how close it was.
@@ -557,6 +613,8 @@ local function arrive(brain, time: number)
 			halt(brain, rng:NextNumber(0.8, 2.4))
 		end
 		brain.mode = "Wander"
+	elseif mode == "Hide" then
+		halt(brain, rng:NextNumber(7, 14))
 	elseif mode == "Flee" then
 		if chance(0.3 + brain.patient * 0.5) then
 			ambush(brain)
@@ -582,6 +640,12 @@ local function heedListener(brain, time: number): boolean
 		return false
 	end
 	local distance = (threat.pos - feet(brain.actor)).Magnitude
+	if S.Map:HideAt(feet(brain.actor)) and not brain.path then
+		brain.freezeUntil = math.max(brain.freezeUntil, time + 2.5)
+		return true
+	elseif brain.mode == "Hide" then
+		return false
+	end
 	if brain.mode == "Flee" then
 		if brain.stance > CROUCH and distance > PANIC then
 			brain.stance = CROUCH
@@ -593,11 +657,17 @@ local function heedListener(brain, time: number): boolean
 		brain.nerveUntil = time + 8
 		brain.hopes = chance(0.55 * (1 - brain.skill))
 	end
-	if distance < PANIC or (distance < 34 and threat.closing and not brain.hopes) then
-		slipAway(brain, time)
+	if distance < PANIC and chance(0.35 + 0.6 * brain.skill) then
+		-- It takes whoever moves. Most people find that out from somebody else.
+		brain.freezeUntil = math.max(brain.freezeUntil, time + rng:NextNumber(2.4, 3.8))
+		return true
+	elseif distance < PANIC or (distance < 34 and threat.closing and not brain.hopes) then
+		if not (chance(0.3 + 0.4 * brain.skill) and takeCover(brain)) then
+			slipAway(brain, time)
+		end
 		return true
 	elseif distance < 28 then
-		brain.freezeUntil = math.max(brain.freezeUntil, time + rng:NextNumber(0.8, 1.6))
+		brain.freezeUntil = math.max(brain.freezeUntil, time + rng:NextNumber(1.4, 2.6)) -- its silence counts for as much as its steps
 		return true
 	end
 	return false

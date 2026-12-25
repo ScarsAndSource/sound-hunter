@@ -35,7 +35,7 @@ local SEND_EVERY = 1 / Config.Move.SendRate
 local MOVING_PHASES = { Hunt = true, Silence = true, Overtime = true }
 local OFF_STATES = { "Jumping", "FallingDown", "Ragdoll", "Climbing", "Swimming", "Flying", "Seated", "PlatformStanding" }
 
-local root
+local root, outline
 local speed, direction = 0, Vector3.zero
 local moveStance = Config.Stance.Walk
 local aimUntil = 0
@@ -93,6 +93,9 @@ function Character:Spawn(position: Vector3, yaw: number?, colour: number?)
 	root.Anchored = true -- released once there is a floor to stand on
 	root.CFrame = CFrame.new(position) * CFrame.Angles(0, yaw or 0, 0)
 	rig.Model.Name = "Body"
+	-- Round limbs hide their own lines from some sides, so your outline follows the camera like everybody else's.
+	outline = S.Phantoms.Outline(rig)
+	outline.FillTransparency = 0.05
 	rig.Model.PrimaryPart = root
 	self.Rig = rig
 	self.Humanoid = buildHumanoid(rig.Model)
@@ -313,7 +316,9 @@ function Character:Step(dt)
 	self.Rig:Animate(self.Speed, pose, dt)
 	-- You are drawn by your own noise like everybody else, and never quite lose sight of your hands.
 	heard = math.max(0, heard - dt * 1.5)
-	self.Rig:SetGlow(0.8 + 0.2 * heard)
+	self.Rig:SetGlow(0.45 + 0.4 * heard)
+	outline.OutlineTransparency = 0.5 - 0.4 * heard
+	outline.Enabled = not (S.House and S.House.Inside)
 	self:_send(dt)
 end
 

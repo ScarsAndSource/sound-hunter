@@ -61,7 +61,7 @@ class Walker {
 	}
 }
 
-const play = (seed, options = {}, seconds = 330) => {
+const play = (seed, options = {}, seconds = 430) => {
 	const world = createWorld({ seed, record: false, ...options });
 	const walkers = [0, 1, 2].map((i) => new Walker(world, world.join({ name: `Walker${i}`, scripted: true }), i));
 	const end = world.time + seconds;

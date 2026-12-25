@@ -172,7 +172,7 @@ function Actors:Start()
 	end)
 end
 
--- Bots give up their places between rounds, never during one.
+-- Spare bots go between rounds. During one, only Round takes a bot away, to give its place to a person.
 function Actors:Step()
 	if S.Round.Phase ~= "Lobby" and S.Round.Phase ~= "Waiting" then
 		return

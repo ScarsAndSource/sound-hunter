@@ -26,6 +26,7 @@ local PARK = Ring.Park
 local AMBER = 14
 local BUCKETS = 160 -- one per stud travelled; the longest radius is 95
 local SCORE_BINS = 64
+local HELD = 4 -- how brightly a held edge burns: a step of the ramp
 local FAINT = 0.3 -- how bright a ring is next to the numbers below: the surfaces are the picture, the ring only leads the eye
 local THIN = 0.5
 
@@ -64,10 +65,20 @@ SURFACES.Glass.shards = 6
 
 local HAZARDS = {
 	Bell = { rings = { { 0, 1, 0.4, 2.6, 0.01 }, { 0.13, 1, 0.3, 2, 0.015 }, { 0.26, 1, 0.22, 1.5, 0.02 }, { 0.39, 1, 0.14, 1.1, 0.025, trail = true } }, reveal = 0.9, share = 0.6, light = 1.2, fade = 1.6, colour = AMBER },
+	Door = { rings = { { 0, 0.9, 0.2, 1.7, 0.03 }, { 0.14, 0.9, 0.14, 1.2, 0.04 }, { 0.3, 0.9, 0.08, 0.8, 0.05, trail = true } }, reveal = 0.62, share = 0.3, light = 0.7, fade = 1.2, colour = AMBER },
 	Drip = { rings = { { 0, 0.3, 0.12, 1.3, 0.004 }, { 0.2, 0.3, 0.09, 0.9, 0.004 }, { 0.4, 0.3, 0.06, 0.6, 0.004, trail = true } }, reveal = 0.4, share = 0.12, light = 0.3, fade = 1.1, colour = AMBER },
 	Cymbal = { rings = { { 0, 1.15, 0.3, 2.8, 0.06 }, { 0.05, 1.1, 0.2, 2, 0.08 }, { 0.1, 1.05, 0.12, 1.4, 0.1, trail = true } }, reveal = 0.9, share = 0.55, light = 1.2, fade = 1.3, colour = AMBER },
 }
+-- The Listener's other sounds. Small: a click shows you a horn and an arm's length of wall.
+local TELLS = {
+	Click = { rings = { { 0, 1.5, 0.2, 1.6, 0.01, "crescent" }, { 0.09, 1.5, 0.14, 1.2, 0.01, "crescent" }, { 0.17, 1.5, 0.1, 0.9, 0.01, "crescent", trail = true } }, reveal = 0.5, share = 0.16, light = 0.55, fade = 0.6 },
+	Turn = { rings = { { 0, 0.4, 0.12, 0.7, 0.04, "breathe" } }, reveal = 0.3, share = 0.06, light = 0.35, fade = 0.8 },
+	Drag = { rings = { { 0, 0.8, 0.14, 1.1, 0.07 }, { 0.2, 0.8, 0.1, 0.8, 0.07, trail = true } }, reveal = 0.55, share = 0.18, light = 0.6, fade = 1.1 },
+	Loom = { rings = { { 0, 0.5, 0.4, 1.6, 0.03, "breathe" } }, reveal = 0.7, share = 0.3, light = 0.9, fade = 2.4 },
+	Breath = { rings = { { 0, 0.2, 0.18, 0.6, 0.02, "breathe" } }, reveal = 0.22, share = 0.05, light = 0.2, fade = 1.5 },
+}
 Echo.Figures = FIGURES
+Echo.Tells = TELLS
 
 local folder
 local clock = 0
@@ -235,9 +246,9 @@ local function stepEdges()
 		local hold = slotHold[slot]
 		local level
 		if hold > 0 and age < hold then
-			level = if age < 0.12 then first else math.max(first, 6) -- a held edge drops out of the flash, then burns steadily
+			level = if age < 0.12 then first else math.max(first, HELD) -- a held edge drops out of the flash, then burns steadily
 		else
-			local from = if hold > 0 then math.max(first, 6) else first
+			local from = if hold > 0 then math.max(first, HELD) else first
 			level = from + math.floor((age - hold) / slotFade[slot] * (LAST - from))
 		end
 		if level >= LAST then
@@ -652,6 +663,8 @@ function Echo:Ping(event)
 		figure = SURFACES[event.f]
 	elseif event.k == KIND.Hazard and HAZARDS[event.f or ""] then
 		figure = HAZARDS[event.f]
+	elseif event.k == KIND.ListenerStep and TELLS[event.f or ""] then
+		figure = TELLS[event.f]
 	end
 	local colour = figure.colour or event.c or 0
 	local radius = math.clamp(event.r or 20, 2, 150)
@@ -726,6 +739,12 @@ function Echo:RevealAll(seconds: number, color, origin: Vector3?)
 	end
 	local from = origin or workspace.CurrentCamera.CFrame.Position
 	launch(from + Vector3.new(0, 1, 0), BUCKETS - 1, SPEED * 1.6, limit, index, 0.95, 1.4, seconds)
+end
+
+-- Every edge there is, faintly, for a while. Rain on the roof.
+function Echo:Wash(seconds: number)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	launch(eye, 70, SPEED * 1.8, math.floor(limit * 0.8), 0, if reducedFlash then 0.5 else 1, 1.6, seconds)
 end
 
 function Echo:Clear()

@@ -703,7 +703,7 @@ MapKit.Paint = {
 
 function MapKit.Builder()
 	local P = MapKit.Paint
-	local B = { boxes = {}, nodes = {}, links = {}, rooms = {}, hazards = {} }
+	local B = { boxes = {}, nodes = {}, links = {}, rooms = {}, hazards = {}, lamps = {}, strokes = {}, hides = {} }
 	local names = {}
 	local rad = math.rad
 
@@ -716,6 +716,12 @@ function MapKit.Builder()
 		end
 		table.insert(B.boxes, box)
 		return box
+	end
+
+	-- A line with nothing behind it: a slot, a seam, a scratch.
+	function B.stroke(frame, ax, ay, az, bx, by, bz)
+		local a, b = frame * Vector3.new(ax, ay, az), frame * Vector3.new(bx, by, bz)
+		table.insert(B.strokes, { a = a, b = b, mid = (a + b) / 2, hazard = false, box = 0 })
 	end
 
 	-- Axis-aligned box from its extents.
@@ -832,13 +838,27 @@ function MapKit.Builder()
 			local depth = if i % 2 == 0 then 1.5 else 1.62
 			local f = B.mount(facing, face, start + i * 3 + 1.5, y)
 			B.piece(f, "Metal", CORAL[(i * 3 + count) % 5 + 1], 0, 3.5, depth / 2, 3, 7, depth)
+			-- Three slots to breathe through and a handle.
+			for slot = 0, 2 do
+				B.stroke(f, -0.7, 5.9 - slot * 0.32, depth + 0.03, 0.7, 5.9 - slot * 0.32, depth + 0.03)
+			end
+			B.stroke(f, 1.05, 3.1, depth + 0.03, 1.05, 3.9, depth + 0.03)
 		end
+	end
+
+	-- A thin leg is one line, not the twelve edges of a very thin box.
+	function B.leg(frame, ax, ay, az, bx, by, bz, thickness)
+		B.rod(frame, P.Iron, ax, ay, az, bx, by, bz, thickness, { outline = false })
+		B.stroke(frame, ax, ay, az, bx, by, bz)
 	end
 
 	function B.desk(x, z, degrees, y, lit)
 		local f = B.frame(x, y or 0, z, degrees)
 		B.piece(f, "Wood", lit or P.Oak, 0, 2.9, 0, 4, 0.3, 2.4)
-		B.piece(f, "Metal", P.Iron, 0, 1.375, 0.7, 3.6, 2.75, 0.2)
+		B.piece(f, "Metal", P.Iron, 0, 2.1, 0.8, 3.5, 1.3, 0.16)
+		for _, leg in { { -1.8, -1 }, { 1.8, -1 }, { -1.8, 1 }, { 1.8, 1 } } do
+			B.leg(f, leg[1], 0, leg[2], leg[1] * 0.95, 2.75, leg[2] * 0.9, 0.16)
+		end
 	end
 
 	-- Cantilever classroom chair. `tip` lays it on its back.
@@ -849,13 +869,37 @@ function MapKit.Builder()
 		end
 		lit = lit or P.Ochre
 		B.piece(f, "Wood", lit, 0, 1.75, 0, 1.7, 0.2, 1.7)
-		B.piece(f, "Wood", lit, 0, 2, 0.85, 1.7, 3.9, 0.2)
+		B.piece(f, "Wood", lit, 0, 2.6, 0.85, 1.66, 2.5, 0.16) -- down past shin height, where Movement looks for walls
+		for side = -1, 1, 2 do
+			B.leg(f, side * 0.72, 0, 0.95, side * 0.72, 3.9, 0.85, 0.14)
+			B.leg(f, side * 0.76, 0, -0.78, side * 0.7, 1.65, -0.66, 0.14)
+		end
+	end
+
+	-- A tall cupboard with no door left to speak of. Stand inside, stand still, and there is nobody there.
+	-- pos: the middle of it. front: where somebody would stand to look in. yaw: the way out.
+	function B.hide(facing, face, along, y)
+		local f = B.mount(facing, face, along, y)
+		for side = -1, 1, 2 do
+			B.piece(f, "Wood", P.Dark, side * 1.88, 3.95, 1.6, 0.26, 7.9, 3.2)
+			for slat = 0, 3 do
+				B.stroke(f, side * 2.03, 2.2 + slat * 1.4, 0.4, side * 2.03, 2.2 + slat * 1.4, 2.9)
+			end
+		end
+		B.piece(f, "Wood", P.Wood, 0, 8.04, 1.66, 4.3, 0.28, 3.5)
+		B.rod(f, P.Steel, -1.74, 7.1, 0.7, 1.74, 7.1, 0.7, 0.12, { collide = false, outline = false })
+		B.stroke(f, -1.74, 7.1, 0.7, 1.74, 7.1, 0.7)
+		local out = (f * Vector3.new(0, 0, 1)) - f.Position
+		table.insert(B.hides, { pos = f * Vector3.new(0, 0, 1.6), front = f * Vector3.new(0, 0, 5.6), yaw = math.atan2(-out.X, -out.Z) })
 	end
 
 	function B.lamp(x, y, z, drop)
 		local f = B.frame(x, y, z)
-		B.rod(f, P.Iron, 0, 0, 0, 0, -drop, 0, 0.12, { collide = false })
-		B.tube(f, "Metal", P.Teal, 0, -drop - 0.35, 0, 1.3, 0.7, "y", { collide = false })
+		-- No fixed outline: it hangs, and Controllers/House lets it swing.
+		B.rod(f, P.Iron, 0, 0, 0, 0, -drop, 0, 0.12, { collide = false, outline = false })
+		local flex = #B.boxes
+		B.tube(f, "Metal", P.Teal, 0, -drop - 0.35, 0, 1.3, 0.7, "y", { collide = false, outline = false })
+		table.insert(B.lamps, { pivot = Vector3.new(x, y, z), drop = drop, boxes = { flex, #B.boxes } })
 	end
 
 	-- Broken glass: overlapping plates, each a hair taller than the last so their faces never coincide.
@@ -902,8 +946,9 @@ function MapKit.Builder()
 		B.piece(f, "Metal", P.Teal, 0, 1.6, 0, 0.2, 3.2, length)
 	end
 
-	function B.room(name, x0, x1, y0, y1, z0, z1)
-		table.insert(B.rooms, { name = name, min = Vector3.new(x0, y0, z0), max = Vector3.new(x1, y1, z1) })
+	-- `walls`: "Tile" where they are tiled, which only the echo cares about.
+	function B.room(name, x0, x1, y0, y1, z0, z1, walls)
+		table.insert(B.rooms, { name = name, min = Vector3.new(x0, y0, z0), max = Vector3.new(x1, y1, z1), walls = walls })
 	end
 
 	function B.hazard(id, kind, pos, trigger, noise, cooldown, every)

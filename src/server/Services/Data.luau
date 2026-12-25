@@ -362,6 +362,8 @@ local SETTINGS = {
 	end,
 	soundCompass = toggle,
 	reducedFlash = toggle,
+	gentle = toggle,
+	captions = toggle,
 	cameraShake = between(0, 1),
 	volume = between(0, 1),
 	sensitivity = between(0.1, 4),
