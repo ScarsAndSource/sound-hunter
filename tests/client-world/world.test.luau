@@ -608,6 +608,77 @@ return {
 		body:Destroy()
 	end,
 
+	["every sound it makes has a figure, a voice and words"] = function()
+		local r = world()
+		local Captions = require(Client.UI.Captions)
+		local source = {}
+		for name in r.S.Echo.Tells do
+			table.insert(source, name)
+			expect(Captions.Tells[name], "no words for " .. name)
+			local before = r.S.Audio:Stats()
+			r.S.Audio:Noise(noise(KIND.ListenerStep, { p = Vector3.new(0, 0, -10), c = 13, r = 42, f = name, s = 0 }))
+			local after = r.S.Audio:Stats()
+			expect(after.playing + after.waiting > before.playing + before.waiting or before.playing == before.voices, "no voice for " .. name)
+			r.run(3)
+		end
+		expect(#source >= 9)
+	end,
+
+	["it hangs head down from a real ceiling, and stands up again for the next step"] = function()
+		local r = world()
+		local Listener = r.S.Listener
+		Listener:Clear()
+		local node = Vector3.new(0, 0, -10)
+		local ceiling = Instance.new("Part")
+		ceiling.Anchored, ceiling.Size, ceiling.CFrame = true, Vector3.new(12, 1, 12), CFrame.new(node + Vector3.new(0, 15.5, 0))
+		ceiling.Parent = r.S.World.Folder
+		r.State.NoiseHeard:Fire(noise(KIND.ListenerStep, { p = node, c = 13, r = 60, f = "Above", s = 0 }))
+		r.run(0.2)
+		local horn, foot = Listener.Rig._parts[4].Position.Y, Listener.Rig._parts[10].Position.Y
+		expect(foot > horn + 3 and foot < 15, "feet up: " .. foot)
+		expect(horn > 4, "over your head: " .. horn)
+		r.State.NoiseHeard:Fire(noise(KIND.ListenerStep, { p = node, c = 13, r = 60 }))
+		r.run(0.1)
+		expect(Listener.Rig._parts[10].Position.Y < Listener.Rig._parts[4].Position.Y, "on its feet")
+		ceiling:Destroy()
+		Listener:Clear()
+	end,
+
+	["lightning shows it for less than a second, and gentle mode not at all"] = function()
+		local r = world()
+		local Listener = r.S.Listener
+		Listener:Clear()
+		local event = noise(KIND.ListenerStep, { p = Vector3.new(0, 0, -30), c = 13, r = 60, f = "Stand", s = 0 })
+		r.State.NoiseHeard:Fire(event)
+		r.run(0.3)
+		expect(Listener.Visible and Listener.Whole)
+		r.run(0.7)
+		expect(not Listener.Visible)
+		r.State.Settings.gentle = true
+		r.State.NoiseHeard:Fire(event)
+		r.run(0.1)
+		expect(not Listener.Visible)
+		r.State.Settings.gentle = false
+		Listener:Clear()
+	end,
+
+	["the horn is larger after everybody it takes, and starts again the next round"] = function()
+		local r = world()
+		local Listener = r.S.Listener
+		local tip = Listener.Rig._spec.petals[1].inner + 1
+		local size = Listener.Rig._parts[tip].Size.Z
+		r.State.Eliminated:Fire({ id = 9, by = 2, cause = "Strike", alive = 5 })
+		expectNear(Listener.Rig._parts[tip].Size.Z, size, 1e-4, "that was not its doing")
+		for _ = 1, 9 do
+			r.State.Eliminated:Fire({ id = 9, cause = "Listener", alive = 5 })
+		end
+		local grown = Listener.Rig._parts[tip].Size.Z
+		expect(grown > size * 1.4 and grown < size * 1.6, "larger, up to a point")
+		r.phase("Drop", 4)
+		expectNear(Listener.Rig._parts[tip].Size.Z, size, 1e-3)
+		r.phase("Hunt", 100)
+	end,
+
 	["when it stops, everything stops"] = function()
 		local r = world()
 		local Listener, Audio = r.S.Listener, r.S.Audio

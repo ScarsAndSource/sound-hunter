@@ -101,7 +101,8 @@ NoiseEvent = {
   s = number?,       -- stance; present when a body silhouette should flash (Step, Strike, Clap, Flare, Heartbeat, ListenerStep, Scream)
   w = boolean?,      -- true: this was you
   f = string?,       -- surface name, for footstep sound; or hazard kind for Hazard; or item name for Hum;
-                     -- or, on a ListenerStep that is not a step, what it is doing: "Click", "Turn", "Drag", "Breath"
+                     -- or, on a ListenerStep that is not a step, what it is doing: "Click", "Turn", "Drag", "Breath", "Loom",
+                     -- "Tune", "Answer", "Stand", "Above"
   e = { { p = Vector3, y = number, s = number, c = number } }?,  -- clap echoes: moving bodies (root position). Only sent to the clapper
   t = number,        -- server time
 }
@@ -209,6 +210,18 @@ Everything else it does also has a sound (a `ListenerStep` whose `f` names it, a
 | Lurk | Goes to a doorway and waits just inside | Soft steps, then only `Breath`, `BreathRadius` studs |
 | Feed | Stays with whoever it took; deaf beyond `FeedEars` | `Breath` |
 
+Things it does that hurt nobody, all of them tells (`Config.Listener`, from `Notes` down):
+
+| Tell | When |
+| --- | --- |
+| `Tune` | One note of `Notes`, every `NoteEvery` seconds, on its rounds and while it feeds. Whatever interrupts it interrupts the tune |
+| `Answer` | `AnswerAfter` seconds after somebody claps, if it is still listening or on its way. At most every `AnswerEvery` seconds |
+| `Stand` | The moment rain begins, to the nearest person within `StandRadius` in a straight line. `Director:Stage()` tries to have it somewhere visible by then |
+| `Above` | Breath, while it waits by a door under a ceiling lower than `HangHeight`. It comes down with an ordinary footstep |
+| `Turn` | Also `LookBack` seconds after it has let somebody go |
+
+- While it lurks it ignores everything further off than `Patient`, except bottles, flares and hazards.
+- The client draws the rest from what it knows: `Listener.Taken` (the horn, `Rig:Grow`), the ceiling (`Rig.Hanging`), and bending to the slats of a cupboard you are in (`Rig:Express("Peer")`).
 - It reaches anybody within `Radius` who moves or has just made a noise. Somebody still and silent it has to walk into (`StillReach`).
 - Reaching is not killing. The first `Mercy` times it looms, and it always looms over somebody who is standing still. Only overtime skips this.
 - Hiding is a place and a stance, not an action: `Map:HideAt(feet)` and standing still (`Listener:Hidden`). Its reach is then 0. Moving in there brings it down on you, and so does being heard in the same

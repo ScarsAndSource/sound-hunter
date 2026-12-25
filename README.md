@@ -70,6 +70,7 @@ somebody else's position only when that person makes a sound within earshot. A w
 | It follows you, stands over you, and leaves if you do not move. A director that spaces out the fear | Built |
 | Real bodies and furniture, surfaces that answer differently, writing on the walls, doors, lamps, rain | Built |
 | Captions, gentle mode, four ways to be caught | Built |
+| It hums, claps back, waits on the ceiling, stands in the lightning, looks in at the cupboard, and looks back when it leaves | Built |
 | A Listener whose horn shows what it is doing. Twelve pupils you can tell apart by outline | Built |
 | Cupboards to hide in, which it checks slowly. Doors that creak unless you crouch or keep to the other side | Built |
 | Holding your breath | Not built. Left out for now |

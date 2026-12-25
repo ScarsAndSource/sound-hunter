@@ -17,5 +17,7 @@ The horn has not been a thing he wears for a long time. It has a throat now, and
 **What this means for the Listener.** It comes to a noise because it is hoping. It stands over you because it is not sure. It leaves if you are silent because silence is what it
 is used to. It is only when you make a sound, that close, that it is certain.
 
+It hums the scale he taught, up and then down again, and stops on the note before the last. Nobody ever sang him the last one. It claps because he used to clap for silence.
+
 **Traces so far** (`src/client/World/Traces.luau`): the tally of forty-one, *DAY 41 NOT ONE WORD*, *SHH*, empty staves, the height chart, the sick bay's hearing chart, *HE IS STILL LISTENING FOR US*,
 the drawing in the boiler room, four long scratches in the South Corridor, *LOUDER*.

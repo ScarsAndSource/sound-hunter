@@ -423,6 +423,9 @@ function House:Start()
 		if event.k ~= N.ListenerStep and event.k ~= N.Scream then
 			return
 		end
+		if event.f == "Above" then
+			shed(event.p + Vector3.new(0, 7, 0), 7) -- the only warning there is, for anybody who looks up
+		end
 		local screaming = event.k == N.Scream
 		if event.k == N.ListenerStep and (event.s or 0) == 0 and event.f ~= "Loom" then
 			return -- it is only standing there

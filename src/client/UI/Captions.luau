@@ -20,7 +20,9 @@ local WORDS = {
 	[N.Flare] = "An air horn", [N.ListenerStep] = "Heavy steps", [N.Scream] = "It screams", [N.Hum] = "Something hums",
 	[N.Heartbeat] = "A heartbeat", [N.Snore] = "It is snoring",
 }
-local TELLS = { Click = "It clicks, searching", Turn = "Its head turns", Drag = "Nails along metal", Breath = "It breathes", Loom = "It bends over you" }
+local TELLS = { Click = "It clicks, searching", Turn = "Its head turns", Drag = "Nails along metal", Breath = "It breathes", Loom = "It bends over you",
+	Tune = "It hums a tune", Answer = "It claps back", Stand = "It is standing there", Above = "Breathing, from the ceiling" }
+Captions.Tells = TELLS
 local HAZARDS = { Piano = "A piano", Cymbal = "A cymbal", Drum = "A drum", Bell = "The school bell", Locker = "A locker slams", Door = "A door creaks", Drip = "Dripping" }
 local HOUSE = {
 	pipe = "Pipes knock", settle = "The building settles", far_door = "A door closes", rain = "Rain on the roof", thunder = "Thunder",

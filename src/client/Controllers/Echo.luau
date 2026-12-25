@@ -75,6 +75,11 @@ local TELLS = {
 	Turn = { rings = { { 0, 0.4, 0.12, 0.7, 0.04, "breathe" } }, reveal = 0.3, share = 0.06, light = 0.35, fade = 0.8 },
 	Drag = { rings = { { 0, 0.8, 0.14, 1.1, 0.07 }, { 0.2, 0.8, 0.1, 0.8, 0.07, trail = true } }, reveal = 0.55, share = 0.18, light = 0.6, fade = 1.1 },
 	Loom = { rings = { { 0, 0.5, 0.4, 1.6, 0.03, "breathe" } }, reveal = 0.7, share = 0.3, light = 0.9, fade = 2.4 },
+	Tune = { rings = { { 0, 0.3, 0.12, 0.8, 0.02, "breathe" } }, reveal = 0.3, share = 0.07, light = 0.4, fade = 0.9 },
+	-- As big as yours, and red.
+	Answer = { rings = { { 0, 0.9, 0.5, 2.8, 0.02 }, { 0.1, 0.9, 0.26, 1.6, 0.03 }, { 0.2, 0.9, 0.1, 0.9, 0.04, trail = true } }, reveal = 0.9, share = 0.6, light = 1.3, fade = 1.3 },
+	Stand = { rings = {}, reveal = 0.3, share = 0.04, light = 0.3, fade = 0.5 }, -- the lightning does the rest
+	Above = { rings = { { 0, 0.2, 0.14, 0.6, 0.02, "breathe" } }, reveal = 0.4, share = 0.1, light = 0.5, fade = 1.6 },
 	Breath = { rings = { { 0, 0.2, 0.18, 0.6, 0.02, "breathe" } }, reveal = 0.22, share = 0.05, light = 0.2, fade = 1.5 },
 }
 Echo.Figures = FIGURES

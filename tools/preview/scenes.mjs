@@ -259,6 +259,40 @@ export const SCENES = [
     ],
   },
   {
+    id: "lightning", title: "Lightning, and it was there", group: "Round",
+    steps: [
+      server(`hunt(180) task.wait(1.88) noise({ k = N.ListenerStep, p = here + ahead * 24, r = 60, c = 13, y = yaw + math.pi, s = 0, f = "Stand" })`),
+      wait(2.95),
+    ],
+  },
+  {
+    id: "ceiling", title: "It waits above the door", group: "Round",
+    steps: [
+      server(`
+        local at, along, facing = here, ahead, yaw
+        for skip = 0, 40 do -- somewhere with a ceiling it can reach
+          local spot, way, turn, clear = stage(skip)
+          local over = workspace:Raycast(spot + UP, Vector3.new(0, 40, 0))
+          if over and over.Position.Y < 17 and clear > 18 then at, along, facing = spot, way, turn break end
+        end
+        hunt(150, nil, at, facing) task.wait(1.5)
+        noise({ k = N.ListenerStep, p = at + along * 5, r = 24, c = 13, y = facing + math.pi, s = 0, f = "Above" })`),
+      wait(2.75),
+    ],
+  },
+  {
+    id: "cupboard", title: "In a cupboard, and it has come to look", group: "Round",
+    steps: [
+      server(`
+        local hide = map.hides[3]
+        hunt(150, nil, hide.pos, hide.yaw) task.wait(1.5)
+        local facing = math.atan2(-(hide.pos.X - hide.front.X), -(hide.pos.Z - hide.front.Z))
+        noise({ k = N.ListenerStep, p = hide.front, r = 30, c = 13, y = facing, s = 0, f = "Drag" }) task.wait(1.4)
+        noise({ k = N.ListenerStep, p = hide.front, r = 24, c = 13, y = facing, s = 0, f = "Breath" })`),
+      wait(4.4),
+    ],
+  },
+  {
     id: "silence", title: "Final silence", group: "Round",
     steps: [
       server(`hunt(1.2, { [4] = true, [5] = true })`), wait(2.1),

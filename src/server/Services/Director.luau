@@ -104,6 +104,37 @@ function Director:Raining(): boolean
 	return false
 end
 
+--[[
+	Lightning is coming, and somebody ought to be standing in it. Somewhere the Listener could walk to that a person can see
+	from where they are, never nearer than 20 studs, or nil. It is a place in a corridor, not a person, and it is deaf in the rain.
+]]
+function Director:Stage(): Vector3?
+	if not running or S.Round.Phase ~= "Hunt" then
+		return nil
+	end
+	local along, due = now() - (S.Round.EndsAt - Config.Phase.Hunt), false
+	for _, share in Config.Rain.At do
+		local left = share * Config.Phase.Hunt - along
+		due = due or (left > 3 and left < 18)
+	end
+	local people = audience()
+	if not due or #people == 0 then
+		return nil
+	end
+	local someone = people[rng:NextInteger(1, #people)]
+	local best, bestScore
+	for _, node in S.Map.Data.nodes do
+		local away = (node + ROOT - someone.pos).Magnitude
+		if away > 20 and away < 40 and math.abs(node.Y + ROOT.Y - someone.pos.Y) < 3 and S.Map:Sees(node + ROOT, someone.pos) then
+			local score = rng:NextNumber()
+			if not best or score > bestScore then
+				best, bestScore = node, score
+			end
+		end
+	end
+	return best
+end
+
 -- How well it hears, in the current mood and weather.
 function Director:Ears(): number
 	local ears = if running and Director.Mood == "Calm" then 0.75 else 1

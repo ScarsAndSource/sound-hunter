@@ -12,6 +12,7 @@ local Listener = {
 	Silence = 0, -- 1 while it was near and making noise a moment ago, and now is not
 	Whole = false, -- the last sound showed all of it
 	Looming = false, -- it is standing over you
+	Taken = 0, -- how many it has had this round. The horn is larger each time
 	LastHeard = nil, -- where the last sound of it came from, and how long ago
 	Quiet = math.huge,
 }
@@ -27,7 +28,10 @@ local WHOLE_NEAR, WHOLE_RUNNING = 15, 24 -- studs within which nothing is held b
 local ARM = 3.7 -- it leans over you from here. Any nearer and it would be drawn inside you
 local PACE = { [Config.Stance.Crouch] = 4, [Config.Stance.Walk] = 10, [Config.Stance.Sprint] = 17 } -- how long a stride looks
 -- Seconds of quiet, after each kind of sound, before the quiet means something.
-local PATIENCE = { step = 1, tell = 1.75, Breath = 5 }
+local PATIENCE = { step = 1, tell = 1.75, Breath = 5, Above = 5 }
+local STRUCK = 0.75 -- seconds lightning shows it for. Then it is simply dark
+local GROWS, LARGEST = 0.13, 1.55
+local PEERS = { Drag = true, Breath = true, Click = true } -- at a cupboard with you in it, all of these are it bending down to look
 local HOLD = 5 -- the hush lets go again after this long
 local RHYTHM = 0.25 -- how near it has to have been
 -- Joints of the rig: 1 pelvis and coat tails, 2 chest, 3 neck, 4 horn, 5 6 left arm, 7 8 right arm, 9 10 left leg, 11 12 right leg.
@@ -38,6 +42,7 @@ local function joints(...)
 	end
 	return set
 end
+local ENTIRE = { Loom = true, Stand = true, Above = true }
 local FAR = 34 -- studs beyond which a step is only shins. Closer, the horn comes with it: you should know what that is
 local SHINS = joints(10, 12)
 local STEPS = { joints(4, 9, 10), joints(4, 10, 12), joints(4, 11, 12), joints(3, 4, 12) }
@@ -48,6 +53,10 @@ local GLIMPSES = {
 	Drag = joints(7, 8),
 	Breath = joints(4, 8),
 	Scream = joints(2, 3, 4, 5, 7),
+	Tune = joints(3, 4),
+	Answer = joints(2, 3, 4, 5, 6, 7, 8),
+	Stand = joints(4), -- these two, like Loom, are always all of it
+	Above = joints(4),
 }
 
 local rig, highlight
@@ -61,6 +70,11 @@ local stance = 0
 local dread, dreadAt = 0, -100
 local lastTell -- `f` of the last sound if it was a tell
 local footfalls = 0
+local shows = LINGER -- how long this picture of it lasts
+local hang -- the height of the ceiling it is hanging from, or nil
+local peering = false
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Include
 local stepped = 0 -- which foot comes down next
 
 function Listener:Init(services)
@@ -100,7 +114,7 @@ end
 -- Which part of it a sound lights up. nil: all of it.
 function Listener:Glimpse(event)
 	local distance = (event.p - ear()).Magnitude
-	if S.State.Round.phase == "Overtime" or distance < WHOLE_NEAR or event.f == "Loom" or S.State.Settings.gentle then
+	if S.State.Round.phase == "Overtime" or distance < WHOLE_NEAR or ENTIRE[event.f or ""] or S.State.Settings.gentle then
 		return nil
 	elseif event.s == Config.Stance.Sprint and distance < WHOLE_RUNNING then
 		return nil
@@ -118,8 +132,26 @@ function Listener:Glimpse(event)
 	return STEPS[footfalls % #STEPS + 1]
 end
 
+local function ceilingOver(position: Vector3): number?
+	local folder = S.World.Folder
+	if not folder then
+		return nil
+	end
+	rayParams.FilterDescendantsInstances = { folder }
+	local hit = workspace:Raycast(position + ROOT, Vector3.new(0, 20, 0), rayParams)
+	return if hit then hit.Position.Y else nil
+end
+
 function Listener:Heard(event)
 	local position = event.p
+	if self.Visible and GLIMPSES[event.f or ""] and event.s ~= Config.Stance.Still and clock - heardAt < 1.2 then
+		rig:Express(event.f) -- humming, or a hand along the wall, in the middle of a stride: the picture of the stride stays
+		return
+	end
+	hang = if event.f == "Above" then ceilingOver(position) else nil
+	rig.Hanging = hang ~= nil
+	shows = if event.f == "Stand" then STRUCK else LINGER
+	peering = PEERS[event.f or ""] == true and S.House ~= nil and S.House.Inside ~= nil and (position - ear()).Magnitude < 8
 	local part = self:Glimpse(event)
 	self.Whole = part == nil
 	rig:Only(part)
@@ -146,7 +178,7 @@ end
 -- Every sound is one picture of it. A step catches it as the foot comes down, left and right in turn, and holds it there;
 -- anything it does standing still, you see it do.
 function Listener:Strike(doing: string?)
-	rig:Express(doing)
+	rig:Express(if peering then "Peer" else doing)
 	local pace = PACE[stance]
 	rig.Held = pace ~= nil
 	if pace and doing == nil then
@@ -162,6 +194,7 @@ function Listener:Caught(echo)
 		return
 	end
 	self.Whole = true
+	hang, rig.Hanging, peering, shows = nil, false, false, LINGER
 	rig:Only(nil)
 	to, toYaw = echo.p - ROOT, echo.y or toYaw
 	from, fromYaw = to, toYaw
@@ -204,7 +237,8 @@ function Listener:Start()
 			end
 			lastTell = if kind == KIND.Snore then "Snore" elseif GLIMPSES[event.f or ""] then event.f else nil
 			-- Asleep it is only a ring on the floor. You find out what it looks like when it gets up.
-			if kind ~= KIND.Snore and not S.World.LightsOn then
+			-- Standing there in the lightning is the one thing gentle mode spares you.
+			if kind ~= KIND.Snore and not S.World.LightsOn and not (event.f == "Stand" and S.State.Settings.gentle) then
 				self:Heard(event)
 			end
 			if kind == KIND.ListenerStep and not lastTell and distance < 16 and S.Camera then
@@ -212,7 +246,17 @@ function Listener:Start()
 			end
 		end
 	end)
+	S.State.Eliminated:Connect(function(elim)
+		if elim.cause == "Listener" then
+			self.Taken += 1
+			rig:Grow(math.min(LARGEST, 1 + GROWS * self.Taken))
+		end
+	end)
 	S.State.RoundChanged:Connect(function(round, previous)
+		if round.phase ~= previous and (round.phase == "Drop" or round.phase == "Lobby") then
+			self.Taken = 0
+			rig:Grow(1)
+		end
 		if round.phase ~= previous and round.phase ~= "Silence" and round.phase ~= "Overtime" then
 			self:Clear()
 		end
@@ -243,7 +287,7 @@ function Listener:Step(dt)
 		return
 	end
 	local quiet = clock - heardAt
-	if quiet > LINGER then
+	if quiet > shows then
 		hide()
 		return
 	end
@@ -259,14 +303,18 @@ function Listener:Step(dt)
 	-- You never see it move. Each step shows it for an instant, standing where the foot came down, and the next one shows it
 	-- nearer. `Position` still glides underneath, because the camera and the dread want to know where it really is.
 	local feet = to
-	if self.Looming then
+	if self.Looming or peering then
 		local gap = (to - ear()) * FLAT
 		if gap.Magnitude > 0.3 and gap.Magnitude < ARM then
 			feet += gap.Unit * (ARM - gap.Magnitude)
 		end
 	end
-	rig:Pose(CFrame.new(feet + ROOT + shudder) * CFrame.Angles(0, toYaw, 0), stance, 0, dt)
-	local fade = math.clamp(1 - (quiet - 0.1) / (LINGER - 0.1), 0, 1)
+	local frame = CFrame.new(feet + ROOT + shudder) * CFrame.Angles(0, toYaw, 0)
+	if hang then
+		frame = CFrame.new(feet.X, hang - ROOT.Y, feet.Z) * CFrame.Angles(0, toYaw, 0) * CFrame.Angles(0, 0, math.pi)
+	end
+	rig:Pose(frame, stance, 0, dt)
+	local fade = if shows == STRUCK then 1 else math.clamp(1 - (quiet - 0.1) / (LINGER - 0.1), 0, 1)
 	local seen = math.max(fade ^ 1.8, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
 	rig:SetGlow(seen)
 	highlight.OutlineTransparency = 1 - seen

@@ -1,6 +1,6 @@
 # Audio
 
-Forty-two original sounds, all made by `tools/audio/synth.py` (numpy, encoded with ffmpeg). No samples, no third-party material.
+Forty-six original sounds, all made by `tools/audio/synth.py` (numpy, encoded with ffmpeg). No samples, no third-party material.
 44.1 kHz mono OGG. The game runs without them, on sounds built into Roblox; uploading these replaces those.
 
 | File | Seconds | What it is |
@@ -22,6 +22,8 @@ Forty-two original sounds, all made by `tools/audio/synth.py` (numpy, encoded wi
 | `click`, `turn` | takes, 0.7 | It is searching; it has tilted its head |
 | `drag` | 2.1 | Nails along a row of lockers |
 | `loom` | 3.2 | It has found you, and bends down |
+| `tune` | 1.5 | One hummed note. The game plays seven, at different speeds |
+| `answer`, `stand`, `above` | 1.7 to 3.4 | It claps back; lightning shows it; breath from the ceiling |
 | `pipe`, `settle`, `far_door` | 2.4 to 3.4 | The building, by itself |
 | `hinge`, `chain` | takes, 1.1 | A door, a hanging lamp |
 | `rain`, `thunder` | 7.5, 5.5 | Twice in a hunt |

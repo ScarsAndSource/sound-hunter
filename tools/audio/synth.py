@@ -686,6 +686,57 @@ def loom():
     return room(drive(x, 1.5), 0.4, 0.25, 3000)
 
 
+def tune():
+    """One note, hummed by somebody with a horn where his mouth was. The game plays seven of these at different speeds."""
+    s = 0.95
+    t = clock(s)
+    f = 146.8 * wander(len(t), 5, 0.006) * (1 + 0.007 * np.sin(TAU * 5.1 * t) * np.clip((t - 0.2) / 0.3, 0, 1)) * (1 - 0.03 * np.exp(-t * 26))
+    phase = TAU * np.cumsum(f) / SR
+    x = sum(np.sin(k * phase + rng.uniform(0, 6)) / k ** 1.25 for k in range(1, 12))
+    x = shape(x, peaks((150, 90, 1), (455, 110, 0.9), (930, 160, 0.5), (1650, 240, 0.25)))
+    air = shape(rng.standard_normal(len(t)), peaks((455, 90, 1), (930, 140, 0.8), (2300, 500, 0.3)))
+    swell = np.sin(np.pi * np.clip(t / s, 0, 1) ** 0.7) ** 0.8
+    return room((unit(x) + air / np.std(air) * 0.07) * swell, 1.1, 0.4, 2200, 0.7)
+
+
+def answer():
+    """You clapped. So does it. The hands are too large, and they are not quite together."""
+    x = blank(1.6)
+    for at, g in ((0.0, 1.0), (0.021, 0.6)):
+        put(x, noise(0.16, 180, 1700, 2) * ad(0.16, 0.0008, 0.12), at, g)
+        put(x, modes(0.3, ((168, 0.16, 1), (322, 0.1, 0.8), (610, 0.05, 0.5), (1240, 0.02, 0.3))), at, 0.8 * g)
+    put(x, sweep(0.35, 120, 52, 20) * ad(0.35, 0.001, 0.28), 0.0, 0.7)
+    return room(drive(x, 1.5), 1.7, 0.5, 2300)
+
+
+def stand():
+    """Lightning, and it was there. Low strings with nobody playing them, there at once and a long time leaving."""
+    s = 3.2
+    t = clock(s)
+    x = blank(s)
+    for f, g in ((41.2, 1.0), (43.6, 0.8), (82.9, 0.5), (87.3, 0.4), (174.0, 0.16), (184.5, 0.14)):
+        phase = TAU * np.cumsum(f * wander(len(t), 3, 0.004)) / SR
+        x += g * sum(np.sin(k * phase + rng.uniform(0, 6)) / k ** 1.1 for k in range(1, 7))
+    x *= np.minimum(1, t / 0.03) * np.exp(-t * 1.5) * (0.8 + 0.2 * np.sin(TAU * 6.3 * t))
+    put(x, sweep(0.6, 74, 31, 9) * ad(0.6, 0.002, 0.55), 0.0, 4.0)
+    return room(shape(x, band(28, 1500, 1)), 1.4, 0.3, 1500)
+
+
+def above():
+    """Nails shift their grip on plaster. Then it breathes out, and you feel it on the top of your head."""
+    s = 2.7
+    x = blank(s)
+    for at in np.sort(rng.uniform(0.0, 0.5, 9)):
+        put(x, noise(0.05, 900, 5200, 1) * ad(0.05, 0.002, 0.04), at, rng.uniform(0.1, 0.35))
+        put(x, modes(0.05, ((520, 0.03, 1), (1380, 0.015, 0.6))), at, rng.uniform(0.1, 0.4))
+    t = clock(1.9)
+    raw = rng.standard_normal(len(t))
+    out = shape(raw, peaks((280, 80, 1), (690, 130, 0.8), (1350, 240, 0.5)))
+    rattle = 0.7 + 0.3 * np.sign(np.sin(TAU * np.cumsum(23 * wander(len(t), 6, 0.2)) / SR))
+    put(x, out / np.std(out) * np.sin(np.pi * (t / 1.9) ** 0.5) ** 1.4 * shape(rattle, lambda f: 1 / np.sqrt(1 + (f / 140) ** 4)), 0.6, 0.34)
+    return room(x, 0.9, 0.35, 3200)
+
+
 def rain():
     """Six seconds of it, all at once, on a roof the size of a school."""
     s = 7.5
@@ -730,7 +781,8 @@ def chain():
 
 SOUNDS = {f.__name__: f for f in (drone, heartbeat, clap, step_tile, step_carpet, step_metal, step_glass, step_water, step_wood, bottle, scream,
                                   bell, piano, cymbal, drum, hum, strike, elim, ui_tick, ui_confirm, sting_win, sting_lose, breath, snore, flare,
-                                  click, listener_step, drag, turn, pipe, settle, far_door, locker, drip, cloth, scuff, pant, loom, rain, thunder, hinge, chain)}
+                                  click, listener_step, drag, turn, pipe, settle, far_door, locker, drip, cloth, scuff, pant, loom, rain, thunder, hinge, chain,
+                                  tune, answer, stand, above)}
 LOOPS = {"drone", "hum"}
 # Nothing gives a recording away like hearing it twice. These files hold several takes, one every SLOT seconds.
 TAKES = {"step_tile": 4, "step_carpet": 4, "step_metal": 4, "step_glass": 4, "step_water": 4, "step_wood": 4,
@@ -738,7 +790,7 @@ TAKES = {"step_tile": 4, "step_carpet": 4, "step_metal": 4, "step_glass": 4, "st
 # Loudness target per sound, where -14 would be wrong: interface ticks should not compete with a scream.
 TARGET = {"ui_tick": -20.0, "ui_confirm": -17.0, "step_carpet": -17.0, "hum": -17.0, "drone": -16.0, "breath": -16.0,
           "cloth": -24.0, "pant": -19.0, "turn": -17.0, "drip": -17.0, "scuff": -16.0, "settle": -16.0, "pipe": -16.0, "far_door": -16.0,
-          "rain": -18.0, "hinge": -20.0, "chain": -22.0}
+          "rain": -18.0, "hinge": -20.0, "chain": -22.0, "tune": -17.0, "above": -15.0}
 CEILING = 10 ** (-1.8 / 20)  # headroom for what the encoder adds
 
 

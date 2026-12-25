@@ -53,11 +53,17 @@ screen. It repeats only what the player can already hear, so it is never an adva
 - A room is a voice. You should know the gym from a corridor with your eyes shut, and a sound round a corner comes through the door.
 - **Silence is the loudest thing we have.** When the Listener stops, everything stops: the building, the drone, your heart.
 - Clicking means it is looking. Silence means it has heard. Breath means it is behind the door. These never lie.
+- It hums while it is at ease, and over whoever it has taken. A tune that breaks off in the middle means it has heard something. The tune never ends properly either.
+- It claps back. Only after a silence, and only sometimes.
 - The game may lie once a round: two soft steps behind you. Only ever in the ears. The light does not lie.
 - No sound twice in a row the same. A scream is a peak and stays rare.
 
 The side of the screen it was last heard on glows red, and when it stands over you the screen says DO NOT MOVE. It is allowed to be frightening. It is not
 allowed to be unfair: nobody is taken without having been given a chance to stand still.
+
+**The worst things it does are harmless.** Lightning shows it at the end of your corridor, already looking at you, for less than a second. It waits by a door on the
+ceiling, and the only warning is dust. At a cupboard it crouches until the horn is level with your eyes. It lets you go, takes three steps, and turns its head. Each of
+these tells you exactly where it is, and none of them may ever kill. The horn grows with everyone it takes, and its voice drops.
 
 It ends in one of four ways, chosen by how it found you: the mouth, hands from behind, dragged off while running, or, if you moved while it stood over you, it simply lowers its head.
 

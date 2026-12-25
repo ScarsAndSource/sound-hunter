@@ -916,7 +916,7 @@ tests["the same cupboard three times is once too often, and still not the end"] 
 		S.Listener.Pos, S.Listener.State = hide.front + Vector3.new(14, 3, 0), "Prowl"
 		S.Noise:Emit({ kind = K.Step, pos = hide.pos, radius = 24, colour = 0, actor = hider })
 		run(26, function()
-			loomed = loomed or S.Listener.State == "Loom"
+			loomed = loomed or (S.Listener.State == "Loom" and S.Listener:Subject() == hider) -- not somebody it met on the way
 		end)
 		expectEq(loomed, try > Config.Listener.Trust, "visit " .. try)
 	end
@@ -1242,7 +1242,7 @@ tests["waiting behind a door, all it gives away is its breath"] = case(function(
 				waited += dt
 				for _, spec in made do
 					if spec.kind == K.ListenerStep then
-						if spec.surface == "Breath" then
+						if spec.surface == "Breath" or spec.surface == "Above" then
 							breaths += 1
 							expect(spec.radius <= 26)
 						else
@@ -1259,6 +1259,157 @@ tests["waiting behind a door, all it gives away is its breath"] = case(function(
 	end
 	expect(waited > 3, "it never waited")
 	expect(breaths >= 1 and others <= 1, `{breaths} breaths, {others} other sounds`)
+end)
+
+-- What it does that hurts nobody -----------------------------------------------------------------------------------
+
+-- Runs fn with some of the Listener's numbers changed, and puts them back whatever happens.
+local function with(numbers, fn)
+	local before = {}
+	for key, value in numbers do
+		before[key], Config.Listener[key] = Config.Listener[key], value
+	end
+	local ok, message = pcall(fn)
+	for key, value in before do
+		Config.Listener[key] = value
+	end
+	if not ok then
+		error(message, 0)
+	end
+end
+
+tests["it hums on its rounds, and the tune breaks off when it hears something"] = case(function()
+	person(S.Map.Data.spawns[1].Position)
+	with({ TuneChance = 1 }, function()
+		for _ = 1, 8 do -- now and then it treads softly, and then it does not hum either
+			local _, heading = awake()
+			S.Listener.State = "Linger" -- over at once: it sets off on its rounds
+			table.clear(made)
+			run(12, function()
+				if tells("Tune") == 3 then
+					S.Noise:Emit({ kind = K.Bottle, pos = S.Listener.Pos - ROOT + heading * 12, radius = 55, colour = 0 })
+				end
+			end)
+			if tells("Tune") > 0 then
+				break
+			end
+		end
+	end)
+	expectEq(tells("Tune"), 3, "not one more note")
+end)
+
+tests["it hums to whoever it has taken"] = case(function()
+	local victim = person((corridor()))
+	person(S.Map.Data.spawns[1].Position)
+	person(S.Map.Data.spawns[2].Position)
+	with({ Lullaby = 1, Mercy = 0 }, function()
+		local from, heading = awake()
+		S.Listener.Pos = from + heading * 2.5 + ROOT
+		run(Config.Listener.LoomGrace + 0.5, function()
+			if victim.state == "Alive" then
+				stepBy(victim, 7) -- somebody who will not stand still
+			end
+		end)
+		expectEq(victim.state, "Ghost")
+		table.clear(made)
+		run(2.4)
+		expectEq(tells("Tune"), 0, "first it is quiet")
+		run(7.5)
+		expectEq(S.Listener.State, "Feed")
+		expectEq(tells("Tune"), Config.Listener.Notes)
+	end)
+end)
+
+tests["it claps back: after a silence, once, and not every time"] = case(function()
+	local from, heading, length = corridor()
+	local clapper = person(from + heading * math.min(length, 30))
+	person(S.Map.Data.spawns[1].Position)
+	with({ AnswerChance = 1 }, function()
+		awake()
+		table.clear(made)
+		local function clap()
+			S.Noise:Emit({ kind = K.Clap, pos = clapper.pos - ROOT, radius = 75, colour = 1, actor = clapper })
+		end
+		clap()
+		run(0.8)
+		expectEq(tells("Answer"), 0, "first there is nothing")
+		run(1)
+		expectEq(tells("Answer"), 1)
+		clap()
+		run(2.5)
+		expectEq(tells("Answer"), 1, "it does not do it again so soon")
+	end)
+end)
+
+tests["lightning shows it to somebody it could walk up to, and to nobody else"] = case(function()
+	local from, heading, length = corridor()
+	local someone = person(from + heading * math.min(length, 26))
+	person(S.Map.Data.spawns[1].Position)
+	local function strike(seen)
+		awake()
+		S.Director:Begin()
+		if not seen then
+			S.Listener.Pos = S.Map.Data.den + ROOT
+		end
+		S.Listener.State = "Linger"
+		table.clear(made)
+		S.Round.EndsAt = now() + Config.Phase.Hunt * (1 - Config.Rain.At[1]) - 0.01
+		run(0.2)
+		S.Director:End()
+		return tells("Stand")
+	end
+	expectEq(strike(true), 1)
+	local offset = someone.pos - S.Listener.Pos
+	expectNear(math.cos(S.Listener.Yaw - yawOf(offset)), 1, 0.01, "looking at them")
+	expectEq(S.Listener.Stance, STILL)
+	expectEq(someone.state, "Alive")
+	expectEq(strike(false), 0, "through walls it is only weather")
+end)
+
+tests["on the ceiling it breathes from above, and lands with a thud when something calls it"] = case(function()
+	person(S.Map.Data.spawns[1].Position)
+	with({ HangChance = 1, WaitTime = { 60, 60 }, CheckChance = 0, Digests = 1, Feed = { 0.1, 0.1 } }, function()
+		local above = false
+		for _ = 1, 10 do
+			awake()
+			S.Listener.State = "Linger"
+			S.Noise:Emit({ kind = K.Bottle, pos = (corridor()), radius = 55, colour = 0 })
+			table.clear(made)
+			run(45, function()
+				above = above or tells("Above") > 0
+			end)
+			if above and S.Listener.State == "Lurk" then
+				break
+			end
+			above = false
+		end
+		expect(above, "it never went up")
+		table.clear(made)
+		S.Noise:Emit({ kind = K.Step, pos = S.Listener.Pos - ROOT + Vector3.new(Config.Listener.Patient + 12, 0, 0), radius = 48, colour = 0 })
+		run(0.2)
+		expectEq(S.Listener.State, "Lurk", "it is waiting for somebody nearer")
+		S.Noise:Emit({ kind = K.Bottle, pos = S.Listener.Pos - ROOT + Vector3.new(6, 0, 0), radius = 55, colour = 0 })
+		run(0.2)
+		expect(S.Listener.State ~= "Lurk")
+		local landed = 0
+		for _, spec in made do
+			landed += if spec.kind == K.ListenerStep and not spec.tell then 1 else 0
+		end
+		expect(landed >= 1, "it has to come down")
+	end)
+end)
+
+tests["it lets you go, and then it looks back"] = case(function()
+	with({ LookBackChance = 1 }, function()
+		local first = pair(40)
+		run(Config.Listener.LoomGrace + Config.Listener.LoomTime[2] + 0.2)
+		expect(S.Listener.State ~= "Loom")
+		table.clear(made)
+		run(3.2)
+		expect(tells("Turn") >= 1, "it just left")
+		expectEq(first.state, "Alive")
+		expectEq(S.Listener:Reach(first, now()), 0, "it is only looking")
+	end)
 end)
 
 -- Zone ------------------------------------------------------------------------------------------------------------

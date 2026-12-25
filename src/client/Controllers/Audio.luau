@@ -30,6 +30,7 @@ Audio.Uploaded = {
 	ui_tick = 0, ui_confirm = 0, sting_win = 0, sting_lose = 0, breath = 0, snore = 0, flare = 0,
 	click = 0, listener_step = 0, drag = 0, turn = 0, pipe = 0, settle = 0, far_door = 0, locker = 0, drip = 0,
 	cloth = 0, scuff = 0, pant = 0, loom = 0, rain = 0, thunder = 0, hinge = 0, chain = 0,
+	tune = 0, answer = 0, stand = 0, above = 0,
 }
 -- Recordings that hold several takes, one every TAKE seconds, so that no two steps in a row are the same step.
 Audio.Takes = {
@@ -77,6 +78,11 @@ Audio.Sounds = {
 	click = { { SNAP, 1.5, 0.5, low = -12 }, { CLICK, 0.62, 0.5, at = 0.09 }, { SNAP, 1.42, 0.45, at = 0.17, low = -12 }, { CLICK, 0.58, 0.45, at = 0.24 }, { CLICK, 0.55, 0.4, at = 0.29 }, room = "Monster" },
 	drag = { { RASP, 0.36, 0.3, low = -24, high = 3 }, { THUD, 1.5, 0.16, at = 0.18, low = -12 }, { THUD, 1.42, 0.16, at = 0.52, low = -12 }, room = "Monster" },
 	loom = { { GROAN, 0.26, 0.9, low = 5, high = -18 }, { GHOST, 0.5, 0.4, at = 0.15, low = -14 }, room = "Monster", gain = 1.2 },
+	-- One note of what he used to teach. The tune is made of these (see TUNE), so it can stop anywhere.
+	tune = { { GROAN, 0.62, 0.3, cut = 0.75, low = 2, high = -24 }, { PING, 0.21, 0.1, high = -30 }, room = "Monster" },
+	answer = { { SNAP, 0.52, 1 }, { "hit.wav", 0.62, 0.6, high = -10 }, { THUD, 0.6, 0.5, at = 0.01, high = -12 }, room = "Monster", gain = 1.3 },
+	stand = { { BASS, 0.42, 0.9, low = 6, high = -30 }, { GHOST, 0.3, 0.25, low = -10, high = -14 }, room = "Hall" },
+	above = { { RASP, 0.3, 0.22, low = -24, high = 2 }, { GHOST, 0.5, 0.16, at = 0.5, cut = 1.1, low = -20, high = -6 }, room = "Monster" },
 	rain = { { WATER, 0.5, 0.35, low = -20, high = 4 }, { WATER, 0.62, 0.3, at = 0.4, low = -20, high = 4 }, room = "Hall" },
 	thunder = { { THUNDER, 0.7, 0.8, high = -6 }, room = "Hall" },
 	hinge = { { "Kerplunk.wav", 0.34, 0.18, high = -4 }, { RASP, 0.3, 0.08, at = 0.1, low = -20 } },
@@ -138,7 +144,12 @@ local FLOORS = {
 	Tile = "step_tile", Concrete = "step_tile", Wood = "step_wood", Carpet = "step_carpet",
 	Metal = "step_metal", Glass = "step_glass", Water = "step_water",
 }
-local TELLS = { Click = { "click", 0.85 }, Drag = { "drag", 0.8 }, Turn = { "turn", 0.75 }, Breath = { "breath", 0.8 }, Loom = { "loom", 1 } } -- `f` of a ListenerStep
+local TELLS = { Click = { "click", 0.85 }, Drag = { "drag", 0.8 }, Turn = { "turn", 0.75 }, Breath = { "breath", 0.8 }, Loom = { "loom", 1 },
+	Tune = { "tune", 0.75 }, Answer = { "answer", 1 }, Stand = { "stand", 0.8 }, Above = { "above", 0.85 } } -- `f` of a ListenerStep
+-- Semitones. A minor scale going up, thinking better of it, and coming down again to the note before the last one.
+local TUNE = { 0, 2, 3, 7, 5, 3, 2 }
+local LOST = 2.5 -- seconds after which it starts again from the beginning
+local DEEPENS = 0.035 -- how much lower its voice is for each person it has taken
 local HAZARDS = { Piano = "piano", Cymbal = "cymbal", Drum = "drum", Bell = "bell", Locker = "locker", Drip = "drip", Door = "door" }
 local LOUDNESS = { [0] = 0.3, 0.28, 0.6, 0.95 } -- footsteps by stance
 
@@ -161,6 +172,7 @@ local waiting = {} -- layers that start later
 local drones = {}
 local droneAsked, droneLevel = 0, 0
 local clock, nextBeat = 0, 0
+local note, notedAt = 0, -100
 local effort, panting, scuffed, topSpeed = 0, 0, 0, 0
 local nextCreak, nextLie, noiseAt = 0, math.huge, 0
 local wakesAt -- server time, or nil
@@ -434,6 +446,11 @@ function Audio:Noise(event)
 	elseif event.k == KIND.ListenerStep and TELLS[event.f or ""] then
 		local tell = TELLS[event.f]
 		name, volume, pitch = tell[1], tell[2], rng:NextNumber(0.94, 1.05)
+		if event.f == "Tune" then
+			note = if clock - notedAt > LOST then 0 else note + 1
+			notedAt = clock
+			pitch = 2 ^ (TUNE[note % #TUNE + 1] / 12) * rng:NextNumber(0.985, 1.01) -- he can no longer hear that it is out of tune
+		end
 	else
 		local entry = NOISES[event.k]
 		if not entry then
@@ -441,7 +458,10 @@ function Audio:Noise(event)
 		end
 		name, volume, pitch = entry[1], entry[2], rng:NextNumber(0.96, 1.04)
 	end
-	local position = event.p + Vector3.new(0, 1.2, 0)
+	if event.c == 13 and S.Listener then
+		pitch *= 1 - DEEPENS * math.min(5, S.Listener.Taken or 0)
+	end
+	local position = event.p + Vector3.new(0, if event.f == "Above" and event.c == 13 then 9 else 1.2, 0)
 	local listener = ear()
 	local way = if event.w or event.soft then nil else route(position)
 	if way then

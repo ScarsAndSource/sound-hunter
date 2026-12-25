@@ -12,7 +12,11 @@
 	  Follow  walks behind somebody, stepping when they step and stopping just after they stop
 	  Loom    has reached somebody, and stands over them. Whoever does not move is left alone. Whoever moves is not
 	  Feed    stays with whoever it took, breathing. It is not interested in you, unless you come close
-	  Lurk    goes to a doorway and stands behind it. Its breath is all there is to hear
+	  Lurk    goes to a doorway and stands behind it, or hangs over it. Its breath is all there is to hear
+
+	And a few things it does only because it has been alone for so long. None of them hurts anybody, and all of them give it away:
+	  it hums on its rounds, and stops in the middle when it hears something; it claps back; when lightning strikes it is standing
+	  there, looking at you; and when it has let you go it stops after a few steps, and turns its head.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -77,6 +81,11 @@ local met, followed, spared = {}, {}, {} -- [actor] = times stood over, times fo
 local cupboard -- the hide it is on its way to, or standing in front of
 local known, looked = {}, {} -- [hide] = times it heard somebody in there, when it last looked in
 local checkUntil, scratchAt, peekAt = 0, 0, 0
+local notes, noteAt = 0, 0 -- left of the tune, and when the next one is due
+local answerDue, answerAt = nil, 0 -- when it claps back, and when it may do so again
+local glanceAt, glancePos = nil, Vector3.zero -- when it stops and looks back, and at what
+local hanging = false -- it is waiting on the ceiling
+local wet = false
 local doors -- nodes beside a doorway: { pos, towards }
 
 local IGNORED = {
@@ -96,6 +105,8 @@ local function lures(spec): boolean
 	return LURES[spec.kind] == true and spec.surface ~= "Door"
 end
 
+local ANSWERS = { Prowl = true, Lurk = true, Linger = true, Search = true, Listen = true, Heard = true, Hunt = true }
+local OCCUPIED = { Asleep = true, Gone = true, Loom = true, Check = true } -- lightning does not turn its head then
 local SHARP = { Check = true, Listen = true, Lurk = true, Heard = true }
 
 local function now(): number
@@ -159,8 +170,15 @@ function Listener:Hear(spec, time: number)
 			return -- it has made its choice
 		end
 	end
+	if spec.kind == Config.Noise.Clap and actor and not spec.fake and not enraged and ANSWERS[Listener.State] and time >= answerAt and rng:NextNumber() < Config.Listener.AnswerChance then
+		answerAt = time + Config.Listener.AnswerEvery
+		answerDue = time + rng:NextNumber(Config.Listener.AnswerAfter[1], Config.Listener.AnswerAfter[2])
+	end
 	if Listener.State == "Feed" and (spec.pos - feet()).Magnitude > Config.Listener.FeedEars then
 		return
+	end
+	if Listener.State == "Lurk" and not enraged and not lures(spec) and (spec.pos - feet()).Magnitude > Config.Listener.Patient then
+		return -- it has decided to wait for somebody to come to it
 	end
 	local sharp = if SHARP[Listener.State] then Config.Listener.SharpEars else 1
 	if (spec.pos - feet()).Magnitude > Listener:Earshot(spec.radius) * sharp * S.Director:Ears() then
@@ -251,6 +269,13 @@ local function click(time: number)
 	end
 end
 
+-- The next note of the tune.
+local function hum(time: number)
+	notes -= 1
+	noteAt = time + Config.Listener.NoteEvery
+	tell("Tune", Config.Listener.TuneRadius)
+end
+
 local function remember(pos: Vector3, weight: number, time: number)
 	for _, haunt in haunts do
 		if (haunt.pos - pos).Magnitude < 14 then
@@ -332,10 +357,11 @@ local function prowl()
 	local time = now()
 	Listener.State = "Prowl"
 	target, lure = nil, nil
-	local place = S.Director:Where() or (if rng:NextNumber() < CURIOUS then haunt(time) else nil)
+	notes = 0
+	local place = S.Director:Stage() or S.Director:Where() or (if rng:NextNumber() < CURIOUS then haunt(time) else nil)
 	prey = nil
 	soft = place ~= nil and not enraged and rng:NextNumber() < 0.4
-	clickAt = time + rng:NextNumber(2.5, 5)
+	clickAt = time + rng:NextNumber(1.2, 3)
 	plan(place or S.Map.Nav:RandomPoint(rng))
 end
 
@@ -390,7 +416,8 @@ local function lurk(time: number): boolean
 	for _, door in doorways() do
 		local away = (door.pos - from).Magnitude
 		if away > 6 and away < 42 and math.abs(door.pos.Y - from.Y) < 4 then
-			local score = rng:NextNumber(0, 20) - away * 0.3
+			local low = S.Map:Cast(door.pos + ROOT, Vector3.new(0, Config.Listener.HangHeight, 0)) ~= nil
+			local score = rng:NextNumber(0, 20) - away * 0.3 + (if low then 8 else 0)
 			if not best or score > bestScore then
 				best, bestScore = door, score
 			end
@@ -494,6 +521,9 @@ local function notice(noise, time: number)
 		plannedAt = time
 		Listener.State = "Heard"
 		pauseUntil = time + between(Config.Listener.Pause)
+		if answerDue then
+			pauseUntil = math.max(pauseUntil, answerDue + 0.9) -- it waits to see whether you do it again
+		end
 		halt()
 		if noise.trick then
 			tell("Turn", Config.Listener.TurnRadius) -- the head goes round, away from the glass
@@ -610,6 +640,59 @@ local function turnTowards(yaw: number, dt: number)
 	Listener.Yaw = (Listener.Yaw + math.clamp(turn, -TURN * dt, TURN * dt)) % (2 * math.pi)
 end
 
+local function footfall(radius: number)
+	S.Noise:Emit({
+		kind = Config.Noise.ListenerStep,
+		pos = feet(),
+		radius = radius,
+		colour = Palette.ListenerIndex,
+		yaw = Listener.Yaw,
+		stance = if Listener.Stance == Config.Stance.Still then Config.Stance.Walk else Listener.Stance,
+		surface = S.Map:SurfaceAt(feet()),
+	})
+end
+
+local function faceAtOnce(at: Vector3)
+	local offset = at - Listener.Pos
+	if Vector3.new(offset.X, 0, offset.Z).Magnitude > 0.2 then
+		Listener.Yaw = math.atan2(-offset.X, -offset.Z) % (2 * math.pi)
+	end
+end
+
+-- Stops where it is, turned towards something, at once.
+local function lingerAt(at: Vector3, time: number, seconds: number)
+	Listener.State = "Linger"
+	lingerUntil = time + seconds
+	halt()
+	sweep = 0
+	faceAtOnce(at)
+end
+
+-- The first stroke of lightning. Whoever it could see, if it could see, sees it.
+local function lightning(time: number)
+	local before = wet
+	wet = S.Director:Raining()
+	if not wet or before or enraged or OCCUPIED[Listener.State] then
+		return
+	end
+	local someone, nearest
+	for _, actor in S.Actors:Alive() do
+		local away = (actor.pos - Listener.Pos).Magnitude
+		if away < Config.Listener.StandRadius and (not nearest or away < nearest) and S.Map:Sees(Listener.Pos, actor.pos) then
+			someone, nearest = actor, away
+		end
+	end
+	if someone then
+		if Listener.State == "Feed" then
+			faceAtOnce(someone.pos) -- it does not get up
+		else
+			target = nil
+			lingerAt(someone.pos, time, Config.Listener.StandTime)
+		end
+		tell("Stand", Config.Listener.StandRadius)
+	end
+end
+
 -- Follows the path. Returns true at the end of it.
 local function walk(speed: number, dt: number): boolean
 	local left = speed * dt
@@ -647,15 +730,7 @@ local function walk(speed: number, dt: number): boolean
 		stride += travelled
 		if stride >= Config.Listener.Stride then
 			stride %= Config.Listener.Stride
-			S.Noise:Emit({
-				kind = Config.Noise.ListenerStep,
-				pos = feet(),
-				radius = if soft then Config.Listener.SoftStep elseif Listener.State == "Follow" then Config.Listener.FollowStep else Config.Listener.StepRadius,
-				colour = Palette.ListenerIndex,
-				yaw = Listener.Yaw,
-				stance = Listener.Stance,
-				surface = S.Map:SurfaceAt(feet()),
-			})
+			footfall(if soft then Config.Listener.SoftStep elseif Listener.State == "Follow" then Config.Listener.FollowStep else Config.Listener.StepRadius)
 		end
 	end
 	return pathIndex > #path
@@ -722,6 +797,7 @@ local function take(actor, time: number): boolean
 		Listener.State = "Feed"
 		waitUntil = time + between(Config.Listener.Feed)
 		breathAt = time + 2.5
+		notes, noteAt = if rng:NextNumber() < Config.Listener.Lullaby then Config.Listener.Notes else 0, time + 3.6
 		halt()
 	end
 	return true
@@ -748,6 +824,13 @@ local function touch(time: number)
 		loom(actor, time)
 	else
 		take(actor, time)
+	end
+end
+
+-- It has let you go. You are nearly sure.
+local function lookBack(time: number, at: Vector3)
+	if not enraged and rng:NextNumber() < Config.Listener.LookBackChance then
+		glanceAt, glancePos = time + between(Config.Listener.LookBack), at
 	end
 end
 
@@ -780,7 +863,9 @@ local function standOver(time: number, dt: number)
 	end
 	if time >= loomUntil then
 		spare(prey, time)
+		local at = prey.pos
 		prowl()
+		lookBack(time, at)
 	end
 end
 
@@ -807,7 +892,9 @@ local function lookInto(time: number, dt: number)
 		tell("Breath", Config.Listener.BreathRadius)
 	end
 	if time >= checkUntil then
+		local at = cupboard.pos + ROOT
 		giveUp(time)
+		lookBack(time, at)
 	end
 end
 
@@ -889,6 +976,7 @@ function Listener:Begin()
 	pauseUntil, listenUntil, waitUntil, rushUntil = 0, 0, 0, 0
 	cupboard, checkUntil = nil, 0
 	known, looked = {}, {}
+	notes, noteAt, answerDue, answerAt, glanceAt, hanging, wet = 0, 0, nil, 0, nil, false, false
 	clickAt, dragAt, breathAt = 0, 0, 0
 	wakeAt = time + Config.Listener.SleepTime * S.Rules.Current.listenerSleep
 	snoreAt = time + 1
@@ -950,9 +1038,20 @@ local function go(time: number, dt: number)
 		end
 	else
 		trail(time)
-		if Listener.State == "Prowl" and not soft and time >= clickAt then
-			clickAt = time + rng:NextNumber(4, 7)
-			tell("Click", Config.Listener.ClickRadius)
+		if Listener.State == "Prowl" and not soft and not enraged then
+			if notes > 0 then
+				if time >= noteAt then
+					hum(time)
+					clickAt = time + rng:NextNumber(4, 7)
+				end
+			elseif time >= clickAt then
+				clickAt = time + rng:NextNumber(4, 7)
+				if rng:NextNumber() < Config.Listener.TuneChance then
+					notes, noteAt = Config.Listener.Notes, time
+				else
+					tell("Click", Config.Listener.ClickRadius)
+				end
+			end
 		end
 		if ended then
 			if Listener.State == "Search" then
@@ -967,6 +1066,11 @@ local function go(time: number, dt: number)
 				waitUntil = time + between(Config.Listener.WaitTime)
 				breathAt = time + 1.5
 				halt()
+				local above = S.Map:Cast(Listener.Pos, Vector3.new(0, Config.Listener.HangHeight, 0))
+				if above and above.Position.Y - feet().Y > 12 and rng:NextNumber() < Config.Listener.HangChance then
+					hanging = true
+					breathAt = time + 0.5
+				end
 			else
 				linger(time, PROWL_PAUSE)
 			end
@@ -1013,6 +1117,21 @@ function Listener:Step(dt: number)
 		end
 	end
 
+	lightning(time)
+	if answerDue and time >= answerDue then
+		answerDue = nil
+		if Listener.State == "Heard" or Listener.State == "Hunt" then
+			tell("Answer", Config.Listener.AnswerRadius)
+		end
+	end
+	if glanceAt and time >= glanceAt then
+		glanceAt = nil
+		if Listener.State == "Prowl" then
+			lingerAt(glancePos, time, 1.7)
+			tell("Turn", Config.Listener.TurnRadius)
+		end
+	end
+
 	local state = Listener.State
 	if state == "Linger" then
 		turnTowards(Listener.Yaw + sweep * 1.4, dt * 0.35)
@@ -1044,11 +1163,14 @@ function Listener:Step(dt: number)
 		if state == "Lurk" then
 			face(searchAround, dt * 0.4)
 		end
-		if time >= breathAt then
+		if state == "Feed" and notes > 0 and time >= noteAt then
+			hum(time)
+			breathAt = math.max(breathAt, time + 2.2)
+		elseif time >= breathAt then
 			breathAt = time + between(Config.Listener.BreathEvery)
-			tell("Breath", Config.Listener.BreathRadius)
+			tell(if hanging then "Above" else "Breath", Config.Listener.BreathRadius)
 		end
-		if time >= waitUntil then
+		if time >= waitUntil and not (state == "Feed" and rng:NextNumber() < Config.Listener.Digests and lurk(time)) then
 			prowl()
 		end
 	else
@@ -1056,6 +1178,12 @@ function Listener:Step(dt: number)
 	end
 
 	touch(time)
+	if hanging and Listener.State ~= "Lurk" then
+		hanging = false
+		if Listener.State ~= "Loom" then
+			footfall(Config.Listener.StepRadius) -- it lets go
+		end
+	end
 end
 
 return Listener

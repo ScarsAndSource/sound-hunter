@@ -481,6 +481,7 @@ local function poseListener(self, speed: number, stance: number, dt: number)
 	end
 	p.snap = math.max(0, p.snap - dt * 3.4)
 	p.howl = math.max(0, p.howl - dt * 0.75)
+	p.peer = towards(p.peer, if self.Peering then 1 else 0, if self.Peering then 2.2 else 6)
 	p.bow = towards(p.bow, if self.Bowing then 1 else 0, if self.Bowing then 2.6 else 6)
 	local clock = p.clock + self._seed
 	local howl = math.min(1, p.howl * 1.8)
@@ -488,7 +489,7 @@ local function poseListener(self, speed: number, stance: number, dt: number)
 	if self.Intent then
 		goal = 0.06 -- a bud, pointed at you
 	end
-	goal = math.max(goal, 0.8 * p.bow, 1.05 * howl)
+	goal = math.max(goal, 0.8 * p.bow, 1.05 * howl, 0.62 * p.peer ^ 4) -- at a cupboard it is a bud until it is level with you
 	p.open = towards(p.open, goal, if goal > p.open then 9 else 3.5)
 	local move, sprint, bow = p.move, p.sprint, p.bow
 	local cycle = p.phase * TAU
@@ -496,7 +497,7 @@ local function poseListener(self, speed: number, stance: number, dt: number)
 	local breath = math.sin(clock * 1.15) * (1 - move)
 	local shake = howl * 0.05
 
-	local drop = 0.25 + 0.3 * move + 0.4 * sprint + 2 * p.crouch + 0.2 * bow
+	local drop = 0.25 + 0.3 * move + 0.4 * sprint + 2 * p.crouch + 0.2 * bow + 2.35 * p.peer
 	local bob = math.cos(cycle * 2) * 0.16 * move
 	turn[1] = C(math.sin(cycle) * 0.12 * move, bob - drop, 0) * A(0, math.sin(cycle) * 0.2 * move, math.sin(cycle) * 0.05 * move)
 	-- It throws its chest back to scream, and folds in half to look at you.
@@ -505,7 +506,7 @@ local function poseListener(self, speed: number, stance: number, dt: number)
 	local crane = -0.18 + 0.2 * sprint - 0.12 * bow
 	turn[3] = A(crane, 0, math.sin(clock * 0.6) * 0.1)
 	-- The horn is carried level whatever the body does. Standing still, it searches. Over you, it looks down.
-	local scan = glance(clock) * 0.85 * (1 - 0.75 * move) * (1 - bow)
+	local scan = glance(clock) * 0.85 * (1 - 0.75 * move) * (1 - bow) * (1 - 0.85 * p.peer)
 	local cock = (glance(clock * 0.7 + 9) * 0.34 + (if self.Intent then 0.3 else 0)) * (1 - 0.5 * move)
 	local level = hunch - crane - 0.72 * bow + 0.3 * howl * (1 - bow)
 	turn[4] = A(level + math.sin(clock * 53) * shake, scan + math.sin(clock * 47) * shake, cock + breath * 0.03)
@@ -515,6 +516,10 @@ local function poseListener(self, speed: number, stance: number, dt: number)
 		-- Bent over somebody, it puts an arm down on either side of them.
 		turn[5 + side * 2] = A(sign * math.cos(cycle) * 0.38 * move + hunch * 0.85 + 0.5 * sprint + 0.42 * bow - 0.5 * howl * (1 - bow), 0, sign * (0.12 + 0.3 * bow + 0.4 * howl))
 		turn[6 + side * 2] = A(0.32 + (0.12 + sign * math.cos(late) * 0.42) * move + 0.45 * sprint + 0.3 * bow, 0, -sign * (0.08 + 0.3 * bow))
+		if p.peer > 0.01 then -- a hand on either side of the door
+			turn[5 + side * 2] = turn[5 + side * 2]:Lerp(A(hunch + 0.95, 0, sign * 0.42), p.peer)
+			turn[6 + side * 2] = turn[6 + side * 2]:Lerp(A(0.95, 0, -sign * 0.5), p.peer)
+		end
 		turn[13 + side] = A(0.18 + 0.1 * math.sin(clock * 1.7 + side * 2) - 0.5 * howl + 0.25 * bow, sign * 1.1, 0)
 	end
 	local leg = Rig.Leg.Listener
@@ -531,6 +536,31 @@ local function poseListener(self, speed: number, stance: number, dt: number)
 		local swing = math.sin(late * 2 + index * 1.3) * 0.12 * move + math.sin(clock * 0.8 + index) * 0.025
 		local back = -(0.1 + 0.34 * move + 0.5 * sprint)
 		turn[14 + index] = A((if index <= 2 then back else back * 0.55) + swing, 0, sign * ((if index <= 2 then 0.06 else 0.13) + swing * 0.4))
+	end
+	-- Two very large hands, brought together once.
+	p.clap = math.max(0, p.clap - dt / 1.1)
+	if p.clap > 0 then
+		local t = 1 - p.clap
+		local weight = smooth(t * 9) * smooth(p.clap * 4)
+		local apart = 0.5 - 0.72 * smooth((t - 0.05) / 0.12)
+		for side = 0, 1 do
+			local sign = if side == 0 then -1 else 1
+			turn[5 + side * 2] = turn[5 + side * 2]:Lerp(A(hunch + 1.05, 0, sign * apart), weight)
+			turn[6 + side * 2] = turn[6 + side * 2]:Lerp(A(0.3, 0, 0), weight)
+			turn[13 + side] = turn[13 + side]:Lerp(A(0, sign * 1.5, 0), weight)
+		end
+	end
+	-- By its feet, from the ceiling. Everything loose falls the other way: arms past its head, the coat over its back.
+	if self.Hanging then
+		for side = 0, 1 do
+			local sign = if side == 0 then -1 else 1
+			turn[5 + side * 2] = A(hunch + 2.75 + 0.05 * math.sin(clock * 0.9 + side), 0, sign * 0.2)
+			turn[6 + side * 2] = A(0.25, 0, -sign * 0.1)
+		end
+		for index = 1, 4 do
+			local sign = if index % 2 == 1 then -1 else 1
+			turn[14 + index] = A(-2.5 + 0.06 * math.sin(clock * 0.7 + index), 0, sign * 0.14)
+		end
 	end
 	local open = p.open + p.snap * 0.32
 	for index, petal in self._spec.petals do
@@ -598,10 +628,13 @@ function Rig.new(kind: string, colour: number, options)
 		_marks = {}, -- the lit pieces that carry the wearer's own hue
 		_dots = {},
 		_seed = math.random() * 40,
-		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, speed = 0, lean = 0, fear = 0, open = 0.34, snap = 0, howl = 0, bow = 0 },
+		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, speed = 0, lean = 0, fear = 0, open = 0.34, snap = 0, howl = 0, bow = 0, clap = 0, peer = 0 },
 		_hair = {}, -- the pieces that change with the colour
 		Fear = 0, -- a person: 0 to 1, how close it is
 		Held = false, -- the Listener: caught in the middle of a stride
+		Hanging = false, -- upside down. The caller turns the frame over, the rig does the rest
+		_at = table.create(#spec.joints), -- where each joint sits. The horn's move apart as it grows
+		_grown = 1,
 		_kinematic = false,
 		_level = 0,
 	}, Rig)
@@ -617,6 +650,7 @@ function Rig.new(kind: string, colour: number, options)
 	end
 	local mains = {}
 	for index, joint in spec.joints do
+		self._at[index] = joint.at
 		local main = newPart(if joint.main.wedge then "WedgePart" else "Part", joint.name .. (if joint.side then (if joint.side < 0 then "L" else "R") else ""), joint.main.size, false, joint.main.shape)
 		mains[index] = main
 		add(main, index, joint.main.cf)
@@ -755,7 +789,7 @@ function Rig:Act(action: string)
 end
 
 --[[
-	What the Listener is doing, by the name of the sound it made: "Click", "Turn", "Drag", "Breath", "Loom", "Scream", or
+	What the Listener is doing, by the name of the sound it made: "Click", "Turn", "Drag", "Breath", "Loom", "Scream", "Answer", "Peer", or
 	anything else for a step. Click and Scream are over by themselves; the rest lasts until the next one.
 ]]
 function Rig:Express(name: string?)
@@ -764,10 +798,36 @@ function Rig:Express(name: string?)
 		p.snap = 1
 	elseif name == "Scream" then
 		p.howl = 1
+	elseif name == "Answer" then
+		p.clap = 1
 	end
 	if name ~= "Scream" then
+		self.Peering = name == "Peer"
 		self.Bowing = name == "Loom" or (self.Bowing and name == "Breath") or false
 		self.Intent = name == "Turn" or name == "Click"
+	end
+end
+
+-- He had the horn made larger. scale 1 is how he started. Only for rigs without motors.
+function Rig:Grow(scale: number)
+	local by = scale / self._grown
+	if math.abs(by - 1) < 1e-3 or not self._spec.petals then
+		return
+	end
+	self._grown = scale
+	local plate = {}
+	for _, petal in self._spec.petals do
+		for index = petal.inner, petal.inner + 1 do
+			plate[index] = true
+			self._at[index] *= by
+		end
+	end
+	for index, owner in self._owner do
+		if plate[owner] then
+			local part, offset = self._parts[index], self._offset[index]
+			part.Size *= by
+			self._offset[index] = offset.Rotation + offset.Position * by
+		end
 	end
 end
 
@@ -828,7 +888,7 @@ function Rig:Pose(frame: CFrame, stance: number, speed: number, dt: number)
 	local joints, world, turn = self._spec.joints, self._joint, self._turn
 	for index, joint in joints do
 		local parent = if joint.parent == 0 then frame else world[joint.parent]
-		world[index] = parent * (turn[index] + joint.at)
+		world[index] = parent * (turn[index] + self._at[index])
 	end
 	local frames, owner, seen, offset, only = self._frames, self._owner, self._seen, self._offset, self._only
 	for index = 1, #owner do

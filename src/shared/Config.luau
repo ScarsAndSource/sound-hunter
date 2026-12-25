@@ -136,6 +136,25 @@ Config.Listener = {
 	Trust = 2, -- times a round it is content to stand outside the same cupboard it heard somebody in. After that it bends down
 
 	Learns = 2, -- bottles it falls for before it goes to where they came from
+
+	-- What it does to people that is not killing them. Every one of these tells you where it is.
+	Notes = 7, -- of a tune it hums on its rounds, one at a time. When it stops in the middle, it has heard something
+	NoteEvery = 0.82,
+	TuneRadius = 56,
+	TuneChance = 0.6,
+	Lullaby = 0.8, -- and it hums to whoever it has just taken
+	AnswerChance = 0.6, -- somebody claps, and after a moment so does it
+	AnswerAfter = { 0.9, 1.3 },
+	AnswerEvery = 24, -- seconds before it does that again
+	AnswerRadius = 75,
+	StandRadius = 60, -- lightning shows it to anybody this close whom it could walk straight up to
+	StandTime = 1.8,
+	HangChance = 0.7, -- when it waits by a door, it may do so from the ceiling
+	HangHeight = 17, -- and only from one this low
+	Digests = 0.65, -- how likely it is to go and wait by a door once it has finished with somebody
+	Patient = 26, -- while it waits, or is on its way to, only a noise this close or a bottle calls it off
+	LookBack = { 1.5, 2.3 }, -- it leaves. After this many seconds it stops, and turns its head
+	LookBackChance = 0.7,
 }
 
 Config.Director = {
