@@ -1,0 +1,165 @@
+--!nonstrict
+-- The Listener as a client knows it: a run of footfalls. It is drawn between the last two and not a stud further.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Kit = script.Parent.Parent.World
+local Ramp = require(Kit.Ramp)
+
+local Listener = {
+	Proximity = 0, -- 0 to 1: how close it last sounded. Drives the HUD, the drone and the heartbeat
+	Position = nil, -- where it was last drawn, floor level, or nil while it is silent
+	Visible = false,
+}
+
+local S
+local KIND = Config.Noise
+local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
+local LINGER = 1.15 -- seconds the figure burns on after its last sound
+local REACH = Config.Listener.StepRadius * 1.15
+local TAU = 2 * math.pi
+
+local rig, highlight
+local clock = 0
+local from, to = nil, nil
+local fromYaw, toYaw = 0, 0
+local movedAt, moveTime = 0, 0.5
+local heardAt = -100
+local screamAt = -100
+local stance = 0
+local dread, dreadAt = 0, -100
+
+function Listener:Init(services)
+	S = services
+end
+
+local function turn(a: number, b: number, t: number): number
+	return a + ((b - a + math.pi) % TAU - math.pi) * t
+end
+
+local function hide()
+	if Listener.Visible then
+		Listener.Visible = false
+		highlight.Enabled = false
+		rig:Park()
+	end
+	from, to = nil, nil
+	Listener.Position = nil
+end
+
+function Listener:Clear()
+	hide()
+	self.Proximity, dread = 0, 0
+	heardAt, screamAt, dreadAt = -100, -100, -100
+end
+
+local function ear(): Vector3
+	local character = S.Character
+	if character and character.Active then
+		return character.Position
+	end
+	return workspace.CurrentCamera.CFrame.Position
+end
+
+function Listener:Heard(event)
+	local position = event.p
+	local gap = clock - heardAt
+	local at = self.Position or to
+	if to and gap < 1.7 and (position - to).Magnitude < 14 then
+		from, fromYaw = at, turn(fromYaw, toYaw, math.clamp((clock - movedAt) / moveTime, 0, 1))
+		-- One stride behind, so it glides instead of jumping: it takes as long as the stride before it did.
+		moveTime = math.clamp(gap, 0.18, 0.75)
+	else
+		from, fromYaw = position, event.y or toYaw
+		moveTime = 0.01
+	end
+	to, toYaw = position, event.y or toYaw
+	movedAt, heardAt = clock, clock
+	stance = event.s or Config.Stance.Walk
+	if event.k == KIND.Scream then
+		screamAt = clock
+	end
+end
+
+function Listener:Start()
+	rig = S.Phantoms.NewListenerRig({ motors = false, parent = S.Phantoms.Folder })
+	highlight = S.Phantoms.Outline(rig)
+	highlight.FillColor = Color3.fromRGB(26, 0, 3)
+	highlight.Enabled = false
+	rig:Park()
+	self.Rig = rig
+
+	S.State.NoiseHeard:Connect(function(event)
+		local kind = event.k
+		if kind ~= KIND.ListenerStep and kind ~= KIND.Scream and kind ~= KIND.Snore then
+			return
+		end
+		local distance = (event.p - ear()).Magnitude
+		local near = math.clamp(1 - distance / REACH, 0, 1)
+		if kind == KIND.Scream then
+			near = math.max(near, math.clamp(1 - distance / Config.Listener.ScreamRadius, 0.25, 1))
+			if S.Camera then
+				S.Camera:Shake(0.25 + 0.6 * near)
+			end
+		elseif kind == KIND.Snore then
+			near *= 0.35
+		end
+		if S.State.Me.state ~= "Ghost" then
+			dread = math.max(near, dread * math.exp(-(clock - dreadAt) * 0.45))
+			dreadAt = clock
+			-- Asleep it is only a ring on the floor. You find out what it looks like when it gets up.
+			if kind ~= KIND.Snore and not S.World.LightsOn then
+				self:Heard(event)
+			end
+			if kind == KIND.ListenerStep and distance < 16 and S.Camera then
+				S.Camera:Shake(0.16 * (1 - distance / 16))
+			end
+		end
+	end)
+	S.State.RoundChanged:Connect(function(round, previous)
+		if round.phase ~= previous and round.phase ~= "Silence" and round.phase ~= "Overtime" then
+			self:Clear()
+		end
+	end)
+	S.State.MeChanged:Connect(function(me)
+		if me.state == "Ghost" or me.state == "Lobby" then
+			self:Clear()
+		end
+	end)
+end
+
+function Listener:Step(dt)
+	clock += dt
+	-- Dread fades slower than the thing itself. That is the point of it.
+	local goal = dread * math.exp(-math.max(0, clock - dreadAt - 0.6) * 0.45)
+	self.Proximity += (goal - self.Proximity) * (1 - math.exp(-dt * (if goal > self.Proximity then 9 else 2)))
+	if self.Proximity < 0.002 then
+		self.Proximity = 0
+	end
+	if not to then
+		return
+	end
+	local quiet = clock - heardAt
+	if quiet > LINGER then
+		hide()
+		return
+	end
+	local t = math.clamp((clock - movedAt) / moveTime, 0, 1)
+	local position = from:Lerp(to, t)
+	self.Position = position
+	if not self.Visible then
+		self.Visible = true
+		highlight.Enabled = true
+	end
+	local speed = if t < 1 then (to - from).Magnitude / moveTime else 0
+	local screaming = math.max(0, 1 - (clock - screamAt) / 0.9)
+	local shudder = if screaming > 0 then Vector3.new(math.sin(clock * 91), 0, math.cos(clock * 83)) * 0.12 * screaming else Vector3.zero
+	rig:Pose(CFrame.new(position + ROOT + shudder) * CFrame.Angles(0, turn(fromYaw, toYaw, t), 0), stance, speed, dt)
+	-- It burns brightest as the foot lands and gutters out before the next one, unless the next one comes.
+	local fade = math.clamp(1 - (quiet - 0.12) / (LINGER - 0.12), 0, 1)
+	rig:SetGlow(fade ^ 1.4 + 0.12 * screaming)
+	highlight.OutlineTransparency = 1 - fade ^ 0.8
+	highlight.FillTransparency = 0.25 + 0.75 * (1 - fade)
+	highlight.OutlineColor = Ramp.Get(13, 1)[if screaming > 0.5 then 1 else 4]
+end
+
+return Listener

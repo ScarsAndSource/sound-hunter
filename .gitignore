@@ -1,0 +1,11 @@
+node_modules/
+.claude/
+preview/
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
+*.rbxl.lock
+*.rbxlx.lock
+.shots/
+__pycache__/

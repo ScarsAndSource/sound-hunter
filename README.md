@@ -1,0 +1,92 @@
+# Sound Hunter
+
+Every sound you make shows where you are. Six to eight players hunt each other through a pitch-black school where noise is the only light.
+
+![The lobby: sand on a vibrating plate](docs/images/lobby.jpg)
+
+| | |
+| --- | --- |
+| ![A clap lights the corridor and catches two people moving](docs/images/clap.jpg) | ![The Listener](docs/images/listener.jpg) |
+| ![The lights-on replay freezes on the closest miss](docs/images/near-miss.jpg) | ![Results](docs/images/results.jpg) |
+
+These are renders from `tools/preview`, which runs the real client code outside Roblox. Lighting and fonts differ a little in the engine.
+
+## Open it
+
+1. Open **`SoundHunter.rbxlx`** in Roblox Studio and press Play. Nothing else is needed: bots fill the round, so one person can play.
+2. If you use Rojo, `rojo serve` works with `default.project.json`.
+3. After changing anything in `src`, run `node tools/build.mjs` to rebuild the place file.
+
+To save progress while testing in Studio, turn on *Game Settings > Security > Enable Studio Access to API Services*. Without it the game runs normally and forgets you.
+
+## Controls
+
+| Action | Keyboard and mouse | Gamepad | Touch | Heard within |
+| --- | --- | --- | --- | --- |
+| Walk | WASD | Left stick | Left thumb | 24 studs |
+| Crouch | C, or hold Ctrl | B | Button | 7 |
+| Sprint | Hold Shift | L3 | Button | 48 |
+| Clap | Space | A | Button | 75 |
+| Strike | Left mouse | RT | Button | 45 |
+| Throw a bottle | Right mouse | LT | Button | 55, where it lands |
+| Use item | E | X | Button | depends |
+
+Carpet cuts footsteps by about half. Metal, water and broken glass make them louder. A clap shows anyone nearby who is moving; it cannot see someone who stands still.
+
+## Before you publish
+
+- [ ] Play it in Studio and on a real phone. See "Not verified" below.
+- [ ] Creator Dashboard: set the maximum server size to **8**.
+- [ ] Complete the maturity questionnaire and set the audience you want (the plan says 16+).
+- [ ] Upload `assets/marketing/icon.png` and the three thumbnails.
+- [ ] Optional: upload `assets/audio/*.ogg` and put the ids in `Audio.Uploaded` in `src/client/Controllers/Audio.luau`. Until then the game uses sounds built into Roblox.
+- [ ] Optional: create the season pass and coin products and put their ids in `Config.Products` in `src/shared/Config.luau`. At 0 the buttons stay hidden.
+- [ ] Optional: set `PLAY_URL` at the top of `web/js/main.js` once the game has a public link.
+
+## How it keeps hidden players hidden
+
+There are no characters on the server. Each client builds only its own body, and the server keeps everyone's position in plain tables. A living player is sent
+somebody else's position only when that person makes a sound within earshot. A wallhack has nothing to read, because the position never arrives.
+`tests/server/wire.test.mjs` and `tests/sim/rounds.test.mjs` read all simulated traffic during full rounds and fail if that stops being true.
+
+## What is in it
+
+| Plan | State |
+| --- | --- |
+| Free-for-all, the Abandoned School, full round loop | Built |
+| Noise, surfaces, bottle, strike, four pickups | Built |
+| The Listener, final silence, overtime | Built |
+| Ghosts: full view, two fake noises, predictions | Built |
+| Lights-on replay: final kill and closest miss | Built |
+| Bots and solo play | Built |
+| Daily challenges, weekly rule, levels, badges, season track, boards | Built |
+| Cosmetics shop, season pass | Built; real-money items are off until you add ids |
+| Tutorial, touch controls, colour vision, sound compass, reduced flashing | Built |
+| Duos, Nightmare, Heist, metro and hospital maps, mic noise | Not built. The plan holds these until after launch |
+
+![Plan of the school](docs/map-plan.svg)
+
+## Not verified
+
+This was built on a machine without Roblox Studio. The code has been run in a simulator written for this project (`tools/`), not in Roblox itself.
+Check these first:
+
+- **Sound rings.** They are flat `Beam`s, and the docs do not say which way a beam's width points when `FaceCamera` is off.
+- **Look and mix.** Bloom, brightness, volume, and whether each built-in sound file still exists.
+- **Feel.** Listener speed, bot difficulty and movement tolerance. The numbers are all in `src/shared/Config.luau`.
+- **Frame rate on a phone.** Quality steps down by itself below about 40 fps, but nobody has measured it.
+- **Real stores.** Purchases and leaderboards have only met simulated services.
+
+## Tools
+
+Tested with Node 24. No packages to install.
+
+```
+node tools/check.mjs            syntax, lint, Roblox API names, calls between modules
+node tools/test.mjs [filter]    all tests, including full simulated rounds
+node tools/build.mjs [--watch]  SoundHunter.rbxlx
+node tools/preview.mjs          preview/index.html: every screen at three sizes, and the map in 3D
+```
+
+`web/` is the teaser page, with a hand-written WebGL2 corridor. Serve the folder over HTTP or open `web/index.html`.
+`docs/ARCHITECTURE.md` describes every module and message.

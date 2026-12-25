@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sound Hunter</title>
+<meta name="description" content="A hunting game in a dark school, made for Roblox. Every sound you make shows where you are.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<a class="skip" href="#rule">Skip the dark</a>
+
+<header class="top">
+  <button id="sound" type="button" aria-pressed="false">Sound is off</button>
+</header>
+
+<main>
+  <section class="walk" id="walk" data-hall>
+    <div class="hero">
+      <p class="line">Every sound you make<br>shows where you are.</p>
+      <h1 data-slit data-fit data-lines="SOUND|HUNTER" aria-label="Sound Hunter">Sound Hunter</h1>
+      <p class="hint" id="hint">Clap. Press anywhere, or the space bar.</p>
+    </div>
+
+    <div class="beat b1" id="rule">
+      <h2 data-slit data-lines="YOU JUST|WALKED">You just walked</h2>
+      <p>Scrolling is walking here. Each step is a ring, and everyone inside the ring knows where you put your foot. Scroll harder and you run. Runners are easy to find.</p>
+    </div>
+    <div class="beat b2">
+      <h2 data-slit data-lines="THE LIGHTS|DO NOT WORK">The lights do not work</h2>
+      <p>Six to eight players in an abandoned school. The room is there when something makes a noise in it, and for about a second after. Look quickly.</p>
+    </div>
+    <div class="beat b3">
+      <h2 data-slit data-lines="YOU ARE NOT|ALONE IN HERE">You are not alone in here</h2>
+      <p>A gap in the lines is somebody standing still. Nobody here is the hunter and nobody is the prey; it depends who made the last noise. Last one standing wins.</p>
+    </div>
+  </section>
+
+  <section class="tall actions" id="actions">
+    <div class="stage">
+      <canvas class="fill" id="plan-actions" aria-hidden="true"></canvas>
+      <div class="actions-text">
+        <h2 data-slit data-lines="HOW FAR|IT CARRIES">How far it carries</h2>
+        <ol id="action-list"></ol>
+      </div>
+      <p class="readout" id="heard" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="surfaces" id="surfaces">
+    <div class="surfaces-head">
+      <h2 data-slit data-lines="MIND THE FLOOR">Mind the floor</h2>
+      <p>The same step on seven floors. Walk your pointer across them, or drag a finger.</p>
+      <p class="readout big" id="surface-read" aria-live="off"><b>24</b> studs</p>
+    </div>
+    <div class="stage floor" id="floor"><ul id="bands"></ul></div>
+  </section>
+
+  <section class="sigils" id="sigils">
+    <div class="stage plate-stage" id="plate" tabindex="0" role="application" aria-label="A plate of sand. Move the pointer, or use the arrow keys, to change the note."></div>
+    <div class="sigils-text">
+      <h2 data-slit id="sigil-name" data-lines="CYAN">Cyan</h2>
+      <p>Shake a plate of sand and the grains run to wherever the plate is still. Each player is one of these figures, so you can tell who made a noise without trusting the colour.</p>
+      <p>Move across the plate to change the note.</p>
+      <p class="readout" id="mode"></p>
+      <ul id="sigil-list"></ul>
+    </div>
+  </section>
+
+  <section class="tall items" id="items">
+    <div class="stage" id="item-stage">
+      <div class="items-text">
+        <p class="lead">You have one pocket.</p>
+        <h2 data-slit id="item-name" data-lines="DECOY|RADIO">Decoy Radio</h2>
+        <p id="item-blurb"></p>
+        <p class="numeral"><b id="item-number"></b><span id="item-unit"></span></p>
+      </div>
+      <ul id="item-list"></ul>
+    </div>
+  </section>
+
+  <section class="tall listener" id="listener" data-hall>
+    <div class="stage">
+      <div class="says" data-from="0" data-to=".17"><h2 data-slit data-lines="IT SLEEPS FOR|45 SECONDS">It sleeps for 45 seconds</h2><p>You can hear where. Use the time to be somewhere else.</p></div>
+      <div class="says right" data-from=".2" data-to=".4"><h2 data-slit data-red data-lines="THEN IT|LISTENS">Then it listens</h2><p>It has no eyes to hide from. It walks to the loudest thing it remembers, and it remembers for nine seconds.</p></div>
+      <div class="says" data-from=".44" data-to=".62"><h2 data-slit data-red data-lines="YOU SEE IT|WHEN IT MOVES">You see it when it moves</h2><p>Its own steps light it up. When it stops, it is simply dark again, and about this far away.</p></div>
+      <div class="says low" data-from=".9" data-to="1.1"><h2 data-slit data-red data-lines="TAKE IT TO|SOMEBODY ELSE">Take it to somebody else</h2><p>It follows noise, not people. A bottle thrown past another player is an introduction.</p></div>
+    </div>
+  </section>
+
+  <section class="tall silence" id="silence">
+    <div class="stage">
+      <canvas class="fill" id="plan-silence" aria-hidden="true"></canvas>
+      <div class="silence-text">
+        <h2 data-slit data-lines="FINAL|SILENCE">Final silence</h2>
+        <p>For the last 45 seconds, holding still stops working. The safe part of the school shrinks, and your own heart gives you away.</p>
+      </div>
+      <dl class="figures">
+        <div><dt>Safe circle</dt><dd><b id="s-circle">150</b> studs</dd></div>
+        <div><dt>One beat every</dt><dd><b id="s-every">4.0</b> s</dd></div>
+        <div><dt>Heard from</dt><dd><b id="s-heard">26</b> studs</dd></div>
+        <div><dt>Left</dt><dd><b id="s-left">45</b> s</dd></div>
+      </dl>
+      <canvas id="pulse" aria-hidden="true"></canvas>
+    </div>
+  </section>
+
+  <section class="ghost" id="ghost">
+    <div class="stage">
+      <canvas class="fill" id="plan-ghost" tabindex="0" role="application" aria-label="The whole school seen from above. Press to place a false noise."></canvas>
+      <div class="ghost-text">
+        <h2 data-slit data-ink data-lines="THE DEAD|SEE IT ALL">The dead see it all</h2>
+        <p>Once you are out you get the whole map, everyone on it, and two false noises. Press the plan to leave one.</p>
+      </div>
+      <p class="readout" id="ghost-read" aria-live="polite">Two false noises left.</p>
+      <button type="button" id="ghost-again" hidden>Die again</button>
+    </div>
+  </section>
+
+  <section class="end" id="end">
+    <h2 data-slit data-fit data-lines="SHH">Shh</h2>
+    <div class="end-grid">
+      <p class="lead" id="status">Sound Hunter is in development for Roblox. There is no public link yet.</p>
+      <table>
+        <tbody>
+          <tr><th>Players</th><td>6 to 8, bots fill the gaps</td></tr>
+          <tr><th>A round</th><td>3 minutes, then 45 seconds of silence</td></tr>
+          <tr><th>Map</th><td>One. The Abandoned School</td></tr>
+          <tr><th>Made for</th><td>Phone and PC, ages 16 and up</td></tr>
+          <tr><th>This page</th><td id="page-noise">You have not made a sound</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div class="caught" id="caught" aria-live="assertive" hidden><p>It heard you.</p></div>
+
+<div class="meter" aria-hidden="true">
+  <canvas id="trace"></canvas>
+  <span id="m-you">you 0</span><span id="m-it"></span>
+</div>
+
+<script src="js/shaders.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/slit.js"></script>
+<script src="js/school.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/fallback.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

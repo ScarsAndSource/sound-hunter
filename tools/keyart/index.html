@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sound Hunter key art</title>
+<style>
+body { margin: 0; background: #111; color: #ede6d6; font: 13px Consolas, monospace; }
+#c { display: none; } #out { display: block; max-width: 100%; height: auto; }
+p { margin: 12px; } button { font: inherit; } #small canvas { margin: 0 12px 12px; vertical-align: top; }
+h1 { position: absolute; left: -9999px; width: 1600px; font: 700 400px "Oswald", "Bahnschrift", "Arial Narrow", Impact, sans-serif; margin: 0; }
+</style>
+<canvas id="out"></canvas>
+<canvas id="c"></canvas>
+<p id="say">loading</p>
+<p><button id="save">Save all</button></p>
+<div id="small"></div>
+<h1 data-fit data-lines="SOUND|HUNTER" id="word">Sound Hunter</h1>
+<script src="../../web/js/shaders.js"></script>
+<script src="../../web/js/gl.js"></script>
+<script src="../../web/js/slit.js"></script>
+<script src="keyart.js"></script>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "SoundHunter",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "Shared": { "$path": "src/shared" } },
+    "ServerScriptService": { "Server": { "$path": "src/server" } },
+    "StarterPlayer": {
+      "$properties": {
+        "EnableMouseLockOption": false,
+        "DevComputerMovementMode": "KeyboardMouse",
+        "DevTouchMovementMode": "DynamicThumbstick"
+      },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Players": { "$properties": { "CharacterAutoLoads": false, "RespawnTime": 1 } },
+    "Workspace": { "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -400 } },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0, 0, 0], "OutdoorAmbient": [0, 0, 0], "Brightness": 0, "ClockTime": 0,
+        "EnvironmentDiffuseScale": 0, "EnvironmentSpecularScale": 0, "GlobalShadows": true,
+        "FogColor": [0, 0, 0], "FogStart": 60, "FogEnd": 260, "Technology": "Future"
+      }
+    },
+    "SoundService": { "$properties": { "RolloffScale": 1, "DistanceFactor": 3.33, "RespectFilteringEnabled": true } }
+  }
+}
