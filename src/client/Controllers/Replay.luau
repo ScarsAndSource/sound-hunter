@@ -219,6 +219,10 @@ local function playNoises(clip, at: number)
 			local event = { k = noise.k, p = noise.p, r = math.min(noise.r, 34), c = noise.c, t = 0, soft = true }
 			S.Echo:Ping(event)
 			S.Audio:Noise(event)
+			local monster = noise.k == Config.Noise.Scream and rigs[Codec.ListenerId]
+			if monster then
+				monster:Express("Scream")
+			end
 		end
 	end
 end

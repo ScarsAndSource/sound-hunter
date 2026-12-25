@@ -95,7 +95,7 @@ function Character:Spawn(position: Vector3, yaw: number?, colour: number?)
 	rig.Model.Name = "Body"
 	-- Round limbs hide their own lines from some sides, so your outline follows the camera like everybody else's.
 	outline = S.Phantoms.Outline(rig)
-	outline.FillTransparency = 0.05
+	outline.FillTransparency = 0.55 -- the blazer and the sigil show through
 	rig.Model.PrimaryPart = root
 	self.Rig = rig
 	self.Humanoid = buildHumanoid(rig.Model)
@@ -313,11 +313,13 @@ function Character:Step(dt)
 
 	-- A crouched body looks crouched even while it waits.
 	local pose = if self.Stance == STILL and S.Input.WantCrouch and free then Config.Stance.Crouch else self.Stance
+	local monster = S.Listener
+	self.Rig.Fear = if not monster or self.Stance ~= STILL then 0 elseif monster.Looming then 1 else math.clamp((monster.Proximity - 0.6) * 2.2, 0, 0.8)
 	self.Rig:Animate(self.Speed, pose, dt)
 	-- You are drawn by your own noise like everybody else, and never quite lose sight of your hands.
 	heard = math.max(0, heard - dt * 1.5)
 	self.Rig:SetGlow(0.45 + 0.4 * heard)
-	outline.OutlineTransparency = 0.5 - 0.4 * heard
+	outline.OutlineTransparency = 1 - (0.5 + 0.4 * heard) * (1 - (S.Camera.Hidden or 0))
 	outline.Enabled = not (S.House and S.House.Inside)
 	self:_send(dt)
 end

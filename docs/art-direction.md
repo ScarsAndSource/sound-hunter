@@ -26,6 +26,9 @@ names, sigils. That is a rule of the game (Mimic, decoys), not decoration.
 
 - `World/Sonar` casts rays from the noise. Where one lands, a short dash lies on the surface across the way the sound was going, lit when the
   front gets there. Walls stop it. A few small lights run out on the same front and die against what stops them.
+- **The Listener** is a schoolmaster in a frock coat with nobody much in it, holding up a gramophone horn where his head was. The horn says what it is doing: a bud
+  when it listens, a snap when it clicks, wide open when it screams or bends over you. Teeth and the cochlea in its throat only show once it opens.
+- Each of its steps is one held picture. It never walks on the spot, and nothing about it slides.
 - Edges (`Echo`) are the second reading: hair-thin, dimmer than the surfaces.
 - `Ramp` is the life of anything lit: a hard flash, a drop to a third, a long time going out.
 - The front travels at `Config.Echo.WaveSpeed`, slow enough to watch it come.
@@ -33,7 +36,9 @@ names, sigils. That is a rule of the game (Mimic, decoys), not decoration.
 - And never all of it. A sound lights the part that made it: shins, a hand on the lockers, the horn turning. The whole figure is for when it runs at you.
 - The lobby is the detention room under one failing lamp. The replay looks like what a security camera would have kept.
 
-- People are people: shoulders, ribs, hips, a shoe. Their weight moves over the foot that is down.
+- People are pupils: a blazer bought to be grown into, a badge, a shoe. Their weight moves over the foot that is down. Every colour has its own head of hair
+  (`Rig.Heads`), so you know somebody by their outline before their hue. A disguise wears the hair too.
+- Stand still with the Listener near and you put both hands over your mouth.
 - Every surface answers in its own way. Glass glitters, water ripples, metal rings on, curtains and coats swallow the light.
 - The walls have writing on them that only a sound shows. It is never explained and never pointed out. The answer is in `docs/what-happened.md`.
 - Twice a round it rains. One stroke of lightning, then the building in lines while the drops land on it, then the dark again.

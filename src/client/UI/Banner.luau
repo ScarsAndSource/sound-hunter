@@ -329,9 +329,9 @@ function Banner:_layoutToast()
 	local phase = S.State.Round.phase
 	local playing = S.State.Me.state ~= "Lobby" and (phase == "Drop" or LIVE[phase] == true) or S.State.Me.state == "Tutorial"
 	self.Toast.BackgroundTransparency = if playing then 1 else 0
-	-- The name of the game stands in the bottom left corner of the menu, so the line starts to the right of it.
+	-- The name of the game stands in the bottom left corner of the menu, so the line starts to the right of it, and above the hint about clapping.
 	local from = if playing then left + 40 else math.max(left + 40, size.X * 0.42)
-	self.Toast.Position = UDim2.fromOffset(from, if playing then top + math.max(76, 66 / Kit.Scale) else size.Y - bottom - 44 * k)
+	self.Toast.Position = UDim2.fromOffset(from, if playing then top + math.max(76, 66 / Kit.Scale) else size.Y - bottom - 84 * k)
 	self.Toast.Size = UDim2.fromOffset(math.min(820 * k, size.X - from - 40), 34 * k)
 	self.ToastTitle.TextSize = 26 * k
 	self.ToastBody.TextSize = Theme.Type.Small[1] * k

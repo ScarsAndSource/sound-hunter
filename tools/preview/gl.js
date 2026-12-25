@@ -79,7 +79,7 @@ function createView(canvas, scene, options = {}) {
   const mask = program(
     `layout(location=0) in vec3 aPos; uniform mat4 uView, uProj; void main(){ gl_Position=uProj*uView*vec4(aPos,1.); }`,
     `out vec4 o; uniform sampler2D uDepth; uniform float uOccluded;
-     void main(){ if(uOccluded>.5 && gl_FragCoord.z>texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r+.00002) discard; o=vec4(1.); }`);
+     void main(){ ivec2 q=ivec2(gl_FragCoord.xy); if(uOccluded>.5 && gl_FragCoord.z>max(max(texelFetch(uDepth,q,0).r,max(texelFetch(uDepth,q+ivec2(1,0),0).r,texelFetch(uDepth,q-ivec2(1,0),0).r)),max(texelFetch(uDepth,q+ivec2(0,1),0).r,texelFetch(uDepth,q-ivec2(0,1),0).r))+.00002+min(2.*fwidth(gl_FragCoord.z),.00012)) discard; o=vec4(1.); }`);
   const trace = program(screenVertex,
     `in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec4 uFill, uEdge; uniform float uWidth;
      void main(){ vec2 px=uWidth/vec2(textureSize(uTex,0)); float inside=texture(uTex,vUv).r, near=0.;

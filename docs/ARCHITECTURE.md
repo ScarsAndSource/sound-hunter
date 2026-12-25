@@ -217,6 +217,8 @@ Everything else it does also has a sound (a `ListenerStep` whose `f` names it, a
 - With several people about, see `docs/multiplayer.md` for who it picks. `Listener:Subject()` is that person. `Listener:Grace(actor)` is how long they get to stand still, lag included.
 - `Round` gives a newcomer a bot's place during the first `Players.LateJoin` seconds of a hunt; `spent` remembers who has already had their life.
 - `Director` spaces the round: `Mood` goes Calm, Build, Peak. It suggests where the Listener walks (`Where`), how well it hears (`Ears`) and whether bots should leave each other be (`Ahead`). It never hands out a position.
+- A noise gives somebody away only where they are (`BESIDE_YOU`): a bottle breaking elsewhere does not count against whoever threw it. Broken further off than `Beside` it calls
+  the Listener off the person it is standing over, who is then left alone for `Spared` seconds.
 - While it is busy, only a bottle, a hazard or a flare further off than `Focus` calls it away.
 - After walking to `Learns` broken bottles with nobody near them, it goes to where the next one was thrown from (`spec.from`, server only). Reset every round.
 - In overtime none of the hesitation applies.
@@ -245,7 +247,8 @@ Phantoms:Flash(pos, yaw, stance, colour, seconds)   -- a silhouette that appears
 Phantoms.NewRig(colourIndex, options) -> Rig        -- the shared body used by Character, Lobby, Ghost, Replay
    Rig.Model, Rig.Root (HumanoidRootPart), Rig:Pose(cframe, stance, speed, dt), Rig:Animate(speed, stance, dt) (limbs only), Rig:SetColour(i),
    Rig:SetGlow(0..1), Rig:Act("Strike"|"Clap"|"Throw"), Rig:Destroy()
-Phantoms.NewListenerRig() -> same interface, tall, red, wrong-looking
+Phantoms.NewListenerRig() -> same interface, plus Rig:Express(name): what it is doing, by the `f` of its sound, "Scream", or nil for a step
+   Rig.Held (stop mid stride; the horn goes on moving), Rig.Fear (people, 0..1: hands over the mouth)
 Audio:Play(name, { pos?, at?, volume?, pitch?, parent?, mid?, high? }) / :Noise(event) / :SetDrone(0..1) / :UI(name)
 Audio.Hush (0..1: how far the background has dropped out), Listener.Silence (it was near and loud, and has stopped)
 Input.Pressed(action), Input:Press(action)      -- actions: Strike, Clap, Throw, Item, CrouchToggle, SprintToggle. Touch buttons call Input:Press
@@ -272,7 +275,7 @@ UI reads `Services.State` and calls `Net.Fire("Act", ...)`.
   server's `Director:Raining()` reads too, so the Listener is deafened at the same moments without a message.
 - `World/Traces` is writing on the walls, handed to `Echo` as ordinary edges. `MapKit`'s `B.stroke` / `data.strokes` are single lines with no box behind them.
 - `Sonar` asks each surface how it answers: glass glitters, water ripples, carpet and curtains swallow, metal rings on.
-- `Rig:Only(joints)` draws part of a body. `Controllers/Listener:Glimpse(event)` decides which part of the Listener a sound shows.
+- `Rig:Only(joints)` draws part of a body; joints with a `with` (petals, fingers, coat tails) go with the one they name. `Controllers/Listener:Glimpse(event)` decides which part of the Listener a sound shows.
 - `Palette.Echo(index, tint?)` is what a colour index looks like as sound: white, or red for the Listener. `Ramp.Get` uses it for the world and
   `Ramp.Mark` for the marks that say who it was. `Palette.Get` is only for names and sigils.
 - `UI/Dread`: vignette, heartbeat, scream after-image and `Dread:Bite()`. Fed by `Listener.Proximity` and events the client already has.

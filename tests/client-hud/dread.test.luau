@@ -102,6 +102,24 @@ return {
 		expect(not Dread.Order.Instance.Visible and Dread.Cues[2].edge.frame.BackgroundTransparency > 0.98)
 		S.Character = nil
 	end,
+	["with a bottle in your hand it says there is another way, three times at most"] = function()
+		begin()
+		local said = 0
+		for try = 1, 5 do
+			State.Self = { bottles = if try == 1 then 0 else 1 }
+			S.Listener.Looming = true
+			run(1.5)
+			local shown = Dread.Word.TextTransparency < 0.1
+			expect(not shown or Dread.Word.Text:find("bottle"))
+			expect(try > 1 or not shown, "there is nothing to throw")
+			said += if shown then 1 else 0
+			S.Listener.Looming = false
+			run(0.2)
+			expect(Dread.Word.TextTransparency > 0.95, "gone with it")
+		end
+		expectEq(said, 3)
+		State.Self = nil
+	end,
 	["inside a cupboard you look out between slats, never through the middle"] = function()
 		begin()
 		S.House = { Inside = { yaw = 0 }, Hidden = false }

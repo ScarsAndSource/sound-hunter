@@ -35,6 +35,8 @@ Carpet cuts footsteps by about half. Metal, water and broken glass make them lou
 
 **Hiding.** Ten tall cupboards stand along the walls. Walk in and stand still: the Listener may come and look, but it cannot find what does not move. Other people can.
 
+**When it stands over you.** Do not move, and it leaves. Or throw a bottle somewhere far off: it would rather go and look. One that breaks at your own feet only tells it where you are.
+
 **Doors.** Ten doorways have a door hanging in one half. Walking through that half creaks (30 studs), running is worse (48), crouching is silent, and so is the open half.
 
 ## Play it with other people
@@ -68,6 +70,7 @@ somebody else's position only when that person makes a sound within earshot. A w
 | It follows you, stands over you, and leaves if you do not move. A director that spaces out the fear | Built |
 | Real bodies and furniture, surfaces that answer differently, writing on the walls, doors, lamps, rain | Built |
 | Captions, gentle mode, four ways to be caught | Built |
+| A Listener whose horn shows what it is doing. Twelve pupils you can tell apart by outline | Built |
 | Cupboards to hide in, which it checks slowly. Doors that creak unless you crouch or keep to the other side | Built |
 | Holding your breath | Not built. Left out for now |
 | Ghosts: full view, two fake noises, predictions | Built |

@@ -16,6 +16,7 @@ local Dread = { Biting = false }
 
 local LIVE = { Drop = true, Hunt = true, Silence = true, Overtime = true }
 local TEETH = 22
+local HINTS = 3 -- how often it mentions the bottle
 local CLOSING = { Hands = 0.34, Drag = 0.4, Swallow = 0.55 } -- the others take their time
 local CLOSE, HELD, GONE = 0.2, 0.42, 0.35 -- seconds the mouth takes to shut, stays shut, and lets go
 
@@ -63,6 +64,26 @@ function Dread:Start()
 	for _, cue in self.Cues do
 		cue.level = 0
 		cue.edge.frame.BackgroundTransparency = 1
+		-- Strongest in the middle of its side, gone by the corners: a glow, not a bar.
+		local across = cue.turn % 0.5 == 0
+		cue.ends = {}
+		for index, far in { 0, 1 } do
+			local shade = Kit.New("Frame", {
+				Name = "End",
+				AnchorPoint = if across then Vector2.new(far, 0) else Vector2.new(0, far),
+				Position = if across then UDim2.fromScale(far, 0) else UDim2.fromScale(0, far),
+				Size = if across then UDim2.fromScale(0.5, 1) else UDim2.fromScale(1, 0.5),
+				BackgroundTransparency = 1,
+				BackgroundColor3 = Color3.new(),
+				Parent = cue.edge.frame,
+			})
+			Kit.New("UIGradient", {
+				Rotation = (if across then 0 else 90) + far * 180,
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.12), NumberSequenceKeypoint.new(1, 1) }),
+				Parent = shade,
+			})
+			cue.ends[index] = shade
+		end
 	end
 	self.Order = Kit.Lettering(root, { Name = "Order", Text = "DO NOT MOVE", Cap = 46, Color = Palette.Listener, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.86) })
 	self.Order.Instance.Visible = false
@@ -74,7 +95,7 @@ function Dread:Start()
 	end
 	self.Word = Kit.Text({ Name = "Word", TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.785), Size = UDim2.fromOffset(640, 40), TextSize = 26, TextTransparency = 1, Parent = root })
 	self._in = Kit.Spring(0, 2.4, 1)
-	self._told = 0
+	self._told, self._hints, self._hinting = 0, 0, false
 	self.Flare = Kit.New("Frame", { Name = "Flare", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Palette.Listener, Parent = root })
 
 	-- The horn from the inside: a black iris whose rim is the last thing you see.
@@ -283,9 +304,22 @@ function Dread:_shelter(dt: number)
 			self.Word.Text = word
 		end
 	end
+	-- It would rather chase a noise than wait for one. Said while you still have a bottle to try it with, and not every time.
+	local looming = S.Listener ~= nil and S.Listener.Looming == true
+	if looming and not self._hinting and self._hints < HINTS and (S.State.Self and S.State.Self.bottles or 0) > 0 then
+		self._hints += 1
+		self._hinting = true
+		self.Word.Text = "Or throw a bottle. Far away."
+		self._word, self._told = nil, 0
+	elseif not looming and self._hinting then
+		self._hinting = false
+	end
 	self._told += dt
 	self.Word.TextSize = if Kit.Compact then 38 else 26
-	self.Word.TextTransparency = if word and not (S.Listener and S.Listener.Looming) then math.clamp((self._told - 2.6) / 0.8, 0, 1) else 1
+	self.Word.TextTransparency = if self._hinting
+		then 1 - math.clamp((self._told - 0.8) / 0.4, 0, 1) -- first the order, then the way out
+		elseif word and not looming then math.clamp((self._told - 2.6) / 0.8, 0, 1)
+		else 1
 end
 
 function Dread:_cue(dt: number, near: number)
@@ -306,7 +340,10 @@ function Dread:_cue(dt: number, near: number)
 			wanted = math.clamp(1 - apart / 0.2, 0, 1) * strength
 		end
 		cue.level += (wanted - cue.level) * (1 - math.exp(-dt * (if wanted > cue.level then 14 else 3)))
-		cue.edge.frame.BackgroundTransparency = 1 - math.min(0.68, cue.level * 0.66)
+		cue.edge.frame.BackgroundTransparency = 1 - math.min(0.5, cue.level * 0.5)
+		for _, shade in cue.ends do
+			shade.BackgroundTransparency = 1 - math.min(1, cue.level * 2)
+		end
 	end
 	local looming = monster.Looming == true
 	if looming ~= self._looming then

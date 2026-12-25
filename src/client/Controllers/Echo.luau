@@ -43,7 +43,7 @@ local FIGURES = {
 	[KIND.Elim] = { rings = { { 0, 1, 0.8, 4, 0.01 }, { 0.12, 0.7, 0.3, 2, 0.03 }, { 0, 0.5, 0.35, 3, 0.02, "collapse" } }, reveal = 0.95, share = 0.7, light = 1.7, fade = 1.5 },
 	[KIND.Flare] = { rings = { { 0, 1.3, 1, 4, 0.004 }, { 0.14, 1.3, 0.5, 2.4, 0.008 }, { 0.28, 1.3, 0.25, 1.4, 0.012 } }, reveal = 0, share = 0, light = 2, fade = 1.5 },
 	[KIND.ListenerStep] = { rings = { { 0, 0.85, 0.75, 2.2, 0.015 }, { 0.16, 0.85, 0.22, 1, 0.03, trail = true } }, reveal = 0.8, share = 0.45, light = 1.1, fade = 1 },
-	[KIND.Scream] = { rings = { { 0, 1.05, 0.44, 4.2, 0.09, "jag" }, { 0.1, 0.95, 0.26, 2.4, 0.13, "jag" }, { 0.2, 0.85, 0.2, 1.4, 0.03 } }, reveal = 1, share = 0.85, light = 2, fade = 1.6 },
+	[KIND.Scream] = { rings = { { 0, 1.05, 0.3, 4.2, 0.045, "jag" }, { 0.1, 0.95, 0.2, 2.4, 0.07, "jag" }, { 0.2, 0.85, 0.2, 1.4, 0.03 } }, reveal = 1, share = 0.85, light = 2, fade = 1.6 },
 	[KIND.Hazard] = { rings = { { 0, 1, 0.45, 2.6, 0.02 }, { 0.09, 0.95, 0.2, 1.4, 0.04 }, { 0.18, 0.9, 0.1, 0.9, 0.06, trail = true } }, reveal = 0.85, share = 0.5, light = 1.1, fade = 1.2, colour = AMBER },
 	[KIND.Hum] = { rings = { { 0, 0.14, 0.14, 1, 0.01, "breathe" } }, reveal = 0.22, share = 0.05, light = 0.3, fade = 1.4 },
 	[KIND.Heartbeat] = { rings = { { 0, 0.75, 0.36, 2, 0.004 }, { 0.24, 0.75, 0.2, 1.2, 0.004 } }, reveal = 0.45, share = 0.2, light = 0.5, fade = 0.7 },
@@ -572,7 +572,7 @@ local function build(tier)
 		table.remove(rings).ring:Destroy()
 	end
 	while #jags < jagCount do
-		table.insert(jags, { ring = Ring.new(folder, { count = 18, jagged = true, tilt = math.rad(55) }), live = false, gain = 0, x = 0 })
+		table.insert(jags, { ring = Ring.new(folder, { count = if tier.rings > 16 then 48 else 28, jagged = true, tilt = math.rad(55) }), live = false, gain = 0, x = 0 })
 	end
 	while #jags > jagCount do
 		table.remove(jags).ring:Destroy()
@@ -621,7 +621,7 @@ function Echo:Start()
 			reducedFlash = settings.reducedFlash == true
 			palette = settings.palette
 			Ramp.Reset(reducedFlash)
-	Sonar.SetSoft(reducedFlash)
+			Sonar.SetSoft(reducedFlash)
 		end
 		if settings.quality ~= self._quality then
 			self._quality = settings.quality

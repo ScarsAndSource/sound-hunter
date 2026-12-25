@@ -88,98 +88,245 @@ local function contour(pieces, thick: number, points)
 end
 
 -- Joints are listed parents first. at: joint position in the parent's space. main: the part that carries the joint.
--- An ordinary person, a little underfed. Shoulders, ribs, a waist, hips: enough that a flash across them is somebody.
+-- with: the joint it is seen together with, when only part of a body is drawn (Rig:Only).
+
+--[[
+	Whose head it is, from behind, in the dark: one shape of hair for every colour. It goes with the colour and not with the
+	person, so somebody in disguise wears the hair as well. Boxes and balls { x, y, z, width, height, depth, pitch?, roll? }
+	(a ball has only one size), then lines { from, to }, all in the head's space, where the skull is a ball round (0, 0.5, 0).
+]]
+local HAIR, STRANDS = 5, 3 -- the most of each that any of them needs
+local HEADS = {
+	{ name = "Bob", { 0, 0.53, 0.03, 0.72 }, { -0.3, 0.29, 0.05, 0.14, 0.52, 0.46 }, { 0.3, 0.29, 0.05, 0.14, 0.52, 0.46 }, { 0, 0.3, 0.25, 0.6, 0.54, 0.16 },
+		lines = { { V(-0.39, 0.5, 0.12), V(-0.39, 0.03, 0.12) }, { V(0.39, 0.5, 0.12), V(0.39, 0.03, 0.12) }, { V(-0.3, 0.03, 0.34), V(0.3, 0.03, 0.34) } } },
+	{ name = "Ponytail", { 0, 0.53, 0.02, 0.69 }, { 0, 0.68, 0.38, 0.22 }, { 0, 0.33, 0.52, 0.18, 0.72, 0.18, 0.2 },
+		lines = { { V(-0.1, 0.66, 0.5), V(-0.1, 0.0, 0.66) }, { V(0.1, 0.66, 0.5), V(0.1, 0.0, 0.66) } } },
+	{ name = "Bun", { 0, 0.53, 0.02, 0.69 }, { 0, 0.93, 0.12, 0.36 },
+		lines = { { V(-0.18, 0.95, 0.14), V(0, 1.13, 0.14) }, { V(0.18, 0.95, 0.14), V(0, 1.13, 0.14) } } },
+	{ name = "Quiff", { 0, 0.53, 0.02, 0.69 }, { 0, 0.88, -0.08, 0.44, 0.24, 0.46, 0.35 },
+		lines = { { V(-0.23, 0.9, 0.1), V(-0.23, 1.1, -0.26) }, { V(0.23, 0.9, 0.1), V(0.23, 1.1, -0.26) }, { V(-0.23, 1.1, -0.26), V(0.23, 1.1, -0.26) } } },
+	{ name = "Pigtails", { 0, 0.53, 0.02, 0.69 }, { -0.45, 0.32, 0.1, 0.16, 0.64, 0.18, 0, -0.3 }, { 0.45, 0.32, 0.1, 0.16, 0.64, 0.18, 0, 0.3 },
+		lines = { { V(-0.44, 0.64, 0.12), V(-0.64, 0.03, 0.12) }, { V(0.44, 0.64, 0.12), V(0.64, 0.03, 0.12) } } },
+	{ name = "Hood", { 0, 0.51, 0.07, 0.88 }, { 0, 0.1, 0.14, 0.72, 0.3, 0.56 }, { 0, 0.74, 0.4, 0.3, 0.3, 0.3, 0.78 },
+		lines = { { V(-0.44, 0.56, 0.1), V(-0.38, 0.0, 0.14) }, { V(0.44, 0.56, 0.1), V(0.38, 0.0, 0.14) }, { V(-0.34, 0.0, 0.43), V(0.34, 0.0, 0.43) } } },
+	{ name = "Curls", { 0, 0.8, 0.04, 0.52 }, { -0.25, 0.66, 0.08, 0.46 }, { 0.25, 0.66, 0.08, 0.46 }, { 0, 0.58, 0.24, 0.46 }, { 0, 0.52, 0.02, 0.68 },
+		lines = { { V(-0.47, 0.62, 0.12), V(-0.3, 0.92, 0.12) }, { V(0.47, 0.62, 0.12), V(0.3, 0.92, 0.12) } } },
+	{ name = "Cap", { 0, 0.55, 0.01, 0.7 }, { 0, 0.62, -0.44, 0.46, 0.05, 0.36, -0.12 }, { 0, 0.92, 0.01, 0.1 },
+		lines = { { V(-0.35, 0.61, 0.08), V(0, 0.61, 0.37) }, { V(0.35, 0.61, 0.08), V(0, 0.61, 0.37) }, { V(-0.23, 0.6, -0.62), V(0.23, 0.6, -0.62) } } },
+	{ name = "Long", { 0, 0.53, 0.03, 0.72 }, { 0, 0.02, 0.27, 0.62, 1.24, 0.15 }, { -0.31, 0.28, 0.06, 0.12, 0.6, 0.4 }, { 0.31, 0.28, 0.06, 0.12, 0.6, 0.4 },
+		lines = { { V(-0.35, 0.5, 0.24), V(-0.31, -0.6, 0.35) }, { V(0.35, 0.5, 0.24), V(0.31, -0.6, 0.35) }, { V(-0.31, -0.6, 0.35), V(0.31, -0.6, 0.35) } } },
+	{ name = "FlatTop", { 0, 0.52, 0.01, 0.68 }, { 0, 0.86, 0.03, 0.58, 0.34, 0.56 },
+		lines = { { V(-0.3, 0.7, 0.1), V(-0.3, 1.03, 0.1) }, { V(0.3, 0.7, 0.1), V(0.3, 1.03, 0.1) }, { V(-0.3, 1.03, 0.3), V(0.3, 1.03, 0.3) } } },
+	{ name = "Swept", { 0, 0.53, 0.02, 0.69 }, { 0.14, 0.86, -0.04, 0.56, 0.18, 0.52, 0, -0.38 }, { 0.32, 0.56, -0.06, 0.12, 0.46, 0.42 },
+		lines = { { V(-0.14, 1.04, 0.1), V(0.4, 0.8, 0.1) }, { V(0.4, 0.8, 0.1), V(0.39, 0.33, 0.1) } } },
+	{ name = "Beanie", { 0, 0.6, 0.02, 0.75 }, { 0, 1.03, 0.02, 0.22 }, { 0, 0.5, 0.02, 0.7, 0.16, 0.7 },
+		lines = { { V(-0.36, 0.43, 0.1), V(0, 0.43, 0.38) }, { V(0.36, 0.43, 0.1), V(0, 0.43, 0.38) } } },
+}
+Rig.Heads = HEADS
+
+-- An ordinary pupil, a little underfed, in a blazer that was bought to be grown into.
 local function person()
 	local joints = {
-		{ name = "Pelvis", parent = 0, at = V(0, -0.45, 0), main = { cf = C(0, 0.02, 0) * A(0, 0, 0), size = V(0.56, 0.4, 0.4), shape = "Cylinder" } },
-		{ name = "Chest", parent = 1, at = V(0, 0.15, 0), main = { cf = C(0, 0.34, 0) * A(0, 0, math.pi / 2), size = V(0.6, 0.5, 0.46), shape = "Cylinder" } },
-		{ name = "Head", parent = 2, at = V(0, 1.66, 0), main = { cf = C(0, 0.56, 0), size = V(0.66, 0.66, 0.66), shape = "Ball" } },
+		{ name = "Pelvis", parent = 0, at = V(0, -0.45, 0), main = { cf = C(0, 0.02, 0), size = V(0.56, 0.4, 0.4), shape = "Cylinder" } },
+		{ name = "Chest", parent = 1, at = V(0, 0.15, 0), main = { cf = C(0, 0.34, 0) * A(0, 0, math.pi / 2), size = V(0.6, 0.52, 0.44), shape = "Cylinder" } },
+		{ name = "Head", parent = 2, at = V(0, 1.64, 0), main = { cf = C(0, 0.5, 0), size = V(0.62, 0.62, 0.62), shape = "Ball" } },
 	}
 	local pieces = { {}, {}, {} }
 	local torso, head = pieces[2], pieces[3]
-	table.insert(torso, limb(V(0, 0.92, 0), 0.72, 0.68))
-	table.insert(torso, limb(V(0, 1.4, 0), 1.16, 0.36, "x"))
-	table.insert(torso, limb(V(0, 1.66, 0), 0.34, 0.24))
 	for _, side in { -1, 1 } do
-		contour(torso, 0.042, { V(side * 0.14, 1.74, 0.12), V(side * 0.4, 1.6, 0.1), V(side * 0.62, 1.44, 0.04), V(side * 0.4, 0.92, 0.06), V(side * 0.27, 0.36, 0.05), V(side * 0.32, -0.06, 0.04) })
+		local half = flank(side, 0.6, 1.5, 0.46)
+		half.cf += V(0, -0.04, 0)
+		table.insert(torso, half)
+		table.insert(torso, { cf = C(side * 0.33, 1.49, 0) * A(0, 0, -side * 0.34), size = V(0.68, 0.24, 0.42) }) -- shoulders slope
+		table.insert(torso, { cf = C(side * 0.21, -0.12, 0) * A(0, 0, side * 0.1), size = V(0.42, 0.5, 0.5) }) -- the skirt of the blazer
+		-- Down the seam: collar, shoulder, under the arm, waist, hem.
+		contour(torso, 0.04, { V(side * 0.15, 1.72, 0.1), V(side * 0.36, 1.62, 0.12), V(side * 0.6, 1.5, 0.08) })
+		contour(torso, 0.04, { V(side * 0.5, 1.14, 0.1), V(side * 0.33, 0.5, 0.18), V(side * 0.36, 0.14, 0.2), V(side * 0.44, -0.36, 0.24) })
+		table.insert(torso, strip(V(side * 0.17, 1.66, -0.2), V(side * 0.03, 0.86, -0.27), 0.034)) -- lapels
+		table.insert(torso, strip(V(side * 0.44, -0.36, 0.26), V(side * 0.04, -0.36, 0.28), 0.034)) -- the hem, and the vent in it
 	end
-	table.insert(torso, { cf = C(0, 1.08, 0) * A(0, 0, math.pi / 4), size = V(0.17, 0.17, 0.74), glow = true, mark = true })
-	-- Jaw, then the line of the skull from ear to ear, set back because that is the side its owner looks at.
-	table.insert(head, { cf = C(0, 0.3, -0.09), size = V(0.36, 0.26, 0.42) })
+	table.insert(torso, limb(V(0, 1.68, 0), 0.36, 0.25))
+	table.insert(torso, strip(V(0, 0.02, 0.27), V(0, -0.36, 0.28), 0.028))
+	table.insert(torso, { cf = C(-0.27, 1.16, -0.24) * A(0, 0, math.pi / 4), size = V(0.13, 0.13, 0.05), glow = true, mark = true }) -- the badge on the pocket
+	table.insert(head, { cf = C(0, 0.27, -0.08), size = V(0.34, 0.26, 0.4) }) -- jaw
+	-- The line of the skull from ear to ear, set back because that is the side its owner looks at.
 	local skull = {}
 	for index = 0, 8 do
-		local angle = -0.75 + index / 8 * (math.pi + 1.5)
-		table.insert(skull, V(math.cos(angle) * 0.35, 0.57 + math.sin(angle) * 0.36, 0.06))
+		local angle = -0.6 + index / 8 * (math.pi + 1.2)
+		table.insert(skull, V(math.cos(angle) * 0.37, 0.54 + math.sin(angle) * 0.37, 0.05))
 	end
-	contour(head, 0.042, skull)
+	contour(head, 0.036, skull)
 	for _, side in { -1, 1 } do
 		local shoulder = #joints + 1
-		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.7, 1.42, 0), main = { cf = C(0, -0.55, 0) * A(0, 0, math.pi / 2), size = V(1.1, 0.25, 0.25), shape = "Cylinder" } })
-		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -1.12, 0), main = { cf = C(0, -0.5, 0) * A(0, 0, math.pi / 2), size = V(1, 0.19, 0.19), shape = "Cylinder" } })
-		pieces[shoulder] = { ball(V(0, 0, 0), 0.34), strip(V(side * 0.14, 0, 0), V(side * 0.13, -1.06, 0), 0.036) }
+		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.65, 1.38, 0), main = { cf = C(0, -0.55, 0) * A(0, 0, math.pi / 2), size = V(1.12, 0.26, 0.26), shape = "Cylinder" } })
+		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -1.12, 0), main = { cf = C(0, -0.46, 0) * A(0, 0, math.pi / 2), size = V(0.94, 0.23, 0.23), shape = "Cylinder" } })
+		pieces[shoulder] = { ball(V(0, 0, 0), 0.32), strip(V(side * 0.15, 0, 0), V(side * 0.14, -1.08, 0), 0.034) }
 		pieces[shoulder + 1] = {
-			ball(V(0, 0, 0), 0.23),
-			{ cf = C(0, -1.2, -0.02), size = V(0.1, 0.36, 0.2) }, -- a hand, half closed
-			strip(V(side * 0.11, -0.04, 0), V(side * 0.09, -1.02, 0), 0.034),
-			strip(V(side * 0.08, -1.04, 0), V(side * 0.03, -1.38, -0.05), 0.034),
+			ball(V(0, 0, 0), 0.25),
+			limb(V(0, -0.98, 0), 0.16, 0.15), -- a wrist, and a hand half closed
+			{ cf = C(0, -1.18, -0.02), size = V(0.1, 0.3, 0.2) },
+			{ cf = C(-side * 0.02, -1.13, -0.14) * A(0.5, 0, 0), size = V(0.08, 0.2, 0.08) },
+			strip(V(side * 0.13, -0.04, 0), V(side * 0.125, -0.92, 0), 0.034),
+			strip(V(side * 0.125, -0.92, -0.08), V(side * 0.125, -0.92, 0.1), 0.034), -- the cuff
+			strip(V(side * 0.07, -1.02, 0), V(side * 0.05, -1.33, -0.04), 0.03),
 		}
 	end
 	for _, side in { -1, 1 } do
 		local hip = #joints + 1
-		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.23, 0, 0), main = { cf = C(0, -0.62, 0) * A(0, 0, math.pi / 2), size = V(1.24, 0.35, 0.35), shape = "Cylinder" } })
-		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -1.3, 0), main = { cf = C(0, -0.56, 0) * A(0, 0, math.pi / 2), size = V(1.12, 0.25, 0.25), shape = "Cylinder" } })
-		pieces[hip] = { strip(V(side * 0.18, 0, 0), V(side * 0.15, -1.24, 0), 0.038) }
+		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.22, 0, 0), main = { cf = C(0, -0.62, 0) * A(0, 0, math.pi / 2), size = V(1.28, 0.34, 0.34), shape = "Cylinder" } })
+		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -1.3, 0), main = { cf = C(0, -0.54, 0) * A(0, 0, math.pi / 2), size = V(1.1, 0.27, 0.27), shape = "Cylinder" } })
+		pieces[hip] = { strip(V(side * 0.19, -0.3, 0), V(side * 0.16, -1.26, 0), 0.036) }
 		pieces[hip + 1] = {
-			ball(V(0, 0, 0), 0.29),
-			{ cf = C(0, -1.16, -0.16), size = V(0.24, 0.16, 0.66) }, -- a shoe
-			strip(V(side * 0.14, -0.04, 0), V(side * 0.12, -1.1, 0), 0.036),
-			strip(V(side * 0.12, -1.19, 0.16), V(side * 0.1, -1.19, -0.48), 0.036),
+			ball(V(0, 0, 0), 0.31),
+			{ cf = C(0, -1.14, -0.02), size = V(0.24, 0.16, 0.36) }, -- a shoe: the heel, then a toe
+			{ cf = C(0, -1.155, -0.3), size = V(0.22, 0.12, 0.34) },
+			strip(V(side * 0.155, -0.04, 0), V(side * 0.15, -1.04, 0), 0.034),
+			strip(V(side * 0.13, -1.19, 0.16), V(side * 0.12, -1.19, -0.46), 0.034),
 		}
 	end
-	return { joints = joints, pieces = pieces, height = 5.4, dots = 9 }
+	return { joints = joints, pieces = pieces, height = 5.4, dots = 9, hair = true }
 end
 
+-- Repeatable, 0 to 1: every petal is a little different, and the same every night.
+local function odd(n: number): number
+	local v = math.sin(n * 91.7 + 13.1) * 4375.85
+	return v - math.floor(v)
+end
+
+local PETALS = 8
+local THROAT = 0.17
+local INNER = 0.96 -- how long the first half of a petal is
+local THORNS = { 1.15, 0.5, 0.92, 0.36, 1.32, 0.62, 0.28, 1 } -- and the second. It has been in a great many doorways
+
+--[[
+	The deputy head. He had the horn made larger, and went on having it made larger. What is left of him holds it up: a frock
+	coat with nobody much in it, arms that reach his shins, and where his neck was, the swan neck of a gramophone.
+	The horn is eight plates on two hinges each, with whatever is left of a rim. Shut it is a bud, and that is how it listens. In the throat is a cochlea.
+]]
 local function listener()
 	local joints = {
-		{ name = "Pelvis", parent = 0, at = V(0, 1.9, 0), main = { cf = C(0, 0, 0), size = V(0.6, 0.34, 0.34) } },
-		{ name = "Chest", parent = 1, at = V(0, 0.1, 0), main = { cf = C(0, 0.8, 0), size = V(0.2, 1.7, 0.42) } },
-		{ name = "Neck", parent = 2, at = V(0, 1.6, 0), main = { cf = C(0, 0.55, 0), size = V(0.15, 1.15, 0.17) } },
-		{ name = "Head", parent = 3, at = V(0, 1.1, 0), main = { cf = C(0, 0, 0.12), size = V(0.34, 0.34, 0.5) } },
+		{ name = "Pelvis", parent = 0, at = V(0, 1.9, 0), main = { cf = C(0, 0, 0), size = V(0.6, 0.36, 0.34) } },
+		{ name = "Chest", parent = 1, at = V(0, 0.1, 0), main = { cf = C(0, 0.5, 0.02), size = V(0.34, 1.1, 0.36) } },
+		{ name = "Neck", parent = 2, at = V(0, 1.62, 0.04), main = { cf = C(0, 0.3, 0.15) * A(0.46, 0, 0) * A(0, 0, math.pi / 2), size = V(0.72, 0.2, 0.2), shape = "Cylinder" } },
+		{ name = "Head", parent = 3, at = V(0, 1.14, -0.06), main = { cf = C(0, 0, 0.06), size = V(0.36, 0.36, 0.36), shape = "Ball" } },
 	}
 	local pieces = { {}, {}, {}, {} }
-	pieces[2] = {
-		flank(1, 0.72, 1.65, 0.46),
-		flank(-1, 0.72, 1.65, 0.46),
-		strip(V(-0.74, 1.68, 0), V(0.74, 1.68, 0), 0.07),
-		strip(V(-0.74, 1.66, 0), V(-0.05, 0.03, 0), 0.055),
-		strip(V(0.74, 1.66, 0), V(0.05, 0.03, 0), 0.055),
-	}
-	-- Two more ears have grown out of its back.
-	horn(pieces[2], C(-0.5, 1.45, 0.25) * A(0.7, 2.5, 0), 0.06, 0.42, 0.7, 5, false, 0.045)
-	horn(pieces[2], C(0.42, 0.95, 0.25) * A(-0.1, -2.7, 0), 0.05, 0.3, 0.5, 5, false, 0.04)
-	pieces[3] = { strip(V(0, 0, 0.1), V(0, 1.1, 0.1), 0.045) }
-	horn(pieces[4], C(0, 0, -0.1), 0.16, 1.18, 1.35, 8, true, 0.075)
-	table.insert(pieces[4], { cf = C(0, 0, -0.16), size = V(0.13, 0.13, 0.05), glow = true, mark = true })
+	local coat, neck, head = pieces[2], pieces[3], pieces[4]
+	for _, side in { -1, 1 } do
+		table.insert(coat, flank(side, 0.78, 1.72, 0.46))
+		-- Shoulders that rise to points, and a collar that stands up by itself.
+		table.insert(coat, { cf = C(side * 0.52, 1.72, 0.02) * A(0, 0, side * 0.2), size = V(0.96, 0.2, 0.4) })
+		table.insert(coat, { cf = C(side * 0.2, 1.92, 0.17) * A(-0.2, side * 0.5, -side * 0.22), size = V(0.34, 0.56, 0.06) })
+		contour(coat, 0.05, { V(side * 0.14, 1.68, 0.1), V(side * 1.02, 1.93, 0.02), V(side * 0.8, 1.5, 0), V(side * 0.32, 0.42, 0.02), V(side * 0.34, -0.1, 0.04) })
+		contour(coat, 0.04, { V(side * 0.36, 1.66, 0.22), V(side * 0.44, 2.2, 0.16), V(side * 0.12, 2.12, 0.24) })
+		contour(coat, 0.045, { V(side * 0.3, 1.74, -0.22), V(side * 0.36, 1.2, -0.27), V(side * 0.1, 0.1, -0.24) }) -- the coat hangs open
+		for rib = 0, 3 do
+			local y, wide = 1.36 - rib * 0.24, 0.29 - rib * 0.045
+			contour(coat, 0.028, { V(side * 0.03, y, -0.27), V(side * wide * 0.65, y - 0.02, -0.26), V(side * wide, y + 0.09, -0.2) })
+		end
+	end
+	-- More of them have grown out of its back.
+	horn(coat, C(-0.5, 1.45, 0.25) * A(0.7, 2.5, 0), 0.06, 0.42, 0.7, 5, false, 0.04)
+	horn(coat, C(0.42, 0.95, 0.25) * A(-0.1, -2.7, 0), 0.05, 0.3, 0.5, 5, false, 0.035)
+	-- Up and back out of the collar, then over and down again.
+	local bend = { V(0, 0, 0), V(0, 0.6, 0.3), V(0, 0.98, 0.32), V(0, 1.2, 0.12), V(0, 1.14, -0.06) }
+	for index = 2, #bend - 1 do
+		local a, b = bend[index], bend[index + 1]
+		local thick = 0.2 + index * 0.025
+		table.insert(neck, { cf = CFrame.lookAt((a + b) / 2, b, X) * A(0, math.pi / 2, 0), size = V((b - a).Magnitude + 0.1, thick, thick), shape = "Cylinder" })
+	end
+	for _, side in { -1, 1 } do
+		local line = {}
+		for index, point in bend do
+			line[index] = point + V(side * (0.1 + index * 0.012), 0, 0)
+		end
+		contour(neck, 0.036, line)
+	end
+	-- The cochlea: two turns and a half, coming towards you.
+	local spiral = {}
+	for index = 0, 13 do
+		local t = index / 13
+		local angle, reach = t * 2.4 * TAU, 0.035 + 0.25 * t
+		table.insert(spiral, V(math.cos(angle) * reach, math.sin(angle) * reach, -0.36 + 0.2 * t))
+	end
+	contour(head, 0.034, spiral)
+	table.insert(head, { cf = C(0, 0, -0.38), size = V(0.07, 0.07, 0.05), glow = true, mark = true })
+
 	for _, side in { -1, 1 } do
 		local shoulder = #joints + 1
-		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.8, 1.58, 0), main = { cf = C(0, -1.15, 0), size = V(0.17, 2.3, 0.2) } })
-		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -2.3, 0), main = { cf = C(0, -1.3, 0), size = V(0.12, 2.6, 0.14) } })
-		pieces[shoulder] = { strip(V(side * 0.1, 0, 0), V(side * 0.1, -2.26, 0), 0.05) }
+		table.insert(joints, { name = "Arm", side = side, parent = 2, at = V(side * 0.86, 1.6, 0), main = { cf = C(0, -1.12, 0), size = V(0.2, 2.3, 0.24) } })
+		table.insert(joints, { name = "Forearm", side = side, parent = shoulder, at = V(0, -2.24, 0), main = { cf = C(0, -1.02, 0), size = V(0.17, 2.1, 0.2) } })
+		pieces[shoulder] = { strip(V(side * 0.12, 0, 0), V(side * 0.12, -2.2, 0), 0.046) }
 		pieces[shoulder + 1] = {
-			strip(V(side * 0.08, 0, 0), V(side * 0.08, -2.6, 0), 0.05),
-			strip(V(0, -2.6, 0), V(-0.16, -3.3, -0.12), 0.045),
-			strip(V(0, -2.6, 0), V(0, -3.45, -0.05), 0.045),
-			strip(V(0, -2.6, 0), V(0.16, -3.3, -0.12), 0.045),
+			{ cf = C(0, -1.86, 0), size = V(0.3, 0.42, 0.34) }, -- a cuff, much too wide for what comes out of it
+			strip(V(side * 0.1, 0, 0), V(side * 0.1, -1.66, 0), 0.046),
+			strip(V(side * 0.16, -1.66, 0), V(side * 0.16, -2.07, 0), 0.04),
+			strip(V(-0.15, -2.08, -0.17), V(0.15, -2.08, -0.17), 0.036),
+			strip(V(-0.15, -2.08, 0.17), V(0.15, -2.08, 0.17), 0.036),
 		}
 	end
 	for _, side in { -1, 1 } do
 		local hip = #joints + 1
-		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.28, 0, 0), main = { cf = C(0, -1.15, 0), size = V(0.2, 2.3, 0.24) } })
-		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -2.3, 0), main = { cf = C(0, -1.32, 0), size = V(0.13, 2.65, 0.16) } })
-		pieces[hip] = { strip(V(side * 0.12, -0.05, 0), V(side * 0.12, -2.26, 0), 0.05) }
-		pieces[hip + 1] = { strip(V(side * 0.09, 0, 0), V(side * 0.09, -2.65, 0), 0.05) }
+		table.insert(joints, { name = "Thigh", side = side, parent = 1, at = V(side * 0.26, 0, 0), main = { cf = C(0, -1.15, 0), size = V(0.2, 2.3, 0.24) } })
+		table.insert(joints, { name = "Shin", side = side, parent = hip, at = V(0, -2.3, 0), main = { cf = C(0, -1.3, 0), size = V(0.14, 2.6, 0.17) } })
+		pieces[hip] = { strip(V(side * 0.12, -0.05, 0), V(side * 0.12, -2.26, 0), 0.046) }
+		pieces[hip + 1] = {
+			ball(V(0, 0, 0), 0.25),
+			{ cf = C(0, -2.47, -0.24) * A(0.09, 0, 0), size = V(0.17, 0.13, 0.82) }, -- good shoes, once
+			strip(V(side * 0.09, -0.1, 0), V(side * 0.09, -2.56, 0), 0.046),
+			strip(V(0, -2.55, 0.16), V(0, -2.47, -0.7), 0.04),
+		}
 	end
-	return { joints = joints, pieces = pieces, height = 9, dots = 0 }
+	for index, side in { -1, 1 } do
+		local hand = #joints + 1
+		table.insert(joints, { name = "Hand", side = side, parent = 4 + index * 2, with = 4 + index * 2, at = V(0, -2.1, 0), main = { cf = C(0, -0.14, 0), size = V(0.2, 0.32, 0.09) } })
+		local fingers = {}
+		for finger = 0, 4 do
+			local across = (finger - 2) * 0.05
+			local long = if finger == 0 then 0.66 else 1.02 - math.abs(finger - 2.4) * 0.11
+			local knuckle = V(across * 1.6, -0.28, 0)
+			local middle = knuckle + V(across * 2.6, -long * 0.5, -0.04)
+			contour(fingers, 0.03, { knuckle, middle, middle + V(across * 1.5, -long * 0.6, -0.3) })
+		end
+		pieces[hand] = fingers
+	end
+	-- Coat tails, each on its own hinge: they arrive after he does.
+	for index, tail in { { -0.2, 0.18, 2.5 }, { 0.2, 0.18, 2.3 }, { -0.37, 0.02, 1.95 }, { 0.37, 0.02, 2.15 } } do
+		local x, z, long = tail[1], tail[2], tail[3]
+		local wide = if index <= 2 then 0.4 else 0.1
+		local deep = if index <= 2 then 0.06 else 0.36
+		local out = if x < 0 then -1 else 1
+		table.insert(joints, { name = "Tail" .. index, parent = 1, with = 1, at = V(x, 0.14, z), main = { cf = C(0, -long / 2, 0), size = V(wide, long, deep) } })
+		local edgeX, edgeZ = if index <= 2 then out * wide / 2 else out * 0.06, if index <= 2 then 0.04 else deep / 2
+		pieces[#joints] = {
+			strip(V(edgeX, 0, edgeZ), V(edgeX, -long, edgeZ), 0.04),
+			-- Torn, not cut.
+			strip(V(edgeX, -long, edgeZ), V(0, -long - 0.24, 0), 0.036),
+			strip(V(0, -long - 0.24, 0), V(if index <= 2 then -edgeX else 0, -long + 0.04, if index <= 2 then edgeZ else -edgeZ), 0.036),
+		}
+	end
+	local petals = {}
+	for index = 1, PETALS do
+		local angle = (index - 0.75) / PETALS * TAU
+		local long = THORNS[index]
+		local wide = 0.17 + 0.05 * long
+		local inner = #joints + 1
+		petals[index] = { inner = inner, angle = angle, slack = if index == 6 then -0.6 else (odd(index + 40) - 0.5) * 0.5 }
+		table.insert(joints, { name = "Petal" .. index, parent = 4, with = 4, at = V(math.cos(angle) * THROAT, math.sin(angle) * THROAT, -0.06), main = { cf = C(0, 0, -INNER / 2), size = V(0.05, 0.5, INNER) } })
+		table.insert(joints, { name = "Tip" .. index, parent = inner, with = 4, at = V(0, 0, -INNER), main = { cf = C(0, wide / 2, -long / 2), size = V(0.05, wide, long), wedge = true } })
+		pieces[inner] = {
+			strip(V(-0.02, -0.29, -INNER), V(-0.02, 0.29, -INNER), 0.055), -- the lip
+			-- Teeth, long and short. You only see them once it opens.
+			strip(V(-0.03, 0.06, -INNER + 0.06), V(-0.3 - 0.12 * odd(index + 7), 0.03, -INNER - 0.1), 0.034),
+			strip(V(-0.03, -0.12, -INNER + 0.1), V(-0.2 - 0.1 * odd(index + 21), -0.09, -INNER - 0.02), 0.028),
+		}
+		pieces[inner + 1] = {
+			{ cf = C(0, -wide / 2, -long / 2) * A(0, 0, math.pi), size = V(0.05, wide, long), wedge = true },
+			strip(V(0, wide, 0), V(0, 0, -long), 0.046),
+			strip(V(0, -wide, 0), V(0, 0, -long), 0.046),
+		}
+	end
+	return { joints = joints, pieces = pieces, height = 9, dots = 0, petals = petals }
 end
 
 local SPECS = {}
@@ -262,6 +409,20 @@ local function posePerson(self, speed: number, stance: number, dt: number)
 		turn[9 + side * 2] = A(knee, 0, 0)
 	end
 
+	-- Something is standing over you. Both hands over your mouth, shoulders up, and not quite still.
+	p.fear += ((self.Fear or 0) * (1 - move) - p.fear) * (if dt <= 0 then 1 else 1 - math.exp(-dt * 6))
+	local fear = p.fear
+	if fear > 0.01 then
+		local shiver = math.sin(p.clock * 37 + self._seed) * 0.011 * fear
+		turn[2] *= A(-0.16 * fear + shiver, shiver, 0)
+		turn[3] *= A(-0.14 * fear, shiver * 2, 0)
+		for side = 0, 1 do
+			local sign = if side == 0 then -1 else 1
+			turn[4 + side * 2] = turn[4 + side * 2]:Lerp(A(0.62, 0, -sign * 0.1), fear)
+			turn[5 + side * 2] = turn[5 + side * 2]:Lerp(A(2.5 + shiver * 2, 0, -sign * 0.42), fear)
+		end
+	end
+
 	local act = self._act
 	if act then
 		self._actTime += dt
@@ -292,42 +453,69 @@ local function posePerson(self, speed: number, stance: number, dt: number)
 	end
 end
 
--- 1 pelvis, 2 chest, 3 neck, 4 head, 5-8 arms, 9-12 legs. Knees and elbows run behind the beat, so its limbs arrive late.
 local LATE = 0.13
-local FRAME = 1 / 15 -- it moves in stop motion
 
+-- Its head does not sweep. It is pointed one way, and then it is pointed another.
+local function glance(clock: number): number
+	local at = clock * 0.62
+	local index = math.floor(at)
+	return (odd(index) + (odd(index + 1) - odd(index)) * smooth((at - index) * 7) - 0.5) * 2
+end
+
+--[[
+	1 pelvis, 2 chest, 3 neck, 4 head, 5-8 arms, 9-12 legs, 13 14 hands, 15-18 coat tails, then the petals in pairs.
+	Knees and elbows run behind the beat, so its limbs arrive late. `Held` stops it in the middle of a stride, like a photograph;
+	the horn goes on living. What it is doing (Rig:Express) shows in the horn and in how far it bends down.
+]]
 local function poseListener(self, speed: number, stance: number, dt: number)
 	local p, turn = self._p, self._turn
-	p.clock += dt
-	p.phase = (p.phase + speed * dt / (2 * Config.Listener.Stride)) % 1
-	p.hold += dt
-	if dt > 0 and p.hold < FRAME then
-		return
+	local function towards(value: number, goal: number, rate: number): number
+		return value + (goal - value) * (if dt <= 0 then 1 else 1 - math.exp(-dt * rate))
 	end
-	local k = if dt <= 0 then 1 else 0.45
-	p.hold = 0
-	p.move += (math.clamp(speed / 5, 0, 1) - p.move) * k
-	p.sprint += (math.clamp((speed - 11) / 6, 0, 1) - p.sprint) * k
-	p.crouch += ((if stance == STANCE.Crouch then 1 else 0) - p.crouch) * k
-	local move, sprint = p.move, p.sprint
+	p.clock += dt
+	if not self.Held or dt <= 0 then
+		p.phase = (p.phase + speed * dt / (2 * Config.Listener.Stride)) % 1
+		p.move = towards(p.move, math.clamp(speed / 5, 0, 1), 7)
+		p.sprint = towards(p.sprint, math.clamp((speed - 11) / 6, 0, 1), 7)
+		p.crouch = towards(p.crouch, if stance == STANCE.Crouch then 1 else 0, 7)
+	end
+	p.snap = math.max(0, p.snap - dt * 3.4)
+	p.howl = math.max(0, p.howl - dt * 0.75)
+	p.bow = towards(p.bow, if self.Bowing then 1 else 0, if self.Bowing then 2.6 else 6)
+	local clock = p.clock + self._seed
+	local howl = math.min(1, p.howl * 1.8)
+	local goal = 0.28 + 0.05 * math.sin(clock * 1.3) + 0.12 * p.move + 0.34 * p.sprint
+	if self.Intent then
+		goal = 0.06 -- a bud, pointed at you
+	end
+	goal = math.max(goal, 0.8 * p.bow, 1.05 * howl)
+	p.open = towards(p.open, goal, if goal > p.open then 9 else 3.5)
+	local move, sprint, bow = p.move, p.sprint, p.bow
 	local cycle = p.phase * TAU
 	local late = (p.phase - LATE) * TAU
-	local clock = p.clock + self._seed
+	local breath = math.sin(clock * 1.15) * (1 - move)
+	local shake = howl * 0.05
 
-	local drop = 0.25 + 0.3 * move + 0.4 * sprint + 2 * p.crouch
+	local drop = 0.25 + 0.3 * move + 0.4 * sprint + 2 * p.crouch + 0.2 * bow
 	local bob = math.cos(cycle * 2) * 0.16 * move
 	turn[1] = C(math.sin(cycle) * 0.12 * move, bob - drop, 0) * A(0, math.sin(cycle) * 0.2 * move, math.sin(cycle) * 0.05 * move)
-	local hunch = 0.42 + 0.2 * move + 0.35 * sprint
-	turn[2] = A(-hunch, -math.sin(late) * 0.24 * move, math.sin(clock * 0.9) * 0.05)
-	turn[3] = A(-0.25 + 0.2 * sprint, 0, math.sin(clock * 0.6) * 0.12)
-	-- The horn is carried level whatever the body does. Standing still, it searches.
-	local scan = math.sin(clock * 0.8) * 0.75 + math.sin(clock * 2.1) * 0.18
-	turn[4] = A(hunch + 0.25 - 0.2 * sprint, scan * (1 - 0.75 * move), math.sin(clock * 0.5) * 0.35)
+	-- It throws its chest back to scream, and folds in half to look at you.
+	local hunch = 0.4 + 0.2 * move + 0.35 * sprint + 0.3 * bow - 0.34 * howl * (1 - bow) + 0.02 * breath
+	turn[2] = A(-hunch, -math.sin(late) * 0.24 * move, math.sin(clock * 0.9) * 0.04)
+	local crane = -0.18 + 0.2 * sprint - 0.12 * bow
+	turn[3] = A(crane, 0, math.sin(clock * 0.6) * 0.1)
+	-- The horn is carried level whatever the body does. Standing still, it searches. Over you, it looks down.
+	local scan = glance(clock) * 0.85 * (1 - 0.75 * move) * (1 - bow)
+	local cock = (glance(clock * 0.7 + 9) * 0.34 + (if self.Intent then 0.3 else 0)) * (1 - 0.5 * move)
+	local level = hunch - crane - 0.72 * bow + 0.3 * howl * (1 - bow)
+	turn[4] = A(level + math.sin(clock * 53) * shake, scan + math.sin(clock * 47) * shake, cock + breath * 0.03)
 
 	for side = 0, 1 do
 		local sign = if side == 0 then -1 else 1
-		turn[5 + side * 2] = A(sign * math.cos(cycle) * 0.38 * move + hunch * 0.8, 0, sign * 0.13)
-		turn[6 + side * 2] = A(0.22 + sign * math.cos(late) * 0.5 * move + 0.3 * sprint, 0, -sign * 0.1)
+		-- Bent over somebody, it puts an arm down on either side of them.
+		turn[5 + side * 2] = A(sign * math.cos(cycle) * 0.38 * move + hunch * 0.85 + 0.5 * sprint + 0.42 * bow - 0.5 * howl * (1 - bow), 0, sign * (0.12 + 0.3 * bow + 0.4 * howl))
+		turn[6 + side * 2] = A(0.32 + (0.12 + sign * math.cos(late) * 0.42) * move + 0.45 * sprint + 0.3 * bow, 0, -sign * (0.08 + 0.3 * bow))
+		turn[13 + side] = A(0.18 + 0.1 * math.sin(clock * 1.7 + side * 2) - 0.5 * howl + 0.25 * bow, sign * 1.1, 0)
 	end
 	local leg = Rig.Leg.Listener
 	local hip = leg[3] - drop + bob
@@ -337,6 +525,18 @@ local function poseListener(self, speed: number, stance: number, dt: number)
 		local thigh, knee = Rig.SolveLeg(leg[1], leg[2], forward + rest, hip - up)
 		turn[9 + side * 2] = A(thigh, 0, (if side == 0 then -1 else 1) * 0.06)
 		turn[10 + side * 2] = A(knee, 0, 0)
+	end
+	for index = 1, 4 do
+		local sign = if index % 2 == 1 then -1 else 1
+		local swing = math.sin(late * 2 + index * 1.3) * 0.12 * move + math.sin(clock * 0.8 + index) * 0.025
+		local back = -(0.1 + 0.34 * move + 0.5 * sprint)
+		turn[14 + index] = A((if index <= 2 then back else back * 0.55) + swing, 0, sign * ((if index <= 2 then 0.06 else 0.13) + swing * 0.4))
+	end
+	local open = p.open + p.snap * 0.32
+	for index, petal in self._spec.petals do
+		local flutter = math.sin(clock * 2.3 + index * 1.9) * 0.035 + math.sin(clock * 61 + index * 2.6) * shake
+		turn[petal.inner] = A(0, 0, petal.angle) * A(0, -(0.12 + 0.68 * open + flutter), 0)
+		turn[petal.inner + 1] = A(0, -(0.04 + 0.98 * open + petal.slack * math.min(1, open * 2) + flutter * 1.6), 0)
 	end
 end
 
@@ -391,13 +591,17 @@ function Rig.new(kind: string, colour: number, options)
 		_motors = {},
 		_parts = {}, -- moved by BulkMoveTo; [n] belongs to joint _owner[n] at _offset[n]
 		_owner = {},
+		_seen = {}, -- [n]: the joint that part n is drawn together with, for :Only()
 		_offset = {},
 		_frames = {},
 		_glow = {},
 		_marks = {}, -- the lit pieces that carry the wearer's own hue
 		_dots = {},
 		_seed = math.random() * 40,
-		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, hold = 1, speed = 0, lean = 0 },
+		_p = { move = 0, crouch = 0, sprint = 0, phase = 0, clock = 0, speed = 0, lean = 0, fear = 0, open = 0.34, snap = 0, howl = 0, bow = 0 },
+		_hair = {}, -- the pieces that change with the colour
+		Fear = 0, -- a person: 0 to 1, how close it is
+		Held = false, -- the Listener: caught in the middle of a stride
 		_kinematic = false,
 		_level = 0,
 	}, Rig)
@@ -406,13 +610,14 @@ function Rig.new(kind: string, colour: number, options)
 		local index = #self._parts + 1
 		self._parts[index] = part
 		self._owner[index] = owner
+		self._seen[index] = spec.joints[owner].with or owner
 		self._offset[index] = offset
 		self._frames[index] = IDENTITY
 		return index
 	end
 	local mains = {}
 	for index, joint in spec.joints do
-		local main = newPart("Part", joint.name .. (if joint.side then (if joint.side < 0 then "L" else "R") else ""), joint.main.size, false, joint.main.shape)
+		local main = newPart(if joint.main.wedge then "WedgePart" else "Part", joint.name .. (if joint.side then (if joint.side < 0 then "L" else "R") else ""), joint.main.size, false, joint.main.shape)
 		mains[index] = main
 		add(main, index, joint.main.cf)
 		if options.motors ~= false then
@@ -450,6 +655,13 @@ function Rig.new(kind: string, colour: number, options)
 			attach(piece, owner)
 		end
 	end
+	if spec.hair then
+		for index = 1, HAIR + STRANDS do
+			local lock = { cf = IDENTITY, size = V(0.05, 0.05, 0.05), glow = index > HAIR }
+			local at, weld = attach(lock, 3)
+			self._hair[index] = { index = at, weld = weld }
+		end
+	end
 	if spec.dots > 0 and not options.simple then
 		for _ = 1, spec.dots do
 			local index, weld = attach({ cf = IDENTITY, size = V(0.06, 0.06, 0.06), glow = true, mark = true }, 2)
@@ -473,17 +685,48 @@ function Rig:SetColour(colour: number)
 	self._markRamp = Ramp.Mark(colour)
 	self._level = 0
 	self:SetGlow(self.Glow)
+	if #self._hair > 0 then
+		self:_comb(HEADS[colour] or HEADS[1])
+	end
 	-- The wearer's sigil, in grains between the shoulder blades, where the follow camera sees it.
 	local entry = Palette.Players[colour] or Palette.Players[1]
 	if #self._dots > 0 then
 		local points = Chladni.Points(entry.mode[1], entry.mode[2], #self._dots)
 		for index, dot in self._dots do
 			local point = points[(index - 1) % #points + 1]
-			local offset = C(point.X * 0.3, 1.08 + point.Y * 0.3, 0.37)
+			local offset = C(point.X * 0.26, 1.06 + point.Y * 0.26, 0.27)
 			self._offset[dot.index] = offset
 			if dot.weld then
 				dot.weld.C0 = self._spec.joints[2].main.cf:Inverse() * offset
 			end
+		end
+	end
+end
+
+function Rig:_comb(style)
+	local base = self._spec.joints[3].main.cf:Inverse()
+	for slot, lock in self._hair do
+		local offset, size, round = C(0, 0.5, 0), V(0.05, 0.05, 0.05), false -- not needed: inside the skull
+		if slot <= HAIR then
+			local piece = style[slot]
+			if piece then
+				round = piece[5] == nil
+				offset = C(piece[1], piece[2], piece[3]) * A(piece[7] or 0, 0, piece[8] or 0)
+				size = V(piece[4], piece[5] or piece[4], piece[6] or piece[4])
+			end
+		else
+			local line = style.lines[slot - HAIR]
+			if line then
+				local made = strip(line[1], line[2], 0.034)
+				offset, size = made.cf, made.size
+			end
+		end
+		local part = self._parts[lock.index]
+		part.Shape = if round then Enum.PartType.Ball else Enum.PartType.Block
+		part.Size = size
+		self._offset[lock.index] = offset
+		if lock.weld then
+			lock.weld.C0 = base * offset
 		end
 	end
 end
@@ -508,6 +751,23 @@ function Rig:Act(action: string)
 	if ACT_TIME[action] and self.Kind == "Body" then
 		self._act = action
 		self._actTime = 0
+	end
+end
+
+--[[
+	What the Listener is doing, by the name of the sound it made: "Click", "Turn", "Drag", "Breath", "Loom", "Scream", or
+	anything else for a step. Click and Scream are over by themselves; the rest lasts until the next one.
+]]
+function Rig:Express(name: string?)
+	local p = self._p
+	if name == "Click" then
+		p.snap = 1
+	elseif name == "Scream" then
+		p.howl = 1
+	end
+	if name ~= "Scream" then
+		self.Bowing = name == "Loom" or (self.Bowing and name == "Breath") or false
+		self.Intent = name == "Turn" or name == "Click"
 	end
 end
 
@@ -540,8 +800,10 @@ function Rig:_anchor()
 			weld:Destroy()
 		end
 	end
-	for _, dot in self._dots do
-		dot.weld = nil
+	for _, list in { self._dots, self._hair } do
+		for _, entry in list do
+			entry.weld = nil
+		end
 	end
 	self.Root.Anchored = true
 	self.Root.CanCollide = false
@@ -568,9 +830,9 @@ function Rig:Pose(frame: CFrame, stance: number, speed: number, dt: number)
 		local parent = if joint.parent == 0 then frame else world[joint.parent]
 		world[index] = parent * (turn[index] + joint.at)
 	end
-	local frames, owner, offset, only = self._frames, self._owner, self._offset, self._only
+	local frames, owner, seen, offset, only = self._frames, self._owner, self._seen, self._offset, self._only
 	for index = 1, #owner do
-		frames[index] = if only and not only[owner[index]] then PARK else world[owner[index]] * offset[index]
+		frames[index] = if only and not only[seen[index]] then PARK else world[owner[index]] * offset[index]
 	end
 	frames[#owner + 1] = frame
 	workspace:BulkMoveTo(self._parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -626,7 +888,6 @@ end
 -- For pictures: begins somewhere in the stride, with the feet alternating between calls.
 function Rig:SetPhase(phase: number)
 	self._p.phase = phase % 1
-	self._p.hold = 1
 end
 
 function Rig:Destroy()
@@ -635,6 +896,7 @@ function Rig:Destroy()
 	table.clear(self._glow)
 	table.clear(self._marks)
 	table.clear(self._motors)
+	table.clear(self._hair)
 end
 
 return Rig

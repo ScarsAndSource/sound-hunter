@@ -12,7 +12,7 @@ local Phantoms = {}
 local S
 local KIND = Config.Noise
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
-local SOLID = 0.24 -- share of its life a silhouette stays whole
+local SOLID = 0.24 -- share of its life a silhouette stays bright
 local SPEEDS = Config.Move.Speed
 -- Seconds a silhouette lasts. Noises that are not here either draw no body or have their own controller.
 local LIFE = {
@@ -53,7 +53,7 @@ function Phantoms.Outline(rig, color: Color3?): Highlight
 	local highlight = Instance.new("Highlight")
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.FillColor = Color3.new()
-	highlight.FillTransparency = 0.35
+	highlight.FillTransparency = 0.5
 	highlight.OutlineColor = color or Palette.Echo(rig.Colour, 0.3)
 	highlight.Adornee = rig.Model
 	highlight.Parent = rig.Model
@@ -105,7 +105,7 @@ function Phantoms:Flash(position: Vector3, yaw: number, stance: number?, colour:
 	rig:Pose(CFrame.new(position) * CFrame.Angles(0, yaw or 0, 0), stance, SPEEDS[stance] or 0, 0)
 	slot.highlight.OutlineColor = Palette.Echo(colour, 0.3)
 	slot.highlight.OutlineTransparency = 0
-	slot.highlight.FillTransparency = 0.3
+	slot.highlight.FillTransparency = 0.5
 	slot.highlight.Enabled = true
 end
 
@@ -173,7 +173,11 @@ function Phantoms:Step(dt)
 		if clock >= entry.at then
 			table.remove(queue, index)
 			local echo = entry.echo
-			self:Flash(echo.p, echo.y, echo.s, echo.c, 1.5)
+			if echo.c == Palette.ListenerIndex then
+				S.Listener:Caught(echo) -- it has a body of its own, and it is not one of these
+			else
+				self:Flash(echo.p, echo.y, echo.s, echo.c, 1.5)
+			end
 		end
 	end
 	for _, slot in pool do
@@ -183,14 +187,11 @@ function Phantoms:Step(dt)
 				retire(slot)
 			else
 				local fall = math.clamp((x - SOLID) / (1 - SOLID), 0, 1)
-				-- White-hot as the wave crosses it, settled a blink later, then dust.
+				-- White-hot as the wave crosses it, settled a blink later, then it goes out where it stands.
 				local flash = if reducedFlash then 0 else math.max(0, 1 - x / 0.1) * 0.17
 				slot.rig:SetGlow((1 + flash) * (1 - fall) ^ 1.8)
-				if fall > 0 then
-					slot.rig:Dissolve(fall)
-				end
 				slot.highlight.OutlineTransparency = fall ^ 0.45
-				slot.highlight.FillTransparency = 0.05 + 0.95 * fall
+				slot.highlight.FillTransparency = 0.5 + 0.5 * fall
 			end
 		end
 	end

@@ -12,6 +12,8 @@ somebody had told him he was stooping, and he was not.
 
 After the forty-first day the school closed, for ordinary reasons. Nobody told him, because nobody was talking to him. He is not angry. He is listening for them.
 
+The horn has not been a thing he wears for a long time. It has a throat now, and in the throat the only part of an ear that he had left.
+
 **What this means for the Listener.** It comes to a noise because it is hoping. It stands over you because it is not sure. It leaves if you are silent because silence is what it
 is used to. It is only when you make a sound, that close, that it is certain.
 

@@ -1056,6 +1056,32 @@ tests["M4 whoever makes a noise beside it while it stands over somebody else is 
 	expectEq(S.Listener:Reach(first, now()), 0, "and the first one is let go")
 end)
 
+tests["a bottle broken far away calls it off you, and one at your feet does not"] = case(function()
+	for _, far in { true, false } do
+		for _, actor in S.Actors:All() do
+			S.Actors:Remove(actor)
+		end
+		local first = pair(40)
+		local here = first.pos - ROOT
+		run(Config.Listener.LoomGrace + 0.6)
+		expectEq(S.Listener.State, "Loom")
+		local away
+		for _, node in S.Map.Data.nodes do
+			local gap = (node - here).Magnitude
+			if gap > 25 and gap < 45 and math.abs(node.Y - here.Y) < 1 then
+				away = node
+			end
+		end
+		S.Noise:Emit({ kind = K.Bottle, pos = if far then away else here + Vector3.new(1, 0, 0), radius = 55, colour = 0, actor = first, from = here })
+		run(5)
+		expectEq(first.state, if far then "Alive" else "Ghost", if far then "it was not you that broke" else "that was right beside it")
+		if far then
+			expect(S.Listener.State ~= "Loom" and (S.Listener.Pos - first.pos).Magnitude > 6, "it should have gone to look: " .. S.Listener.State)
+			expectEq(S.Listener:Reach(first, now()), 0, "and it lets you go")
+		end
+	end
+end)
+
 tests["M5 killing somebody while it stands over them is not free"] = case(function()
 	local first, second = pair(5)
 	run(Config.Listener.LoomGrace + 0.6)

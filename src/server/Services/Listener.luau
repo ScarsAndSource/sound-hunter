@@ -33,6 +33,7 @@ local RUSH = 1.6 -- seconds it can keep that up
 local LOUD = 20 -- radius of a noise worth running for. Anything fainter it only walks to
 local MISHEARS = 0.05 -- studs of error per stud of distance, so the last place you were heard is not quite where you are
 local GIVEN_AWAY = 1.2 -- seconds after a noise in which standing still does not help yet
+local BESIDE_YOU = 9 -- studs from somebody within which a noise they caused gives them away
 local SAME_PLACE = 8 -- studs: noises this close together are one thing to investigate
 local BETTER = 1.2 -- a new noise must beat the current one by this much, or it dithers
 local REPLAN_EVERY = 0.25
@@ -129,20 +130,23 @@ function Listener:Hear(spec, time: number)
 	if Listener.State == "Gone" or IGNORED[spec.kind] or spec.colour == Palette.ListenerIndex then
 		return
 	end
-	if spec.actor then
-		loudAt[spec.actor] = time
-	end
 	local actor = spec.actor
+	-- A bottle breaking down the corridor says nothing about where the arm is now.
+	local present = actor ~= nil and (spec.pos - (actor.pos - ROOT)).Magnitude < BESIDE_YOU
+	if present then
+		loudAt[actor] = time
+	end
 	if actor and spec.kind == Config.Noise.Step and time < (spared[actor] or 0) then
 		return
 	end
 	if Listener.State == "Loom" then
-		if actor and actor ~= prey and not spec.fake and spec.radius >= LOUD and time >= loomFrom and (spec.pos - feet()).Magnitude <= Config.Listener.Beside then
+		local beside = (spec.pos - feet()).Magnitude <= Config.Listener.Beside
+		if present and actor ~= prey and not spec.fake and spec.radius >= LOUD and time >= loomFrom and beside then
 			meddler = actor -- dealt with in its own step, not in the middle of theirs
 			return
 		end
 		-- Otherwise only one person matters now. A bottle in the next room still might.
-		if not lures(spec) or time < loomFrom then
+		if not lures(spec) or time < loomFrom or beside then
 			return
 		end
 	elseif Listener.State == "Follow" then
@@ -454,6 +458,11 @@ local function forget(before: number, around: Vector3)
 	end
 end
 
+local function spare(actor, time: number)
+	local first, more, most = table.unpack(Config.Listener.Spared)
+	spared[actor] = time + math.min(most, first + more * math.max(0, (met[actor] or 0) - 1))
+end
+
 local function hunt(noise, time: number)
 	local lockedOn = Listener.State ~= "Hunt"
 	target, lure = noise, noise
@@ -472,6 +481,10 @@ end
 -- The first thing it does about a noise is nothing at all.
 local function notice(noise, time: number)
 	remember(noise.pos, noise.radius, time)
+	if Listener.State == "Loom" and prey then
+		spare(prey, time) -- called off. Whoever it was standing over has earned the time
+		prey = nil
+	end
 	if Listener.State == "Heard" then
 		target, lure = noise, noise
 	elseif enraged or Listener.State == "Hunt" then
@@ -486,11 +499,6 @@ local function notice(noise, time: number)
 			tell("Turn", Config.Listener.TurnRadius) -- the head goes round, away from the glass
 		end
 	end
-end
-
-local function spare(actor, time: number)
-	local first, more, most = table.unpack(Config.Listener.Spared)
-	spared[actor] = time + math.min(most, first + more * math.max(0, (met[actor] or 0) - 1))
 end
 
 local function follow(noise, time: number)

@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Signal = require(Shared.Signal)
 local MapKit = require(Shared.MapKit)
+local Palette = require(Shared.Palette)
 
 local player = Players.LocalPlayer
 local scripts = player and player:FindFirstChild("PlayerScripts")
@@ -532,6 +533,79 @@ return {
 		expectEq(at(12, { s = 3 }), all, "running at you, there is nothing left to hide")
 		expect(Listener.Whole)
 		Listener:Clear()
+	end,
+
+	["a step is one held picture, left foot and right in turn"] = function()
+		local r = world()
+		local Listener = r.S.Listener
+		Listener:Clear()
+		local function step(distance)
+			r.State.NoiseHeard:Fire(noise(KIND.ListenerStep, { p = Vector3.new(0, 0, -distance), c = 13, r = 42 }))
+			r.run(1 / 60)
+			return Listener.Rig._parts[10].CFrame, Listener.Rig._parts[12].CFrame -- the shins
+		end
+		local left, right = step(12)
+		r.run(0.3)
+		expectNear(Listener.Rig._parts[10].Position, left.Position, 1e-3, "it does not march on the spot")
+		expectNear(Listener.Rig._parts[12].Position, right.Position, 1e-3)
+		local ahead = left.Position.Z > right.Position.Z
+		left, right = step(8)
+		expect((left.Position.Z > right.Position.Z) ~= ahead, "the other foot")
+		Listener:Clear()
+	end,
+
+	["the horn shuts to listen, and opens to scream and to look down at you"] = function()
+		local r = world()
+		local body = r.S.Phantoms.NewListenerRig({ motors = false })
+		local function wide(doing, seconds)
+			body:Express(doing)
+			for _ = 1, math.ceil(seconds * 60) do
+				body:Pose(CFrame.new(0, 3, 0), 0, 0, 1 / 60)
+			end
+			return body._p.open
+		end
+		local rest = wide(nil, 1)
+		expect(wide("Turn", 1) < rest * 0.6)
+		expect(wide("Loom", 1.5) > rest * 1.8)
+		expect(body.Bowing)
+		wide("Breath", 0.5)
+		expect(body.Bowing, "it breathes on you without straightening up")
+		wide(nil, 2)
+		expect(not body.Bowing)
+		expect(wide("Scream", 0.3) > 0.8)
+		expect(wide(nil, 3) < 0.45, "a scream is over by itself")
+		body:Destroy()
+	end,
+
+	["a clap that comes back from it shows it, not somebody in its colour"] = function()
+		local r = world()
+		local Phantoms, Listener = r.S.Phantoms, r.S.Listener
+		Phantoms:Clear()
+		Listener:Clear()
+		r.State.NoiseHeard:Fire(noise(KIND.Clap, { w = true, e = { { p = Vector3.new(26, 3, 0), y = 0, s = 2, c = 13 } } }))
+		r.run(26 / Config.Echo.WaveSpeed + 0.1)
+		expectEq(Phantoms:Count(), 0)
+		expect(Listener.Visible and Listener.Whole)
+		expectNear(Listener.Position, Vector3.new(26, 0, 0), 1e-3)
+		Phantoms:Clear()
+		Listener:Clear()
+	end,
+
+	["every colour has a head of its own, and a disguise wears it"] = function()
+		local r = world()
+		local seen = {}
+		local body = r.S.Phantoms.NewRig(1, { motors = false })
+		for colour = 1, #Palette.Players do
+			body:SetColour(colour)
+			local shape = {}
+			for _, lock in body._hair do
+				table.insert(shape, tostring(body._parts[lock.index].Size) .. tostring(body._offset[lock.index].Position))
+			end
+			local look = table.concat(shape, " ")
+			expect(not seen[look], "two colours look alike from behind: " .. colour)
+			seen[look] = true
+		end
+		body:Destroy()
 	end,
 
 	["when it stops, everything stops"] = function()

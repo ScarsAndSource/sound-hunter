@@ -40,7 +40,7 @@ precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex,uB1,uB2; 
 void main(){ vec3 c=texture(uTex,vUv).rgb+uBloom*(texture(uB1,vUv).rgb*.55+texture(uB2,vUv).rgb*.5); c*=exp2(uExposure); c=c*(1.+c*.12)/(1.+c*.35); c=pow(max(c,0.),vec3(1./2.2));
   c=(c-.5)*(1.+uGrade.y)+.5+uGrade.x; float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,1.+uGrade.z)*uTint; float g=fract(sin(dot(gl_FragCoord.xy+uTime,vec2(12.9898,78.233)))*43758.5453); o=vec4(c+(g-.5)*.022,1.); }`;
 const MASK_F = `#version 300 es
-precision highp float; uniform sampler2D uDepth; out vec4 o; in vec3 vPos; void main(){ if(gl_FragCoord.z>texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r+.00003) discard; o=vec4(1.); }`;
+precision highp float; uniform sampler2D uDepth; out vec4 o; in vec3 vPos; void main(){ ivec2 q=ivec2(gl_FragCoord.xy); if(gl_FragCoord.z>max(max(texelFetch(uDepth,q,0).r,max(texelFetch(uDepth,q+ivec2(1,0),0).r,texelFetch(uDepth,q-ivec2(1,0),0).r)),max(texelFetch(uDepth,q+ivec2(0,1),0).r,texelFetch(uDepth,q-ivec2(0,1),0).r))+.00003+min(2.*fwidth(gl_FragCoord.z),.00012)) discard; o=vec4(1.); }`;
 const TRACE = `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o; uniform sampler2D uTex; uniform vec4 uFill,uEdge; uniform float uWidth;
 void main(){ vec2 px=uWidth/vec2(textureSize(uTex,0)); float a=texture(uTex,vUv).r,near=0.; for(int i=0;i<8;i++){ float t=float(i)*.7854; near=max(near,texture(uTex,vUv+vec2(cos(t),sin(t))*px).r); }

@@ -282,7 +282,7 @@ function Lobby:_people(dt)
 		local root = CFrame.new(CENTRE + at + Vector3.new(0, Config.Body.RootHeight + breath, 0)) * CFrame.Angles(0, slot.yaw + sway, sway * 0.12)
 		slot.rig:Pose(root, Config.Stance.Still, 0, dt)
 		slot.glow = math.max(slot.glow - dt * 0.8, 0)
-		local base = if slot.id == S.State.Me.id then 0.86 elseif slot.id == self.Figure then 0.8 else 0.7
+		local base = if slot.id == S.State.Me.id then 1 elseif slot.id == self.Figure then 0.95 else 0.88
 		slot.rig:SetGlow(math.min(1, base + slot.glow))
 	end
 

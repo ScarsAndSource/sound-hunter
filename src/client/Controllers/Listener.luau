@@ -19,15 +19,18 @@ local Listener = {
 local S
 local KIND = Config.Noise
 local ROOT = Vector3.new(0, Config.Body.RootHeight, 0)
+local FLAT = Vector3.new(1, 0, 1)
 local LINGER = 1.8 -- seconds the figure burns on after its last sound
 local REACH = Config.Listener.StepRadius * 1.15
 local TAU = 2 * math.pi
-local WHOLE_NEAR, WHOLE_RUNNING = 7, 16 -- studs within which nothing is held back
+local WHOLE_NEAR, WHOLE_RUNNING = 15, 24 -- studs within which nothing is held back
+local ARM = 3.7 -- it leans over you from here. Any nearer and it would be drawn inside you
+local PACE = { [Config.Stance.Crouch] = 4, [Config.Stance.Walk] = 10, [Config.Stance.Sprint] = 17 } -- how long a stride looks
 -- Seconds of quiet, after each kind of sound, before the quiet means something.
 local PATIENCE = { step = 1, tell = 1.75, Breath = 5 }
 local HOLD = 5 -- the hush lets go again after this long
 local RHYTHM = 0.25 -- how near it has to have been
--- Joints of the rig: 1 pelvis, 2 chest, 3 neck, 4 head, 5 6 left arm, 7 8 right arm, 9 10 left leg, 11 12 right leg.
+-- Joints of the rig: 1 pelvis and coat tails, 2 chest, 3 neck, 4 horn, 5 6 left arm, 7 8 right arm, 9 10 left leg, 11 12 right leg.
 local function joints(...)
 	local set = {}
 	for _, index in { ... } do
@@ -37,7 +40,7 @@ local function joints(...)
 end
 local FAR = 34 -- studs beyond which a step is only shins. Closer, the horn comes with it: you should know what that is
 local SHINS = joints(10, 12)
-local STEPS = { joints(4, 9, 10, 12), joints(3, 4, 10, 12, 6), joints(4, 10, 11, 12), joints(3, 4, 10, 12, 8) }
+local STEPS = { joints(4, 9, 10), joints(4, 10, 12), joints(4, 11, 12), joints(3, 4, 12) }
 local GLIMPSES = {
 	Click = joints(3, 4),
 	Turn = joints(3, 4),
@@ -58,6 +61,7 @@ local stance = 0
 local dread, dreadAt = 0, -100
 local lastTell -- `f` of the last sound if it was a tell
 local footfalls = 0
+local stepped = 0 -- which foot comes down next
 
 function Listener:Init(services)
 	S = services
@@ -132,9 +136,38 @@ function Listener:Heard(event)
 	to, toYaw = position, event.y or toYaw
 	movedAt, heardAt = clock, clock
 	stance = event.s or Config.Stance.Walk
-	if event.k == KIND.Scream then
+	local doing = if event.k == KIND.Scream then "Scream" elseif GLIMPSES[event.f or ""] then event.f else nil
+	if doing == "Scream" then
 		screamAt = clock
 	end
+	self:Strike(doing)
+end
+
+-- Every sound is one picture of it. A step catches it as the foot comes down, left and right in turn, and holds it there;
+-- anything it does standing still, you see it do.
+function Listener:Strike(doing: string?)
+	rig:Express(doing)
+	local pace = PACE[stance]
+	rig.Held = pace ~= nil
+	if pace and doing == nil then
+		stepped = 1 - stepped
+		rig:SetPhase(0.06 + stepped * 0.5)
+		rig:Pose(CFrame.new(to + ROOT) * CFrame.Angles(0, toYaw, 0), stance, pace, 0)
+	end
+end
+
+-- A clap came back from it. You asked to see everything.
+function Listener:Caught(echo)
+	if S.State.Me.state == "Ghost" or S.World.LightsOn then
+		return
+	end
+	self.Whole = true
+	rig:Only(nil)
+	to, toYaw = echo.p - ROOT, echo.y or toYaw
+	from, fromYaw = to, toYaw
+	movedAt, heardAt, moveTime = clock, clock, 0.01
+	stance = echo.s or Config.Stance.Walk
+	self:Strike(nil)
 end
 
 function Listener:Start()
@@ -221,18 +254,24 @@ function Listener:Step(dt)
 		self.Visible = true
 		highlight.Enabled = true
 	end
-	local speed = if t < 1 then (to - from).Magnitude / moveTime else 0
 	local screaming = math.max(0, 1 - (clock - screamAt) / 0.9)
 	local shudder = if screaming > 0 then Vector3.new(math.sin(clock * 91), 0, math.cos(clock * 83)) * 0.12 * screaming else Vector3.zero
 	-- You never see it move. Each step shows it for an instant, standing where the foot came down, and the next one shows it
 	-- nearer. `Position` still glides underneath, because the camera and the dread want to know where it really is.
-	rig:Pose(CFrame.new(to + ROOT + shudder) * CFrame.Angles(0, toYaw, 0), stance, speed, dt)
+	local feet = to
+	if self.Looming then
+		local gap = (to - ear()) * FLAT
+		if gap.Magnitude > 0.3 and gap.Magnitude < ARM then
+			feet += gap.Unit * (ARM - gap.Magnitude)
+		end
+	end
+	rig:Pose(CFrame.new(feet + ROOT + shudder) * CFrame.Angles(0, toYaw, 0), stance, 0, dt)
 	local fade = math.clamp(1 - (quiet - 0.1) / (LINGER - 0.1), 0, 1)
 	local seen = math.max(fade ^ 1.8, screaming * (0.55 + 0.45 * math.abs(math.sin(clock * 47))))
 	rig:SetGlow(seen)
 	highlight.OutlineTransparency = 1 - seen
-	-- Black, not transparent: it is a hole in whatever the wave lights up behind it.
-	highlight.FillTransparency = 0.02 + 0.98 * (1 - fade) ^ 2
+	-- Nearly black: a hole in whatever the wave lights up behind it, with what it is made of just showing.
+	highlight.FillTransparency = 0.5 + 0.5 * (1 - fade) ^ 2
 	highlight.OutlineColor = Palette.Listener
 end
 

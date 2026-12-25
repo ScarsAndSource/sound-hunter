@@ -13,6 +13,7 @@ local Camera = {
 	Yaw = 0,
 	Pitch = 0,
 	Aim = Vector3.new(0, 0, -1), -- what to send with Throw
+	Hidden = 0, -- how transparent your own body is: 0 to 1
 	Target = Vector3.zero, -- the point in the world under the crosshair
 	ModeChanged = Signal.new(), -- (mode, previous)
 }
@@ -32,7 +33,7 @@ local punchPitch, punchRoll, punchBack = Kit.Spring(0, 4.2, 0.55), Kit.Spring(0,
 local trauma, clock = 0, 0
 local queued, queuedAt = nil, 0
 local blendFrom, blendClock, blendTime = nil, 0, 1
-local hidden = 0 -- how transparent your own body is
+local aside = 0 -- how far over the shoulder it stands
 local shelter, settling = nil, false -- the cupboard the camera is looking out of, and whether it is still turning round
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
@@ -71,7 +72,7 @@ function Camera:Snap()
 	S.Input:TakeDrag()
 	pivot = S.Character.Position
 	self.Yaw, self.Pitch = S.Character.Yaw, -0.12
-	headHeight, distance = 1.9, 7
+	headHeight, distance, aside = 1.9, 7, 1.75
 	fov.Value, fov.Target, fov.Velocity = BASE_FOV, BASE_FOV, 0
 end
 
@@ -129,7 +130,7 @@ function Camera:Start()
 		end
 	end)
 	S.Character.Spawned:Connect(function()
-		hidden = 0 -- a new body starts visible
+		self.Hidden = 0 -- a new body starts visible
 		if self.Mode == "Follow" then
 			self:Snap()
 		end
@@ -210,7 +211,9 @@ function Camera:_follow(dt: number): CFrame
 	end
 	local flat, rise = Motion.Blend(26, dt), Motion.Blend(11, dt)
 	pivot = Vector3.new(pivot.X + (goal.X - pivot.X) * flat, pivot.Y + (goal.Y - pivot.Y) * rise, pivot.Z + (goal.Z - pivot.Z) * flat)
-	headHeight += ((if not character.Active then 2.6 elseif crouched then 0.5 else 1.9) - headHeight) * Motion.Blend(9, dt)
+	-- With something bent over you, you look up at it.
+	local cowed = S.Listener ~= nil and S.Listener.Looming == true and character.Active
+	headHeight += ((if not character.Active then 2.6 elseif crouched then 0.5 elseif cowed then 1.2 else 1.9) - headHeight) * Motion.Blend(if cowed then 3 else 9, dt)
 	fov.Target = BASE_FOV + (if sprinting then 8 elseif crouched then -5 else 0)
 
 	-- During the drop the camera starts face to face with you and swings round behind as the round opens.
@@ -226,7 +229,11 @@ function Camera:_follow(dt: number): CFrame
 
 	local turn = CFrame.Angles(0, self.Yaw + swing, 0) * CFrame.Angles(self.Pitch, 0, 0)
 	local head = pivot + UP * headHeight
-	local shoulder = sweep(head, turn.RightVector * (if inside then 0 elseif character.Active then 1.75 else 0))
+	-- In at once when there is a wall, out again gently: walking past door frames must not jog the picture.
+	local wide = if inside then 0 elseif character.Active then 1.75 else 0
+	local room = (sweep(head, turn.RightVector * wide) - head).Magnitude
+	aside = if room < aside then room else aside + (room - aside) * Motion.Blend(5, dt)
+	local shoulder = head + turn.RightVector * aside
 	reach += punchBack:Step(dt)
 	if inside then
 		reach = 0
@@ -240,21 +247,21 @@ function Camera:_follow(dt: number): CFrame
 	end
 
 	-- Breathing: slower and smaller when crouched, so stillness feels like holding your breath.
-	local breath = if sprinting then 0 elseif crouched then 0.35 else 1
+	local breath = if sprinting or cowed then 0 elseif crouched then 0.35 else 1
 	local lift = math.sin(clock * 1.7) * 0.035 * breath
 	local frame = turn + shoulder - turn.LookVector * distance + UP * lift
 	self:_aim(frame)
-	self:_hideBody(distance < 2.1, inside ~= nil)
+	-- Backed against a wall, your own body would fill the screen. It thins out as the wall comes nearer, never all at once.
+	self:_hideBody(if inside then 1 else math.clamp((2.9 - distance) / 1.3, 0, 1) * 0.85)
 	return frame * CFrame.Angles(math.sin(clock * 1.7 + 0.8) * 0.0016 * breath, 0, 0)
 end
 
--- Backed against a wall, your own body would fill the screen.
-function Camera:_hideBody(on: boolean, entirely: boolean?)
-	local state = if entirely then 1 elseif on then 0.8 else 0
-	if hidden == state then
+function Camera:_hideBody(amount: number)
+	local state = math.floor(amount * 10 + 0.5) / 10
+	if self.Hidden == state then
 		return
 	end
-	hidden = state
+	self.Hidden = state
 	local rig = S.Character.Rig
 	if rig then
 		for _, part in rig.Model:GetDescendants() do

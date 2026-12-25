@@ -244,6 +244,21 @@ export const SCENES = [
     ],
   },
   {
+    id: "loomed", title: "It has found you. Do not move", group: "Round",
+    steps: [
+      server(`hunt(96, { [4] = true })`), wait(1.6),
+      server(`
+        for index = 0, 2 do
+          noise({ k = N.ListenerStep, p = here + ahead * (12 - index * 4), r = 42, c = 13, y = yaw + math.pi, s = 2, f = "Tile" })
+          task.wait(0.4)
+        end
+        noise({ k = N.ListenerStep, p = here + ahead * 2.6, r = 30, c = 13, y = yaw + math.pi, s = 0, f = "Loom" })
+        task.wait(1.1)
+        noise({ k = N.ListenerStep, p = here + ahead * 2.6, r = 30, c = 13, y = yaw + math.pi, s = 0, f = "Breath" })`),
+      wait(2.4),
+    ],
+  },
+  {
     id: "silence", title: "Final silence", group: "Round",
     steps: [
       server(`hunt(1.2, { [4] = true, [5] = true })`), wait(2.1),

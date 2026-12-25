@@ -379,6 +379,12 @@ function Ghost:Start()
 			end
 		end
 	end)
+	S.State.NoiseHeard:Connect(function(event)
+		local body = self.Shown and self.Bodies[Codec.ListenerId]
+		if body and event.c == Palette.ListenerIndex then
+			body.Rig:Express(if event.k == Config.Noise.Scream then "Scream" elseif event.k == Config.Noise.ListenerStep then event.f else nil)
+		end
+	end)
 	S.State.Snapshot:Connect(function(packed)
 		if S.State.Me.state ~= "Ghost" then
 			return
