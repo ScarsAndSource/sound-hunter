@@ -1,7 +1,7 @@
 --!nonstrict
 --[[
-	What a living player sees: a hairline that your own noise plucks, strings for the living hanging from the top edge,
-	a plate for the thing you carry, and a clock. Path2D has no transparency, so lines fade by darkening towards black.
+	What a living player sees: a chalk line that your own noise shakes, a tally of the living at the top, a ring for the
+	thing you carry, and a clock. Path2D has no transparency, so lines fade by darkening towards the board.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -9,11 +9,13 @@ local Items = require(Shared.Items)
 local Modifiers = require(Shared.Modifiers)
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 
 local S
 local Hud = { Shown = false }
 
-local BLACK = Color3.new()
+local BLACK = Palette.Void
+local TALLY = 14 -- how far below the top edge the tally starts
 local LOUDEST = 130 -- studs at the far end of the trace
 local LIVE = { Drop = true, Hunt = true, Silence = true, Overtime = true }
 local TIMED = { Hunt = true, Silence = true, Overtime = true }
@@ -79,6 +81,21 @@ local function buildProbes()
 	end
 end
 
+-- A patch the eraser has been over, so that writing stays readable when a lit wall runs behind it.
+local function smudge(parent: Instance, name: string, strength: number): Frame
+	local patch = Kit.New("Frame", { Name = name, BackgroundTransparency = 0, BackgroundColor3 = BLACK, ZIndex = 0, Parent = parent })
+	Kit.New("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.22, strength),
+			NumberSequenceKeypoint.new(0.78, strength),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Parent = patch,
+	})
+	return patch
+end
+
 -- ---------------------------------------------------------------- the maths, kept separate so it can be tested
 
 -- How far along half the trace a radius reaches. Square root, so a crouched step is still visible.
@@ -132,10 +149,10 @@ function Hud.FeedText(elim, find, me): string
 	return if by then `{inked(by, me)} struck {victim}` else `{victim} is gone`
 end
 
--- ---------------------------------------------------------------- strings: one per actor
+-- ---------------------------------------------------------------- the tally: one stroke per actor
 
 local function buildString(parent)
-	-- The pivot is twice the string's length and centred on the screen edge, so rotating it swings the string from its top.
+	-- The pivot is twice the stroke's length and centred on its top end, so rotating it swings the stroke from there.
 	local pivot = Kit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Parent = parent })
 	local body = Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.5), Parent = pivot })
 	local shard = Kit.Line({ AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
@@ -191,7 +208,8 @@ function Hud:_syncRoster()
 		end
 		entry.colour = actor.colour
 		entry.mine = actor.id == S.State.Me.id
-		entry.x.Target = (index - (count + 1) / 2) * 13 * self._k
+		entry.x.Target = (index - (count + 1) / 2) * 16 * self._k
+		entry.lean = (Kit.Hash(index * 4.7) - 0.5) * 13 -- nobody makes a tally with a ruler
 		if entry.fresh == nil then
 			entry.x.Value = entry.x.Target
 			entry.fresh = false
@@ -208,7 +226,7 @@ function Hud:_stepStrings(dt)
 	local k = self._k
 	local width = Hud.Canvas().X
 	for _, entry in self._strings do
-		local full = (if entry.mine then 38 else 25) * k
+		local full = (if entry.mine then 36 else 27) * k
 		entry.length.Target = if not entry.id then 0 elseif entry.alive then full else 5 * k
 		local length = math.max(0, entry.length:Step(dt))
 		local x = width / 2 + entry.x:Step(dt)
@@ -217,9 +235,9 @@ function Hud:_stepStrings(dt)
 		if entry.pivot.Visible then
 			local color = Palette.Get(entry.colour)
 			entry.pivot.Size = UDim2.fromOffset(4, length * 2)
-			entry.pivot.Position = UDim2.fromOffset(x, 0)
-			entry.pivot.Rotation = math.clamp(angle, -48, 48)
-			entry.body.Size = UDim2.fromOffset((if entry.mine then 3 else 2) * k, length)
+			entry.pivot.Position = UDim2.fromOffset(x, TALLY * k)
+			entry.pivot.Rotation = math.clamp(angle + entry.lean, -48, 48)
+			entry.body.Size = UDim2.fromOffset((if entry.mine then 5 else 3.5) * k, length)
 			entry.body.BackgroundColor3 = color
 			entry.body.BackgroundTransparency = if entry.alive then 0 else 0.55
 		end
@@ -230,8 +248,8 @@ function Hud:_stepStrings(dt)
 			if t >= 1.1 then
 				entry.falling = nil
 			else
-				entry.shard.Size = UDim2.fromOffset(2 * k, entry.fallLength)
-				entry.shard.Position = UDim2.fromOffset(x + entry.drift * t, 5 * k + entry.fallLength / 2 + 420 * t * t)
+				entry.shard.Size = UDim2.fromOffset(3.5 * k, entry.fallLength)
+				entry.shard.Position = UDim2.fromOffset(x + entry.drift * t, (TALLY + 5) * k + entry.fallLength / 2 + 420 * t * t)
 				entry.shard.Rotation = entry.spin * t
 				entry.shard.BackgroundColor3 = Palette.Get(entry.colour)
 				entry.shard.BackgroundTransparency = math.clamp(t / 1.1, 0, 1) ^ 2
@@ -258,7 +276,7 @@ function Hud:_stepTimer(dt)
 			self._clock = text
 			self.Timer.Text = text
 		end
-		self._size.Target = if late then (if remaining < 10 then 1 else 0.78) else 0.42
+		self._size.Target = if late then (if remaining < 10 then 1.15 else 0.9) else 0.66
 		if late then
 			local every = Config.Silence.HeartbeatEvery
 			local progress = if phase == "Silence" then 1 - math.clamp(remaining / Config.Phase.Silence, 0, 1) else 1
@@ -278,7 +296,7 @@ function Hud:_stepTimer(dt)
 	end
 	self.TimerScale.Scale = math.max(0.2, self._size:Step(dt))
 	-- The feed hangs under the clock, however large the clock has become.
-	self.Feed.Position = UDim2.new(0.5, 0, 0, 44 * k + 50 * k * self._size.Value + 4)
+	self.Feed.Position = UDim2.new(0.5, 0, 0, 56 * k + 50 * k * self._size.Value + 2)
 	if self._feedUntil then
 		local left = self._feedUntil - os.clock()
 		self.Feed.TextTransparency = 1 - math.clamp(left / 0.7, 0, 1)
@@ -432,13 +450,13 @@ local function buildCooldown(parent, name)
 	local holder = Kit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Parent = parent })
 	local glyph = Kit.Glyph(holder, {
 		Name = name,
-		Size = 15,
-		Thickness = 1.5,
+		Size = 23,
+		Thickness = 2,
 		Color = Palette.Ash,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 	})
-	local arc = Kit.Arc(holder, { Thickness = 1.5, Color = Palette.Bone, Radius = 0.5, From = 0, To = 0 })
+	local arc = Kit.Arc(holder, { Thickness = 2.5, Color = Palette.Bone, Radius = 0.5, From = 0, To = 0 })
 	return { holder = holder, glyph = glyph, arc = arc, readyAt = 0, total = 1, pop = Kit.Spring(1, 6, 0.35), drawn = 0 }
 end
 
@@ -459,8 +477,8 @@ function Hud:_stepCooldown(entry, readyAt, dt)
 		entry.drawn = shown
 		entry.arc:Set(0, shown)
 	end
-	entry.glyph:SetColor(Hud.Dim(Palette.Bone, if entry.waiting then 0.24 else 0.62))
-	local size = 28 * self._k * entry.pop:Step(dt)
+	entry.glyph:SetColor(Hud.Dim(Palette.Bone, if entry.waiting then 0.3 else 0.8))
+	local size = 36 * self._k * entry.pop:Step(dt)
 	entry.holder.Size = UDim2.fromOffset(size, size)
 end
 
@@ -495,10 +513,9 @@ end
 
 function Hud:_buildItem(parent)
 	local plate = Kit.New("Frame", { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0.5), Parent = parent })
-	-- Two arcs that never meet: an empty clamp waiting for a plate.
-	self._clampA = Kit.Arc(plate, { Thickness = 1.5, Color = Hud.Dim(Palette.Ash, 0.6), From = 0.06, To = 0.4 })
-	self._clampB = Kit.Arc(plate, { Thickness = 1.5, Color = Hud.Dim(Palette.Ash, 0.6), From = 0.56, To = 0.9 })
-	self._time = Kit.Arc(plate, { Thickness = 3, Color = Palette.Bone, From = 0, To = 0 })
+	-- A ring somebody drew round an empty space, for whatever you find.
+	self._ringed = Kit.Arc(plate, { Thickness = 2, Color = Hud.Dim(Palette.Ash, 0.6), From = 0, To = 1 })
+	self._time = Kit.Arc(plate, { Thickness = 4, Color = Palette.Bone, From = 0, To = 0 })
 	self._itemGlyph = Kit.Glyph(plate, { Size = 34, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	self._grains = {}
 	for index = 1, GRAINS do
@@ -520,8 +537,8 @@ function Hud:_buildItem(parent)
 			fill = Kit.Spring(0, 4, 0.5),
 		}
 	end
-	self.ItemKey = Hud.Label({ FontFace = Kit.MonoBold, TextColor3 = Palette.Ash, TextXAlignment = Enum.TextXAlignment.Center, Parent = parent })
-	self.ItemName = Hud.Label({ FontFace = Kit.Display, TextTransparency = 1, Parent = parent })
+	self.ItemKey = Hud.Label({ TextXAlignment = Enum.TextXAlignment.Center, Parent = parent })
+	self.ItemName = Hud.Label({ TextTransparency = 1, Parent = parent })
 	self.ItemBlurb = Hud.Label({ TextColor3 = Palette.Ash, TextTransparency = 1, Parent = parent })
 	self.Plate = plate
 end
@@ -604,6 +621,7 @@ function Hud:_stepItem(dt)
 	if self._nameUntil then
 		hidden = 1 - math.clamp((self._nameUntil - os.clock()) / 0.6, 0, 1)
 	end
+	self.ItemSmudge.BackgroundTransparency = hidden
 	self.ItemName.TextTransparency = hidden
 	self.ItemBlurb.TextTransparency = hidden
 end
@@ -622,9 +640,8 @@ function Hud:_buildEdge(parent)
 		end
 	end
 	self.Return = Kit.New("Frame", { Name = "Return", AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = parent })
-	self.ReturnWord = Hud.Label({ FontFace = Kit.Display, Text = "RETURN", Size = UDim2.new(0.6, 0, 1, 0), Parent = self.Return })
+	self.ReturnWord = Hud.Label({ Text = "RETURN", Size = UDim2.new(0.6, 0, 1, 0), Parent = self.Return })
 	self.ReturnTime = Hud.Label({
-		FontFace = Kit.MonoBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.fromScale(0.5, 0),
 		Size = UDim2.new(0.5, 0, 1, 0),
@@ -798,11 +815,11 @@ function Hud:_layout()
 	self._k = k
 	local touch = self._device == "Touch"
 
-	self.Timer.Position = UDim2.new(0.5, 0, 0, 42 * k)
+	self.Timer.Position = UDim2.new(0.5, 0, 0, 54 * k)
 	self.Timer.Size = UDim2.fromOffset(300 * k, 50 * k)
 	self.Timer.TextSize = 48 * k
-	self.Feed.Size = UDim2.fromOffset(math.min(560 * k, size.X * 0.6), 20 * k)
-	self.Feed.TextSize = 14 * k
+	self.Feed.Size = UDim2.fromOffset(math.min(560 * k, size.X * 0.6), 24 * k)
+	self.Feed.TextSize = Theme.Type.Small[1] * k
 
 	local half = math.min(330, size.X * 0.23)
 	if touch then
@@ -813,19 +830,22 @@ function Hud:_layout()
 	self._half = half
 	local y = size.Y - bottom - 58 * k
 	self.TraceAt.Position = UDim2.fromOffset(size.X / 2, y)
+	self.TraceSmudge.AnchorPoint = Vector2.new(0.5, 0.5)
+	self.TraceSmudge.Position = UDim2.fromOffset(size.X / 2, y)
+	self.TraceSmudge.Size = UDim2.fromOffset((half + 90 * k) * 2, 62 * k)
 	self.Left.Instance.Size = UDim2.fromOffset(half, 104 * k)
 	self.Right.Instance.Size = UDim2.fromOffset(half, 104 * k)
 	for _, label in { self.ReadLeft, self.ReadRight } do
-		label.TextSize = 14 * k
-		label.Size = UDim2.fromOffset(60 * k, 16 * k)
+		label.TextSize = Theme.Type.Small[1] * k
+		label.Size = UDim2.fromOffset(60 * k, 20 * k)
 	end
 	for _, tick in self.Marks do
-		tick.Size = UDim2.fromOffset(math.max(1, k), 8 * k)
+		tick.Size = UDim2.fromOffset(2 * k, 10 * k)
 	end
 	self.ClapRing.holder.Visible = not touch
 	self.StrikeRing.holder.Visible = not touch
-	self.ClapRing.holder.Position = UDim2.fromOffset(-half - 34 * k, 0)
-	self.StrikeRing.holder.Position = UDim2.fromOffset(half + 34 * k, 0)
+	self.ClapRing.holder.Position = UDim2.fromOffset(-half - 38 * k, 0)
+	self.StrikeRing.holder.Position = UDim2.fromOffset(half + 38 * k, 0)
 
 	self._plateSize = 70 * k
 	local plateX, plateY = size.X - right - 74 * k, size.Y - bottom - 84 * k
@@ -837,24 +857,27 @@ function Hud:_layout()
 	end
 	self.ItemKey.AnchorPoint = Vector2.new(0.5, 0)
 	self.ItemKey.Position = UDim2.fromOffset(plateX, plateY + 42 * k)
-	self.ItemKey.Size = UDim2.fromOffset(40 * k, 18 * k)
-	self.ItemKey.TextSize = 15 * k
+	self.ItemKey.Size = UDim2.fromOffset(40 * k, 24 * k)
+	self.ItemKey.TextSize = Theme.Type.Body[1] * k
 	-- Beside the plate on a desk; above the trace on a phone, where a thumb covers the corner.
 	local align = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Right
 	local anchor = if touch then Vector2.new(0.5, 1) else Vector2.new(1, 1)
 	local at = if touch then Vector2.new(size.X / 2, y - 62 * k) else Vector2.new(plateX + 35 * k, plateY - 50 * k)
 	self.ItemName.AnchorPoint, self.ItemBlurb.AnchorPoint = anchor, anchor
 	self.ItemName.TextXAlignment, self.ItemBlurb.TextXAlignment = align, align
-	self.ItemName.TextSize, self.ItemBlurb.TextSize = 24 * k, 14 * k
-	self.ItemName.Size = UDim2.fromOffset(420 * k, 28 * k)
-	self.ItemBlurb.Size = UDim2.fromOffset(420 * k, 18 * k)
-	self.ItemName.Position = UDim2.fromOffset(at.X, at.Y - 20 * k)
+	self.ItemName.TextSize, self.ItemBlurb.TextSize = 30 * k, Theme.Type.Small[1] * k
+	self.ItemName.Size = UDim2.fromOffset(420 * k, 32 * k)
+	self.ItemBlurb.Size = UDim2.fromOffset(420 * k, 22 * k)
+	self.ItemName.Position = UDim2.fromOffset(at.X, at.Y - 22 * k)
 	self.ItemBlurb.Position = UDim2.fromOffset(at.X, at.Y)
+	self.ItemSmudge.AnchorPoint = anchor
+	self.ItemSmudge.Position = UDim2.fromOffset(at.X + (if touch then 0 else 80 * k), at.Y + 8 * k)
+	self.ItemSmudge.Size = UDim2.fromOffset(500 * k, 70 * k)
 
 	self.Return.Size = UDim2.fromOffset(168 * k, 40 * k)
 	self.Return.Position = UDim2.fromOffset(size.X / 2, y - 108 * k)
-	self.ReturnWord.TextSize = 36 * k
-	self.ReturnTime.TextSize = 32 * k
+	self.ReturnWord.TextSize = 42 * k
+	self.ReturnTime.TextSize = 40 * k
 
 	local across = math.min(size.X, size.Y) * 0.62
 	self.Compass.Size = UDim2.fromOffset(across, across)
@@ -873,7 +896,7 @@ function Hud:Init(services)
 	self._near = Kit.Spring(0, 1.4, 1)
 	self._mark = Kit.Spring(0, 3, 0.6)
 	self._rise = Kit.Spring(0, 1.6, 1)
-	self._size = Kit.Spring(0.42, 3.5, 0.5)
+	self._size = Kit.Spring(0.66, 3.5, 0.5)
 	self._show = Kit.Spring(0, 2, 0.9)
 	self._heart, self._predictIn, self._worn, self._outsideAt = 0, 0, 0, 0
 	self._device = "Keyboard"
@@ -891,14 +914,16 @@ function Hud:Start()
 	for index = 1, STRINGS do
 		self._strings[index] = buildString(self.Top)
 	end
-	self.Timer = Hud.Label({ Name = "Timer", FontFace = Kit.MonoBold, AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Parent = self.Top })
+	self.Timer = Hud.Label({ Name = "Timer", AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Parent = self.Top })
 	self.TimerScale = Instance.new("UIScale")
 	self.TimerScale.Parent = self.Timer
-	self.Feed = Hud.Label({ Name = "Feed", RichText = true, AnchorPoint = Vector2.new(0.5, 0), TextColor3 = Palette.Ash, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, Parent = self.Top })
+	self.Feed = Hud.Label({ Name = "Feed", RichText = true, AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, Parent = self.Top })
 
+	self.TraceSmudge = smudge(self.Low, "TraceSmudge", 0.4)
+	self.ItemSmudge = smudge(self.Low, "ItemSmudge", 0.18)
 	self.TraceAt = Kit.New("Frame", { Name = "TraceAt", Parent = self.Low })
-	self.Left = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 1.5, AnchorPoint = Vector2.new(1, 0.5) })
-	self.Right = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 1.5, AnchorPoint = Vector2.new(0, 0.5) })
+	self.Left = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 2.5, AnchorPoint = Vector2.new(1, 0.5) })
+	self.Right = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 2.5, AnchorPoint = Vector2.new(0, 0.5) })
 	self.Marks = {
 		Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Palette.Ash, Parent = self.TraceAt }),
 		Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Palette.Ash, Parent = self.TraceAt }),
@@ -939,9 +964,9 @@ function Hud:Start()
 		end
 	end)
 	state.SettingsChanged:Connect(function(settings)
-		Kit.ReducedFlash = settings.reducedFlash == true
+		Kit.Reduce(settings)
 	end)
-	Kit.ReducedFlash = state.Settings.reducedFlash == true
+	Kit.Reduce(state.Settings)
 
 	local function device()
 		self._device = S.Input and S.Input.Device or "Keyboard"

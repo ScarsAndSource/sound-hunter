@@ -1,5 +1,5 @@
 --!nonstrict
--- The waiting room: everybody stands in the dark around a vibrating plate, and the sand on it draws their names.
+-- The waiting room is detention: everybody stands round a vibrating plate, and the chalk dust on it draws their names.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Palette = require(Shared.Palette)
@@ -85,8 +85,9 @@ function Lobby:_build()
 	folder.Name = "Lobby"
 	set = Chamber.Build(CENTRE)
 	set.Folder.Parent = folder
+	set.Lamp.Shadows = Quality.Level == 3
 	for index = 1, 16 do
-		marks[index] = neon(Vector3.new(0.07, 0.03, 0.42), Palette.Bone, folder)
+		marks[index] = neon(Vector3.new(0.1, 0.03, 0.4), Palette.Bone, folder)
 	end
 	self:_pour()
 end
@@ -185,6 +186,9 @@ function Lobby:Start()
 		end
 	end)
 	Quality.Changed:Connect(function()
+		if set then
+			set.Lamp.Shadows = Quality.Level == 3
+		end
 		if folder and grainCount() ~= #grains then
 			self:_pour()
 		end
@@ -270,7 +274,7 @@ function Lobby:_people(dt)
 		local root = CFrame.new(CENTRE + at + Vector3.new(0, Config.Body.RootHeight + breath, 0)) * CFrame.Angles(0, slot.yaw + sway, sway * 0.12)
 		slot.rig:Pose(root, Config.Stance.Still, 0, dt)
 		slot.glow = math.max(slot.glow - dt * 0.8, 0)
-		local base = if slot.id == S.State.Me.id then 0.62 elseif slot.id == self.Figure then 0.5 else 0.3
+		local base = if slot.id == S.State.Me.id then 1 elseif slot.id == self.Figure then 0.95 else 0.82
 		slot.rig:SetGlow(math.min(1, base + slot.glow))
 	end
 
@@ -314,7 +318,7 @@ function Lobby:Step(dt)
 		local reach = math.min(#grains, math.floor(tint / 1.1 * #grains))
 		while tintAt < reach do
 			tintAt += 1
-			grains[order[tintAt]].Color = Palette.Bone:Lerp(tintColor, rng:NextNumber(0.25, 1))
+			grains[order[tintAt]].Color = Palette.Bone:Lerp(tintColor, rng:NextNumber(0.4, 1)):Lerp(Color3.new(), rng:NextNumber(0.1, 0.35))
 		end
 	end
 
@@ -331,7 +335,7 @@ function Lobby:Step(dt)
 	flash = math.max(flash - dt * 1.6, 0)
 	local soft = if S.State.Settings.reducedFlash then 0.3 else 1
 	set.Glow.Color = tintColor:Lerp(Palette.Bone, 0.45):Lerp(flashColor, flash)
-	set.Glow.Brightness = 0.8 + sand.Energy * 0.25 + flash * 2.2 * soft
+	set.Glow.Brightness = 0.3 + sand.Energy * 0.15 + flash * 1.4 * soft
 	set.Glow.Range = 16 + flash * 22 * soft
 	self:_people(dt)
 end

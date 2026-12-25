@@ -87,8 +87,11 @@ local function person()
 		{ cf = C(0, 1.08, 0) * A(0, 0, math.pi / 4), size = V(0.17, 0.17, 0.46), glow = true, mark = true },
 	}
 	pieces[3] = {
-		strip(V(-0.235, 0.1, -0.04), V(-0.235, 1.0, -0.04), 0.045),
-		strip(V(0.235, 0.1, -0.04), V(0.235, 1.0, -0.04), 0.045),
+		-- All the way round the back of the head, because that is the side its owner looks at.
+		strip(V(-0.235, 0.1, 0.22), V(-0.235, 1.0, 0.22), 0.045),
+		strip(V(0.235, 0.1, 0.22), V(0.235, 1.0, 0.22), 0.045),
+		strip(V(-0.25, 1.0, 0.22), V(0.25, 1.0, 0.22), 0.045),
+		strip(V(-0.25, 0.1, 0.22), V(0.25, 0.1, 0.22), 0.04),
 	}
 	for _, side in { -1, 1 } do
 		local shoulder = #joints + 1

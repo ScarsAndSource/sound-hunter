@@ -3139,36 +3139,43 @@ return Net
 				<Properties>
 					<string name="Name">Palette</string>
 					<ProtectedString name="Source"><![CDATA[--!nonstrict
--- World and interface colour. Cool hues belong to players, red to the Listener, amber to hazards. Never mix them.
+-- World and interface colour: sticks of chalk on a blackboard. Chalk hues belong to players, red pen to the Listener,
+-- orange chalk to hazards. Never mix them. See docs/art-direction.md.
 local Palette = {}
 
 local rgb = Color3.fromRGB
 
-Palette.Void = rgb(0, 0, 0)
-Palette.Ink = rgb(6, 7, 8)
-Palette.Bone = rgb(237, 230, 214)
-Palette.Ash = rgb(128, 131, 126)
-Palette.Soot = rgb(38, 40, 40)
-Palette.Signal = rgb(61, 245, 255)
-Palette.Listener = rgb(255, 38, 56)
-Palette.Hazard = rgb(255, 176, 0)
-Palette.Neutral = rgb(196, 206, 204)
+Palette.Void = rgb(17, 19, 18) -- black as it looks after grading: the board with nothing on it
+Palette.Board = rgb(25, 34, 30)
+Palette.Ink = rgb(30, 33, 40)
+Palette.Bone = rgb(238, 234, 222)
+Palette.Ash = rgb(150, 160, 152)
+Palette.Soot = rgb(58, 70, 63)
+Palette.Signal = Palette.Bone
+Palette.Listener = rgb(233, 52, 43)
+Palette.Hazard = rgb(243, 178, 72)
+Palette.Gilt = rgb(232, 208, 138)
+Palette.Neutral = rgb(206, 208, 198)
+Palette.Paper = rgb(233, 224, 200)
+Palette.PaperRule = rgb(178, 190, 190)
+Palette.PaperAsh = rgb(104, 102, 98)
+Palette.Wood = rgb(112, 80, 52)
 
 -- Colour indexes sent over the network: 0 neutral, 1-12 players, 13 Listener, 14 hazard.
 -- `mode` is the Chladni figure (n, m) that identifies the colour without relying on hue.
 Palette.Players = {
-	{ name = "Cyan", color = rgb(61, 245, 255), mode = { 2, 5 } },
-	{ name = "Mint", color = rgb(88, 255, 178), mode = { 1, 3 } },
-	{ name = "Violet", color = rgb(158, 110, 255), mode = { 2, 3 } },
-	{ name = "Azure", color = rgb(52, 138, 255), mode = { 1, 4 } },
-	{ name = "Orchid", color = rgb(255, 120, 240), mode = { 1, 2 } },
-	{ name = "Frost", color = rgb(222, 244, 255), mode = { 3, 4 } },
-	{ name = "Lime", color = rgb(186, 255, 74), mode = { 1, 5 } },
-	{ name = "Indigo", color = rgb(92, 84, 255), mode = { 3, 5 } },
-	{ name = "Lagoon", color = rgb(0, 196, 178), mode = { 2, 4 } },
-	{ name = "Iris", color = rgb(196, 168, 255), mode = { 4, 5 } },
-	{ name = "Fern", color = rgb(58, 224, 92), mode = { 1, 6 } },
-	{ name = "Glacier", color = rgb(140, 206, 255), mode = { 3, 6 } },
+	{ name = "Cyan", color = rgb(118, 212, 222), mode = { 2, 5 } },
+	{ name = "Mint", color = rgb(142, 226, 176), mode = { 1, 3 } },
+	{ name = "Violet", color = rgb(170, 140, 232), mode = { 2, 3 } },
+	{ name = "Azure", color = rgb(98, 152, 230), mode = { 1, 4 } },
+	{ name = "Orchid", color = rgb(238, 150, 210), mode = { 1, 2 } },
+	{ name = "Frost", color = rgb(228, 238, 240), mode = { 3, 4 } },
+	{ name = "Lime", color = rgb(204, 228, 112), mode = { 1, 5 } },
+	{ name = "Indigo", color = rgb(124, 116, 226), mode = { 3, 5 } },
+	{ name = "Lagoon", color = rgb(62, 176, 160), mode = { 2, 4 } },
+	{ name = "Iris", color = rgb(206, 186, 242), mode = { 4, 5 } },
+	{ name = "Fern", color = rgb(112, 196, 112), mode = { 1, 6 } },
+	{ name = "Glacier", color = rgb(160, 204, 238), mode = { 3, 6 } },
 }
 Palette.ListenerIndex = 13
 Palette.HazardIndex = 14
@@ -9009,8 +9016,8 @@ local MapKit = require(Shared.MapKit)
 local Blueprint = {}
 Blueprint.__index = Blueprint
 
-local INK = Color3.fromRGB(84, 92, 94)
-local AMBER = Color3.fromRGB(140, 96, 8)
+local INK = Color3.fromRGB(92, 98, 90)
+local AMBER = Color3.fromRGB(150, 108, 40)
 local THICK = 0.09
 local SHORTEST = 2.6 -- small clutter reads as noise from above
 local PER_FRAME = 70
@@ -9149,18 +9156,30 @@ return Bottle
 						<Properties>
 							<string name="Name">Chamber</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- The lobby set: an anechoic chamber, all black foam, with one steel plate on a driver in the middle.
--- Everything is built around the origin and moved to `centre` as it is placed.
+-- The lobby set: the detention room. Desks pushed back, chairs up, lines on the board, one lamp over a steel plate that
+-- somebody left on its driver. Everything is built around the origin and moved to `centre` as it is placed.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Palette = require(Shared.Palette)
+
 local Chamber = {}
 
 Chamber.PlateHalf = 4.6
-Chamber.PlateTop = 3.35 -- height of the plate's surface above the chamber floor
-Chamber.WallRadius = 37
+Chamber.PlateTop = 3.35 -- height of the plate's surface above the floor
 
-local FOAM = Color3.fromRGB(23, 25, 27)
-local FOAM_FLOOR = Color3.fromRGB(15, 16, 18)
-local STEEL = Color3.fromRGB(70, 74, 78)
-local BLACK_STEEL = Color3.fromRGB(26, 27, 29)
+local BACK, SIDE, FRONT = -19, 27, 17 -- how far the walls are. The camera looks in from the open side, +Z
+local HEIGHT = 17
+local PIXELS = 40 -- of the board's surface, per stud
+local LINE = "I must not make a sound."
+
+local rgb = Color3.fromRGB
+local BOARDS = rgb(104, 76, 52)
+local PAINT = rgb(74, 98, 86) -- the gloss green every school bought in the same year
+local PLASTER = rgb(168, 160, 138)
+local OAK = rgb(128, 92, 58)
+local STEEL = rgb(92, 96, 98)
+local IRON = rgb(40, 42, 44)
+local SLATE = rgb(36, 50, 44)
+local GLASS = rgb(74, 92, 110)
 
 local function part(class: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance)
 	local instance = Instance.new(class)
@@ -9183,132 +9202,188 @@ local function rod(from: Vector3, to: Vector3, thickness: number, color: Color3,
 	return part("Part", Vector3.new(thickness, thickness, length), CFrame.lookAt((a + b) / 2, b), color, Enum.Material.Metal, parent)
 end
 
--- Foam is laid in tiles of one wedge each. Neighbours are turned a quarter, as in a real chamber, so that light
--- arriving from any side catches half of them.
-local function wall(centre: Vector3, parent: Instance, rng: Random)
-	local columns, rows = 26, 5
-	local span = math.rad(236) -- the camera never looks at the gap behind it
-	local width = Chamber.WallRadius * span / columns
-	local height = 5.4
-	for column = 1, columns do
-		local angle = math.pi + (column - 0.5) / columns * span - span / 2
-		local out = Vector3.new(math.sin(angle), 0, math.cos(angle))
-		for row = 1, rows do
-			local depth = 4.2 + rng:NextNumber(-0.5, 0.9)
-			local at = centre + out * (Chamber.WallRadius + depth / 2 - 4) + Vector3.new(0, (row - 0.5) * height - 1.5, 0)
-			local face = CFrame.lookAt(at, at - out)
-			local turned = (column + row) % 2 == 0
-			-- The slope faces up and into the room; laid on its side it faces along the wall instead.
-			local frame = if turned then face * CFrame.Angles(0, 0, math.pi / 2) else face
-			local size = if turned then Vector3.new(height * 0.97, width * 0.97, depth) else Vector3.new(width * 0.97, height * 0.97, depth)
-			part("WedgePart", size, frame, FOAM, Enum.Material.Fabric, parent)
+local function shell(centre: Vector3, parent: Instance, rng: Random)
+	local depth, middle = FRONT - BACK, (FRONT + BACK) / 2
+	local plank = 2.7
+	for index = 0, SIDE * 2 / plank - 1 do
+		local shade = rng:NextNumber(0.72, 1)
+		part(
+			"Part",
+			Vector3.new(plank - 0.06, 0.2, depth + 8),
+			CFrame.new(centre + Vector3.new(-SIDE + (index + 0.5) * plank, -0.12, middle + 4)),
+			Color3.new(BOARDS.R * shade, BOARDS.G * shade, BOARDS.B * shade),
+			Enum.Material.Wood,
+			parent
+		)
+	end
+	-- Gloss paint to the height of a hand, plaster above it.
+	for _, band in { { 0, 4.4, PAINT, 0 }, { 4.4, 4.7, OAK, 0.14 }, { 4.7, HEIGHT, PLASTER, 0 } } do
+		local tall, y, proud = band[2] - band[1], (band[1] + band[2]) / 2, band[4]
+		part("Part", Vector3.new(SIDE * 2, tall, 0.4 + proud), CFrame.new(centre + Vector3.new(0, y, BACK - 0.2)), band[3], Enum.Material.Plaster, parent)
+		for _, side in { -1, 1 } do
+			part("Part", Vector3.new(0.4 + proud, tall, depth), CFrame.new(centre + Vector3.new(side * (SIDE + 0.2), y, middle)), band[3], Enum.Material.Plaster, parent)
 		end
 	end
-end
-
-local function floor(centre: Vector3, parent: Instance, rng: Random)
-	local tile = 7.4
-	for gridX = -4, 4 do
-		for gridZ = -5, 3 do
-			local x, z = gridX * tile, gridZ * tile
-			if math.sqrt(x * x + z * z) < Chamber.WallRadius - 1 then
-				local height = 2 + rng:NextNumber(0, 0.7)
-				local turn = (gridX + gridZ) % 2 * math.pi / 2 + (if rng:NextNumber() < 0.5 then math.pi else 0)
-				part(
-					"WedgePart",
-					Vector3.new(tile * 0.97, height, tile * 0.97),
-					CFrame.new(centre + Vector3.new(x, height / 2 - 3.2, z)) * CFrame.Angles(0, turn, 0),
-					FOAM_FLOOR,
-					Enum.Material.Fabric,
-					parent
-				)
-			end
-		end
-	end
-end
-
--- A tensioned wire net is what people stand on in these rooms; the foam continues underneath it.
-local function net(centre: Vector3, parent: Instance)
-	local reach, step = 13, 2.6
-	for index = -5, 5 do
-		local offset = index * step
-		local half = math.sqrt(math.max(reach * reach * 1.25 - offset * offset, 1))
-		rod(Vector3.new(offset, -0.04, -half), Vector3.new(offset, -0.04, half), 0.05, BLACK_STEEL, centre, parent)
-		rod(Vector3.new(-half, -0.04, offset), Vector3.new(half, -0.04, offset), 0.05, BLACK_STEEL, centre, parent)
-	end
-end
-
-local function microphone(foot: Vector3, height: number, centre: Vector3, parent: Instance)
-	local head = Vector3.new(foot.X * 0.62, height, foot.Z * 0.62)
-	local top = Vector3.new(foot.X, height + 0.8, foot.Z)
-	rod(foot, top, 0.12, BLACK_STEEL, centre, parent)
-	rod(top + (top - head).Unit * 1.4, head, 0.09, BLACK_STEEL, centre, parent)
+	-- Tall windows on the left, with nothing outside them.
 	for index = 0, 2 do
-		local angle = index / 3 * 2 * math.pi
-		rod(foot + Vector3.new(0, 0.7, 0), foot + Vector3.new(math.cos(angle) * 1.2, 0, math.sin(angle) * 1.2), 0.08, BLACK_STEEL, centre, parent)
+		local z = -12 + index * 10
+		local at = centre + Vector3.new(-SIDE + 0.05, 10.4, z)
+		part("Part", Vector3.new(0.2, 9, 6), CFrame.new(at), GLASS, Enum.Material.SmoothPlastic, parent)
+		for _, bar in { { 0, 4.5, 0.3, 6.6 }, { 0, -4.5, 0.4, 6.6 }, { 0, 1.2, 0.2, 6 } } do
+			part("Part", Vector3.new(0.4, bar[3], bar[4]), CFrame.new(at + Vector3.new(0.1, bar[2], 0)), PLASTER, Enum.Material.Wood, parent)
+		end
+		for _, along in { -3.1, 0, 3.1 } do
+			part("Part", Vector3.new(0.4, 9, if along == 0 then 0.18 else 0.4), CFrame.new(at + Vector3.new(0.1, 0, along)), PLASTER, Enum.Material.Wood, parent)
+		end
 	end
-	local capsule = part("Part", Vector3.new(0.34, 0.34, 0.6), CFrame.lookAt(centre + head, centre + Vector3.new(0, Chamber.PlateTop, 0)), STEEL, Enum.Material.Metal, parent)
-	capsule.Name = "Capsule"
 end
 
--- Returns { Folder, Plate (BasePart), PlateRest (CFrame), Glow, Rim (PointLight) }.
+-- The board, and three columns of the same line. Whoever wrote it did not get to the end.
+local function blackboard(centre: Vector3, parent: Instance, rng: Random)
+	local size = Vector3.new(31, 9, 0.3)
+	local at = centre + Vector3.new(1, 9.2, BACK + 0.35)
+	local board = part("Part", size, CFrame.new(at), SLATE, Enum.Material.Slate, parent)
+	board.Name = "Blackboard"
+	for _, edge in { { 0, 4.7, 32, 0.45 }, { 0, -4.7, 32, 0.45 }, { -15.7, 0, 0.45, 9.6 }, { 15.7, 0, 0.45, 9.6 } } do
+		part("Part", Vector3.new(edge[3], edge[4], 0.6), CFrame.new(at + Vector3.new(edge[1], edge[2], 0.1)), OAK, Enum.Material.Wood, parent)
+	end
+	part("Part", Vector3.new(30, 0.16, 0.9), CFrame.new(at + Vector3.new(0, -4.85, 0.6)), OAK, Enum.Material.Wood, parent)
+	for index, colour in { 6, 5, 7, 3 } do
+		part("Part", Vector3.new(0.9, 0.2, 0.2), CFrame.new(at + Vector3.new(2 + index * 1.7, -4.68, 0.7)), Palette.Get(colour), Enum.Material.SmoothPlastic, parent)
+	end
+	part("Part", Vector3.new(1.5, 0.45, 0.6), CFrame.new(at + Vector3.new(-3, -4.55, 0.7)), rgb(70, 62, 56), Enum.Material.Fabric, parent)
+
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "Lines"
+	gui.Face = Enum.NormalId.Back
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = PIXELS
+	gui.LightInfluence = 1 -- it is chalk on a wall: with the lamp out there is nothing to read
+	gui.Adornee = board
+	local rows, columns = 7, 3
+	for index = 0, rows * columns - 1 do
+		local column, row = index // rows, index % rows
+		local last = index == rows * columns - 2
+		if index == rows * columns - 1 then
+			break
+		end
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.BorderSizePixel = 0
+		label.FontFace = Font.new("rbxasset://fonts/families/PatrickHand.json")
+		label.Text = if last then LINE:sub(1, 19) else LINE
+		label.TextSize = 50 + math.floor(rng:NextNumber(-3, 3))
+		label.TextColor3 = Palette.Bone
+		label.TextTransparency = 0.28 + rng:NextNumber(0, 0.25) + column * 0.08
+		label.TextXAlignment = Enum.TextXAlignment.Left
+		-- Each row starts a little further in than the one above, as they do.
+		label.Position = UDim2.fromOffset(46 + column * 410 + row * 3 + rng:NextInteger(-5, 5), 10 + row * 48 + rng:NextInteger(-3, 3))
+		label.Size = UDim2.fromOffset(400, 52)
+		label.Rotation = rng:NextNumber(-0.8, 0.8)
+		label.Parent = gui
+	end
+	gui.Parent = board
+end
+
+local function clock(centre: Vector3, parent: Instance)
+	local at = centre + Vector3.new(1, 15.4, BACK + 0.2)
+	local turned = CFrame.Angles(0, math.pi / 2, 0) -- cylinders lie along X
+	for _, ring in { { 0.3, 2.3, IRON }, { 0.4, 2, rgb(214, 206, 184) } } do
+		local face = part("Part", Vector3.new(ring[1], ring[2], ring[2]), CFrame.new(at) * turned, ring[3], Enum.Material.SmoothPlastic, parent)
+		face.Shape = Enum.PartType.Cylinder
+	end
+	-- Ten past four. It has been ten past four for some time.
+	for _, hand in { { math.rad(-60), 0.8, 0.09 }, { math.rad(-125), 0.5, 0.13 } } do
+		part("Part", Vector3.new(hand[3], hand[2], 0.06), CFrame.new(at + Vector3.new(0, 0, 0.24)) * CFrame.Angles(0, 0, hand[1]) * CFrame.new(0, hand[2] / 2, 0), IRON, Enum.Material.SmoothPlastic, parent)
+	end
+end
+
+local function chair(frame: CFrame, parent: Instance)
+	part("Part", Vector3.new(1.5, 0.14, 1.4), frame * CFrame.new(0, 1.6, 0), OAK, Enum.Material.Wood, parent)
+	part("Part", Vector3.new(1.5, 0.8, 0.12), frame * CFrame.new(0, 2.9, 0.66), OAK, Enum.Material.Wood, parent)
+	for _, x in { -0.65, 0.65 } do
+		part("Part", Vector3.new(0.1, 1.6, 0.1), frame * CFrame.new(x, 0.8, -0.6), STEEL, Enum.Material.Metal, parent)
+		part("Part", Vector3.new(0.1, 3.2, 0.1), frame * CFrame.new(x, 1.6, 0.62), STEEL, Enum.Material.Metal, parent)
+	end
+end
+
+local function desk(frame: CFrame, up: boolean, parent: Instance)
+	part("Part", Vector3.new(3.4, 0.18, 2.1), frame * CFrame.new(0, 2.6, 0), OAK, Enum.Material.Wood, parent)
+	part("Part", Vector3.new(3, 0.5, 1.8), frame * CFrame.new(0, 2.25, 0), IRON, Enum.Material.Metal, parent)
+	for _, x in { -1.5, 1.5 } do
+		for _, z in { -0.85, 0.85 } do
+			part("Part", Vector3.new(0.12, 2.5, 0.12), frame * CFrame.new(x, 1.25, z), STEEL, Enum.Material.Metal, parent)
+		end
+	end
+	if up then
+		-- Upside down on the desk, so the floor can be swept. Nobody has swept it.
+		chair(frame * CFrame.new(0, 4.35, 0) * CFrame.Angles(math.pi, 0, 0), parent)
+	else
+		chair(frame * CFrame.new(0.2, 0, 1.7), parent)
+	end
+end
+
+local DESKS = {
+	{ 18, -13, true }, { 23.5, -12, true }, { 17.5, -7, true }, { 23, -6, false }, { 19.5, 0, true }, { 24, 3, true },
+	{ -17.5, -13, true }, { -23, -12, false }, { -18, -6.5, true }, { -23.5, -4, true },
+}
+
+-- Returns { Folder, Plate (BasePart), PlateRest (CFrame), Glow (PointLight), Lamp (SpotLight) }.
 function Chamber.Build(centre: Vector3)
 	local rng = Random.new(7)
 	local folder = Instance.new("Folder")
 	folder.Name = "Chamber"
-	wall(centre, folder, rng)
-	floor(centre, folder, rng)
-	net(centre, folder)
+	shell(centre, folder, rng)
+	blackboard(centre, folder, rng)
+	clock(centre, folder)
+	for _, spot in DESKS do
+		desk(CFrame.new(centre + Vector3.new(spot[1], 0, spot[2])) * CFrame.Angles(0, rng:NextNumber(-0.24, 0.24), 0), spot[3], folder)
+	end
 
 	local half, top = Chamber.PlateHalf, Chamber.PlateTop
 	local rest = CFrame.new(centre + Vector3.new(0, top - 0.08, 0))
-	local plate = part("Part", Vector3.new(half * 2 + 0.3, 0.16, half * 2 + 0.3), rest, BLACK_STEEL, Enum.Material.Metal, folder)
+	local plate = part("Part", Vector3.new(half * 2 + 0.3, 0.16, half * 2 + 0.3), rest, rgb(30, 34, 34), Enum.Material.Metal, folder)
 	plate.Name = "Plate"
-	plate.Reflectance = 0.04
+	plate.CastShadow = true
 
 	-- The driver: a stem, a cone and a heavy magnet, bolted to three splayed legs.
-	local upright = CFrame.Angles(0, 0, math.pi / 2) -- cylinders lie along X
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
 	local function drum(y: number, height: number, diameter: number, color: Color3)
 		local drumPart = part("Part", Vector3.new(height, diameter, diameter), CFrame.new(centre + Vector3.new(0, y, 0)) * upright, color, Enum.Material.Metal, folder)
 		drumPart.Shape = Enum.PartType.Cylinder
 	end
 	drum(top - 0.75, 1.2, 0.35, STEEL)
-	drum(top - 1.45, 0.3, 2.3, BLACK_STEEL)
+	drum(top - 1.45, 0.3, 2.3, IRON)
 	drum(top - 1.9, 0.6, 1.5, STEEL)
 	for index = 0, 2 do
 		local angle = index / 3 * 2 * math.pi + 0.4
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
-		rod(out * 0.5 + Vector3.new(0, top - 1.9, 0), out * 2.7, 0.16, BLACK_STEEL, centre, folder)
+		rod(out * 0.5 + Vector3.new(0, top - 1.9, 0), out * 2.7, 0.16, IRON, centre, folder)
 	end
-	-- Cables run off into the dark.
-	for _, run in { { 0.9, 3.6, 12, 1.4 }, { 2.7, 3, 11, -1.2 }, { 4.4, 4, 13, 0.8 } } do
-		local last = Vector3.new(math.cos(run[1]) * 0.6, 0.06, math.sin(run[1]) * 0.6)
-		for step = 1, 6 do
-			local along = run[2] + (run[3] - run[2]) * (step - 1) / 5
-			local bend = run[1] + math.sin(step * 1.1) * 0.12 * run[4]
-			local nextPoint = Vector3.new(math.cos(bend) * along, 0.06, math.sin(bend) * along)
-			rod(last, nextPoint, 0.1, BLACK_STEEL, centre, folder)
-			last = nextPoint
-		end
-	end
-	microphone(Vector3.new(-8.5, 0, -12), 8.6, centre, folder)
-	microphone(Vector3.new(13.5, 0, -7), 7.2, centre, folder)
 
-	local function light(y: number, z: number, range: number, brightness: number, color: Color3): PointLight
-		local anchor = part("Part", Vector3.new(0.2, 0.2, 0.2), CFrame.new(centre + Vector3.new(0, y, z)), Color3.new(), Enum.Material.SmoothPlastic, folder)
+	-- One lamp, hung where the whole class can see the experiment.
+	local hang = 14.6
+	rod(Vector3.new(0, hang, 0), Vector3.new(0, HEIGHT + 4, 0), 0.08, IRON, centre, folder)
+	drum(hang + 0.35, 0.5, 1.1, IRON)
+	drum(hang, 0.3, 3.4, IRON)
+	drum(hang - 0.22, 0.16, 1.1, rgb(255, 232, 186))
+
+	local function light(class: string, frame: CFrame, props): Light
+		local anchor = part("Part", Vector3.new(0.2, 0.2, 0.2), frame + centre, Color3.new(), Enum.Material.SmoothPlastic, folder)
 		anchor.Transparency = 1
-		local lamp = Instance.new("PointLight")
-		lamp.Range = range
-		lamp.Brightness = brightness
-		lamp.Color = color
+		local lamp = Instance.new(class)
 		lamp.Shadows = false
+		for key, value in props do
+			lamp[key] = value
+		end
 		lamp.Parent = anchor
 		return lamp
 	end
-	local glow = light(top + 2.2, 0, 16, 0.9, Color3.fromRGB(237, 230, 214))
-	-- High and behind: it only touches the upper edge of each foam wedge.
-	local rim = light(19, -20, 44, 0.32, Color3.fromRGB(150, 176, 190))
-	return { Folder = folder, Plate = plate, PlateRest = rest, Glow = glow, Rim = rim }
+	local lamp = light("SpotLight", CFrame.lookAt(Vector3.new(0, hang - 0.5, 0), Vector3.zero, Vector3.xAxis), { Range = 40, Angle = 124, Brightness = 3.4, Color = rgb(255, 222, 170) })
+	light("SpotLight", CFrame.lookAt(Vector3.new(1, 16, BACK + 9), Vector3.new(1, 8.4, BACK)), { Range = 26, Angle = 130, Brightness = 1.3, Color = rgb(255, 228, 188) })
+	light("SpotLight", CFrame.lookAt(Vector3.new(-SIDE + 1, 13, 0), Vector3.new(4, 0, -2)), { Range = 52, Angle = 80, Brightness = 1.6, Color = rgb(142, 172, 208) })
+	local glow = light("PointLight", CFrame.new(0, top + 2.2, 0), { Range = 14, Brightness = 0.4, Color = Palette.Bone })
+	return { Folder = folder, Plate = plate, PlateRest = rest, Glow = glow, Lamp = lamp }
 end
 
 return Chamber
@@ -9449,7 +9524,7 @@ function Crumble.Burst(parts: { BasePart }, color: Color3, floorY: number, count
 			grain.CanTouch = false
 			grain.CastShadow = false
 			grain.Material = Enum.Material.Neon
-			grain.Color = color:Lerp(Color3.new(), rng:NextNumber(0, 0.55))
+			grain.Color = color:Lerp(Color3.new(), rng:NextNumber(0.12, 0.6))
 			grain.Size = GRAIN * rng:NextNumber(0.6, 1.3)
 			grain.CFrame = CFrame.new(at)
 			grain.Parent = folder
@@ -11014,7 +11089,7 @@ return Character
 						<Properties>
 							<string name="Name">Echo</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- Sound made visible. A noise is a ring of light, and every edge it washes over glows for a second and goes out.
+-- Sound made visible. A noise is a chalk ring, and every edge it washes over is drawn for a second and wiped off.
 -- Everything is pooled: after start-up nothing here creates or destroys an instance until the quality tier changes.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -11039,6 +11114,8 @@ local PARK = Ring.Park
 local AMBER = 14
 local BUCKETS = 160 -- one per stud travelled; the longest radius is 95
 local SCORE_BINS = 64
+local CHALK = 0.42 -- how bright a ring is next to the old numbers below; chalk reflects, it does not glow
+local THIN = 0.72
 
 --[[
 	The figure each noise draws. rings = { delay, speed, width, brightness, wobble, mode }. Modes:
@@ -11053,7 +11130,7 @@ local FIGURES = {
 	[KIND.Elim] = { rings = { { 0, 1, 0.8, 4, 0.01 }, { 0.12, 0.7, 0.3, 2, 0.03 }, { 0, 0.5, 0.35, 3, 0.02, "collapse" } }, reveal = 0.95, share = 0.7, light = 1.7, fade = 1.5 },
 	[KIND.Flare] = { rings = { { 0, 1.3, 1, 4, 0.004 }, { 0.14, 1.3, 0.5, 2.4, 0.008 }, { 0.28, 1.3, 0.25, 1.4, 0.012 } }, reveal = 0, share = 0, light = 2, fade = 1.5 },
 	[KIND.ListenerStep] = { rings = { { 0, 0.85, 0.75, 2.2, 0.015 }, { 0.16, 0.85, 0.22, 1, 0.03, trail = true } }, reveal = 0.8, share = 0.45, light = 1.1, fade = 1 },
-	[KIND.Scream] = { rings = { { 0, 1.05, 1.1, 4.2, 0.09, "jag" }, { 0.1, 0.95, 0.5, 2.4, 0.13, "jag" }, { 0.2, 0.85, 0.2, 1.4, 0.03 } }, reveal = 1, share = 0.85, light = 2, fade = 1.6 },
+	[KIND.Scream] = { rings = { { 0, 1.05, 0.44, 4.2, 0.09, "jag" }, { 0.1, 0.95, 0.26, 2.4, 0.13, "jag" }, { 0.2, 0.85, 0.2, 1.4, 0.03 } }, reveal = 1, share = 0.85, light = 2, fade = 1.6 },
 	[KIND.Hazard] = { rings = { { 0, 1, 0.45, 2.6, 0.02 }, { 0.09, 0.95, 0.2, 1.4, 0.04 }, { 0.18, 0.9, 0.1, 0.9, 0.06, trail = true } }, reveal = 0.85, share = 0.5, light = 1.1, fade = 1.2, colour = AMBER },
 	[KIND.Hum] = { rings = { { 0, 0.14, 0.14, 1, 0.01, "breathe" } }, reveal = 0.22, share = 0.05, light = 0.3, fade = 1.4 },
 	[KIND.Heartbeat] = { rings = { { 0, 0.75, 0.36, 2, 0.004 }, { 0.24, 0.75, 0.2, 1.2, 0.004 } }, reveal = 0.45, share = 0.2, light = 0.5, fade = 0.7 },
@@ -11088,12 +11165,15 @@ local reducedFlash = false
 -- Edges of the current map, laid out as parallel arrays so that waves touch no tables of tables.
 local segmentCount = 0
 local segMid, segFrame, segLength, segHazard = {}, {}, {}, {}
+local segTwin = {} -- where the second, lighter pass of the stroke lies
 local grid = {}
 local slotOf = {} -- [segment] = slot, or 0
 
 -- Slots: one neon part each.
 local parts = {}
+local twins = {} -- [slot] = the second pass, for as many slots as the machine can afford
 local slotSegment, slotBorn, slotHold, slotFade, slotFirst, slotLevel, slotClass, slotRamp = {}, {}, {}, {}, {}, {}, {}, {}
+local slotFine = {} -- 0.3 to 1: strokes close to the eye are drawn finer, or they turn into planks
 local free, freeCount = {}, 0
 local active, activeCount = {}, 0
 local parkParts, parkFrames, parkCount = {}, {}, 0
@@ -11104,9 +11184,9 @@ local lights = {}
 local waves, idleWaves = {}, {}
 local pending = {} -- rings waiting for their delay
 
--- Glow class by ramp level: thick and whole at the wavefront, then thin, then cracked short.
-local THICK = { 0.3, 0.2, 0.13, 0.085, 0.05 }
-local REACH = { 1, 1, 1, 0.97, 0.82 }
+-- Stroke class by ramp level: pressed hard at the wavefront, then thin, then half wiped.
+local THICK = { 0.17, 0.13, 0.1, 0.07, 0.045 }
+local REACH = { 1, 1, 1, 0.95, 0.76 }
 local CLASS = table.create(LAST)
 for level = 1, LAST do
 	CLASS[level] = if level <= 2 then 1 elseif level <= 5 then 2 elseif level <= 9 then 3 elseif level <= 14 then 4 else 5
@@ -11155,6 +11235,31 @@ local function release(at: number)
 	parkCount += 1
 	parkParts[parkCount] = parts[slot]
 	parkFrames[parkCount] = PARK
+	if twins[slot] then
+		parkCount += 1
+		parkParts[parkCount] = twins[slot]
+		parkFrames[parkCount] = PARK
+	end
+end
+
+-- Colour and thickness of a slot at one moment of its life.
+local function shade(slot: number, level: number)
+	local color = slotRamp[slot][level]
+	local part, twin = parts[slot], twins[slot]
+	part.Color = color
+	if twin then
+		twin.Color = color:Lerp(Color3.new(), 0.5)
+	end
+	local class = CLASS[level]
+	if class ~= slotClass[slot] then
+		slotClass[slot] = class
+		local length = segLength[slotSegment[slot]] * REACH[class]
+		local thick = THICK[class] * slotFine[slot]
+		part.Size = Vector3.new(thick, thick, length)
+		if twin then
+			twin.Size = Vector3.new(thick * 0.55, thick * 0.55, length * 0.86)
+		end
+	end
 end
 
 -- Looks at a few lit edges and takes over the dimmest, if it is dimmer than the newcomer.
@@ -11195,6 +11300,10 @@ local function light(segment: number, ramp, first: number, fade: number, hold: n
 		slotOf[segment] = slot
 		slotSegment[slot] = segment
 		parts[slot].CFrame = segFrame[segment]
+		if twins[slot] then
+			twins[slot].CFrame = segTwin[segment]
+		end
+		slotFine[slot] = math.clamp((segMid[segment] - workspace.CurrentCamera.CFrame.Position).Magnitude / 26, 0.3, 1)
 		slotClass[slot] = 0
 	end
 	slotRamp[slot] = ramp
@@ -11203,12 +11312,7 @@ local function light(segment: number, ramp, first: number, fade: number, hold: n
 	slotFade[slot] = fade
 	slotFirst[slot] = first
 	slotLevel[slot] = first
-	parts[slot].Color = ramp[first]
-	local class = CLASS[first]
-	if class ~= slotClass[slot] then
-		slotClass[slot] = class
-		parts[slot].Size = Vector3.new(THICK[class], THICK[class], segLength[segment] * REACH[class])
-	end
+	shade(slot, first)
 end
 
 local function stepEdges()
@@ -11228,15 +11332,16 @@ local function stepEdges()
 			release(at)
 		elseif level ~= slotLevel[slot] then
 			slotLevel[slot] = level
-			parts[slot].Color = slotRamp[slot][level]
-			local class = CLASS[level]
-			if class ~= slotClass[slot] then
-				slotClass[slot] = class
-				parts[slot].Size = Vector3.new(THICK[class], THICK[class], segLength[slotSegment[slot]] * REACH[class])
-			end
+			shade(slot, level)
 		end
 	end
 	flushParked()
+end
+
+-- Repeatable noise from -0.5 to 0.5.
+local function rough(n: number): number
+	local v = math.sin(n * 127.1 + 311.7) * 43758.5453
+	return v - math.floor(v) - 0.5
 end
 
 function Echo:SetSegments(segments)
@@ -11244,6 +11349,7 @@ function Echo:SetSegments(segments)
 	segmentCount = #segments
 	table.clear(segMid)
 	table.clear(segFrame)
+	table.clear(segTwin)
 	table.clear(segLength)
 	table.clear(segHazard)
 	table.clear(grid)
@@ -11255,8 +11361,15 @@ function Echo:SetSegments(segments)
 		local up = if math.abs(direction.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
 		local mid = segment.mid or (segment.a + segment.b) * 0.5
 		segMid[index] = mid
-		segFrame[index] = if along.Magnitude > 0.01 then CFrame.lookAt(mid, mid + direction, up) else CFrame.new(mid)
-		segLength[index] = length
+		-- Drawn by hand: a degree or so off true, a little past the corner, and never the same way twice along a wall.
+		-- The error is fixed per edge, so a wall looks the same every time it is heard.
+		local a, b, c = rough(index), rough(index + 0.37), rough(index + 0.71)
+		local slack = math.min(0.011, 0.05 / length) -- a long edge may not wander off its wall
+		local frame = if along.Magnitude > 0.01 then CFrame.lookAt(mid, mid + direction, up) else CFrame.new(mid)
+		frame *= CFrame.Angles(a * slack * 2, b * slack * 2, 0)
+		segFrame[index] = frame
+		segTwin[index] = frame * CFrame.new(a * 0.12 + 0.05, b * 0.12 + 0.04, c * 0.3) * CFrame.Angles(b * slack * 3, c * slack * 3, 0)
+		segLength[index] = length + math.min(0.34, length * 0.08) * (0.5 + c)
 		segHazard[index] = segment.hazard == true
 		local key = math.floor(mid.X / CELL) * STRIDE + math.floor(mid.Z / CELL)
 		local cell = grid[key]
@@ -11405,7 +11518,7 @@ local function startRing(pool, spec, origin, radius, yaw, colour, gain)
 	if not slot then
 		return
 	end
-	local faint = gain * spec[4]
+	local faint = gain * spec[4] * CHALK
 	if slot.live and slot.gain * (1 - slot.x) > faint then
 		return -- every ring on screen matters more than this one
 	end
@@ -11420,7 +11533,7 @@ local function startRing(pool, spec, origin, radius, yaw, colour, gain)
 	slot.seed = (origin.X + origin.Z + clock * 7) % 6.28
 	slot.ring:Place(origin + Vector3.new(0, 0.12 + spec[3] * 0.3, 0), yaw, Ramp.Sequence(colour), if slot.mode == "crescent" then 2 else nil)
 	slot.ring:Set(0.1, 0, 0)
-	slot.ring:SetLook(faint, spec[3])
+	slot.ring:SetLook(faint, spec[3] * THIN)
 end
 
 local TAIL = 0.22 -- seconds a ring lingers once it has gone as far as it can
@@ -11450,7 +11563,7 @@ local function stepRings(pool)
 					fade = (0.3 + 0.7 * (1 - slot.x) ^ 1.6) * math.clamp((travel + TAIL - age) / TAIL, 0, 1)
 				end
 				slot.ring:Set(math.max(reach, 0.05), spec[5], slot.seed + age * 16)
-				slot.ring:SetLook(slot.gain * fade, spec[3] * (0.45 + 0.55 * fade))
+				slot.ring:SetLook(slot.gain * fade, spec[3] * THIN * (0.45 + 0.55 * fade))
 			end
 		end
 	end
@@ -11474,7 +11587,7 @@ local function pulse(origin: Vector3, colour: number, radius: number, strength: 
 	best.live = true
 	best.born = clock
 	best.reach = math.min(radius * 0.9, 58)
-	best.peak = strength * 2.6 * (if reducedFlash then 0.35 else 1)
+	best.peak = strength * 1.7 * (if reducedFlash then 0.35 else 1)
 	best.now = best.peak
 	best.attachment.Position = origin + Vector3.new(0, 1.7, 0)
 	best.light.Color = Ramp.Get(colour, 2)[4]
@@ -11511,6 +11624,15 @@ local function build(tier)
 	end
 	while #parts > limit do
 		table.remove(parts):Destroy()
+	end
+	local doubled = math.min(tier.twins, limit)
+	while #twins < doubled do
+		local twin = newEdge()
+		twin.Name = "Second"
+		table.insert(twins, twin)
+	end
+	while #twins > doubled do
+		table.remove(twins):Destroy()
 	end
 	table.clear(free)
 	for slot = 1, limit do
@@ -12852,7 +12974,7 @@ return Listener
 						<Properties>
 							<string name="Name">Lobby</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- The waiting room: everybody stands in the dark around a vibrating plate, and the sand on it draws their names.
+-- The waiting room is detention: everybody stands round a vibrating plate, and the chalk dust on it draws their names.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Palette = require(Shared.Palette)
@@ -12938,8 +13060,9 @@ function Lobby:_build()
 	folder.Name = "Lobby"
 	set = Chamber.Build(CENTRE)
 	set.Folder.Parent = folder
+	set.Lamp.Shadows = Quality.Level == 3
 	for index = 1, 16 do
-		marks[index] = neon(Vector3.new(0.07, 0.03, 0.42), Palette.Bone, folder)
+		marks[index] = neon(Vector3.new(0.1, 0.03, 0.4), Palette.Bone, folder)
 	end
 	self:_pour()
 end
@@ -13038,6 +13161,9 @@ function Lobby:Start()
 		end
 	end)
 	Quality.Changed:Connect(function()
+		if set then
+			set.Lamp.Shadows = Quality.Level == 3
+		end
 		if folder and grainCount() ~= #grains then
 			self:_pour()
 		end
@@ -13123,7 +13249,7 @@ function Lobby:_people(dt)
 		local root = CFrame.new(CENTRE + at + Vector3.new(0, Config.Body.RootHeight + breath, 0)) * CFrame.Angles(0, slot.yaw + sway, sway * 0.12)
 		slot.rig:Pose(root, Config.Stance.Still, 0, dt)
 		slot.glow = math.max(slot.glow - dt * 0.8, 0)
-		local base = if slot.id == S.State.Me.id then 0.62 elseif slot.id == self.Figure then 0.5 else 0.3
+		local base = if slot.id == S.State.Me.id then 1 elseif slot.id == self.Figure then 0.95 else 0.82
 		slot.rig:SetGlow(math.min(1, base + slot.glow))
 	end
 
@@ -13167,7 +13293,7 @@ function Lobby:Step(dt)
 		local reach = math.min(#grains, math.floor(tint / 1.1 * #grains))
 		while tintAt < reach do
 			tintAt += 1
-			grains[order[tintAt]].Color = Palette.Bone:Lerp(tintColor, rng:NextNumber(0.25, 1))
+			grains[order[tintAt]].Color = Palette.Bone:Lerp(tintColor, rng:NextNumber(0.4, 1)):Lerp(Color3.new(), rng:NextNumber(0.1, 0.35))
 		end
 	end
 
@@ -13184,7 +13310,7 @@ function Lobby:Step(dt)
 	flash = math.max(flash - dt * 1.6, 0)
 	local soft = if S.State.Settings.reducedFlash then 0.3 else 1
 	set.Glow.Color = tintColor:Lerp(Palette.Bone, 0.45):Lerp(flashColor, flash)
-	set.Glow.Brightness = 0.8 + sand.Energy * 0.25 + flash * 2.2 * soft
+	set.Glow.Brightness = 0.3 + sand.Energy * 0.15 + flash * 1.4 * soft
 	set.Glow.Range = 16 + flash * 22 * soft
 	self:_people(dt)
 end
@@ -14573,11 +14699,13 @@ local LIGHTING = {
 	ExposureCompensation = { 0, 0.15 },
 }
 local GRADE = {
-	Contrast = { 0.14, 0.1 },
-	Saturation = { 0.12, -0.04 },
-	TintColor = { rgb(255, 255, 255), rgb(255, 242, 224) },
+	-- The dark is a blackboard, not a hole: every pixel is lifted by the same amount, so nothing is given away.
+	Brightness = { 0.072, 0 },
+	Contrast = { 0, 0.08 },
+	Saturation = { 0, -0.06 },
+	TintColor = { rgb(242, 255, 247), rgb(255, 242, 224) },
 }
-local BLOOM = { Intensity = { 1, 0.3 }, Size = { 28, 20 }, Threshold = { 0.85, 1.7 } }
+local BLOOM = { Intensity = { 0.12, 0.2 }, Size = { 14, 18 }, Threshold = { 2.4, 2 } }
 local DUSK = LIGHTING.FogColor[2]
 
 local grade, bloom, depth, rays
@@ -14612,12 +14740,24 @@ local function colourOf(box, lit: boolean): Color3
 	return Color3.new(math.min(1, bare.R * 0.24), math.min(1, bare.G * 0.24), math.min(1, bare.B * 0.26))
 end
 
+-- What the surfaces turn out to be made of once somebody finds the switch. In the dark they stay as MapKit built them.
+local MATERIAL = {
+	Wood = Enum.Material.Wood,
+	Concrete = Enum.Material.Plaster,
+	Carpet = Enum.Material.Carpet,
+}
+local plain = {} -- [box index] = the material it has in the dark
+
 local function dress(index: number)
 	local box, part = World.Data.boxes[index], World.Parts[index]
 	if not box or not part then
 		return
 	end
 	part.Color = colourOf(box, recolourTo)
+	local material = recolourTo and MATERIAL[box.surface] or plain[index]
+	if material and part.Material ~= material then
+		part.Material = material
+	end
 	if box.kind == "ceiling" then
 		part.Transparency = if World.CeilingsHidden then 1 else 0
 		part.CastShadow = not World.CeilingsHidden
@@ -14638,6 +14778,7 @@ local function adopt(part: Instance)
 	local index = tonumber(part.Name)
 	if index and part:IsA("BasePart") then
 		World.Parts[index] = part
+		plain[index] = part.Material
 		dress(index)
 	end
 end
@@ -14879,6 +15020,9 @@ function World:Start()
 	self.Holder = Instance.new("Folder")
 	self.Holder.Name = "World"
 	self.Holder.Parent = workspace
+	pcall(function() -- newer than some Studio builds
+		Lighting.LightingStyle = Enum.LightingStyle.Realistic
+	end)
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.35
 	Lighting.ClockTime = 0
@@ -15466,22 +15610,191 @@ return State
 					<Properties>
 						<string name="Name">UI</string>
 					</Properties>
+					<Item class="ModuleScript" referent="RBX553BA6A486794B742D84B427AD5BD5A8">
+						<Properties>
+							<string name="Name">Alphabet</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+--[[
+	Our own chalk capitals, as strokes. Coordinates are parts of the capital height: x to the right, y down from the top.
+	Every stroke becomes a polyline, in the order a hand would write it, so a word can be drawn part way.
+	Pure data and sums: no instances, so it can be measured and tested without a screen.
+]]
+local Alphabet = {}
+
+local NARROW = 0.84 -- the letters are drawn square and set a little condensed
+local GAP = 0.15
+local SPACE = 0.3
+local CURVE = 4 -- pieces per span of a curve
+
+-- { width, stroke, stroke... }. A stroke that starts with "~" bends through its points; the others have corners.
+local GLYPHS = {
+	A = { 0.74, { 0, 1, 0.36, 0, 0.74, 1 }, { 0.14, 0.67, 0.63, 0.64 } },
+	B = { 0.6, { 0.05, 0, 0.04, 1 }, { "~", 0.05, 0.02, 0.4, 0.05, 0.52, 0.24, 0.38, 0.44, 0.05, 0.48 }, { "~", 0.05, 0.48, 0.44, 0.52, 0.6, 0.74, 0.42, 0.97, 0.04, 1 } },
+	C = { 0.62, { "~", 0.61, 0.17, 0.42, 0.01, 0.16, 0.12, 0.03, 0.5, 0.15, 0.88, 0.42, 0.99, 0.62, 0.83 } },
+	D = { 0.66, { 0.05, 0, 0.04, 1 }, { "~", 0.05, 0.02, 0.36, 0.06, 0.62, 0.34, 0.62, 0.64, 0.38, 0.94, 0.04, 0.99 } },
+	E = { 0.54, { 0.51, 0.01, 0.05, 0.03, 0.04, 0.99, 0.54, 0.97 }, { 0.05, 0.5, 0.43, 0.48 } },
+	F = { 0.52, { 0.52, 0.01, 0.05, 0.03, 0.04, 1 }, { 0.05, 0.5, 0.42, 0.48 } },
+	G = { 0.68, { "~", 0.62, 0.17, 0.42, 0.01, 0.16, 0.12, 0.03, 0.5, 0.15, 0.88, 0.42, 0.99, 0.65, 0.84 }, { 0.38, 0.57, 0.67, 0.56, 0.66, 0.99 } },
+	H = { 0.66, { 0.05, 0, 0.04, 1 }, { 0.62, 0, 0.61, 1 }, { 0.05, 0.5, 0.62, 0.48 } },
+	I = { 0.1, { 0.06, 0, 0.05, 1 } },
+	J = { 0.48, { "~", 0.45, 0, 0.45, 0.5, 0.42, 0.84, 0.24, 1, 0.07, 0.93, 0.01, 0.76 } },
+	K = { 0.62, { 0.05, 0, 0.04, 1 }, { 0.58, 0.01, 0.06, 0.57 }, { 0.22, 0.42, 0.62, 1 } },
+	L = { 0.5, { 0.05, 0, 0.04, 0.99, 0.5, 0.96 } },
+	M = { 0.82, { 0.03, 1, 0.1, 0, 0.41, 0.68, 0.73, 0, 0.8, 1 } },
+	N = { 0.64, { 0.04, 1, 0.05, 0, 0.59, 1, 0.6, 0 } },
+	O = { 0.74, { "~", 0.4, 0.01, 0.13, 0.13, 0.02, 0.5, 0.13, 0.87, 0.38, 1, 0.63, 0.87, 0.73, 0.5, 0.62, 0.13, 0.34, 0 } },
+	P = { 0.56, { 0.05, 0, 0.04, 1 }, { "~", 0.05, 0.02, 0.38, 0.03, 0.55, 0.26, 0.4, 0.51, 0.05, 0.56 } },
+	Q = { 0.76, { "~", 0.4, 0.01, 0.13, 0.13, 0.02, 0.5, 0.13, 0.87, 0.38, 1, 0.63, 0.87, 0.73, 0.5, 0.62, 0.13, 0.34, 0 }, { 0.46, 0.72, 0.76, 1.08 } },
+	R = { 0.6, { 0.05, 0, 0.04, 1 }, { "~", 0.05, 0.02, 0.38, 0.03, 0.55, 0.26, 0.4, 0.5, 0.05, 0.54 }, { 0.26, 0.53, 0.6, 1 } },
+	S = { 0.54, { "~", 0.51, 0.15, 0.32, 0.01, 0.1, 0.09, 0.07, 0.3, 0.27, 0.46, 0.48, 0.62, 0.48, 0.87, 0.26, 1, 0.02, 0.87 } },
+	T = { 0.64, { 0, 0.03, 0.64, 0 }, { 0.32, 0.02, 0.33, 1 } },
+	U = { 0.64, { "~", 0.04, 0, 0.04, 0.55, 0.11, 0.9, 0.32, 1, 0.53, 0.9, 0.6, 0.55, 0.61, 0 } },
+	V = { 0.68, { 0, 0, 0.34, 1, 0.68, 0 } },
+	W = { 0.94, { 0, 0, 0.22, 1, 0.47, 0.3, 0.71, 1, 0.94, 0 } },
+	X = { 0.62, { 0.02, 0, 0.62, 1 }, { 0.6, 0, 0, 1 } },
+	Y = { 0.62, { 0, 0, 0.31, 0.5 }, { 0.62, 0, 0.31, 0.5, 0.29, 1 } },
+	Z = { 0.6, { 0.02, 0.03, 0.58, 0.01, 0.02, 0.98, 0.6, 0.96 } },
+	["0"] = { 0.6, { "~", 0.32, 0, 0.1, 0.16, 0.03, 0.5, 0.1, 0.86, 0.31, 1, 0.52, 0.84, 0.58, 0.5, 0.5, 0.14, 0.27, 0 } },
+	["1"] = { 0.32, { 0.03, 0.22, 0.24, 0, 0.23, 1 } },
+	["2"] = { 0.56, { "~", 0.05, 0.22, 0.2, 0.02, 0.44, 0.06, 0.52, 0.28, 0.36, 0.6, 0.03, 0.98 }, { 0.03, 0.98, 0.56, 0.96 } },
+	["3"] = { 0.56, { "~", 0.05, 0.1, 0.28, 0, 0.49, 0.14, 0.45, 0.36, 0.2, 0.46 }, { "~", 0.2, 0.46, 0.47, 0.52, 0.55, 0.76, 0.36, 0.99, 0.02, 0.91 } },
+	["4"] = { 0.62, { 0.42, 0, 0.02, 0.69, 0.62, 0.66 }, { 0.46, 0.36, 0.45, 1 } },
+	["5"] = { 0.56, { 0.51, 0.01, 0.12, 0.03, 0.08, 0.45 }, { "~", 0.08, 0.45, 0.36, 0.38, 0.55, 0.64, 0.42, 0.94, 0.2, 1, 0.02, 0.89 } },
+	["6"] = { 0.56, { "~", 0.45, 0.01, 0.18, 0.28, 0.04, 0.64, 0.14, 0.94, 0.38, 0.98, 0.54, 0.74, 0.4, 0.52, 0.16, 0.56, 0.05, 0.72 } },
+	["7"] = { 0.56, { 0.02, 0.03, 0.56, 0.01, 0.2, 1 } },
+	["8"] = { 0.56, { "~", 0.49, 0.14, 0.28, 0, 0.09, 0.14, 0.15, 0.36, 0.43, 0.58, 0.51, 0.82, 0.28, 1, 0.05, 0.84, 0.13, 0.6, 0.41, 0.38, 0.49, 0.14 } },
+	["9"] = { 0.56, { "~", 0.51, 0.28, 0.36, 0.48, 0.12, 0.44, 0.03, 0.22, 0.2, 0.01, 0.42, 0.05, 0.52, 0.28, 0.47, 0.68, 0.28, 1 } },
+	["."] = { 0.12, { 0.04, 0.92, 0.09, 1 } },
+	[","] = { 0.14, { 0.1, 0.9, 0.03, 1.14 } },
+	["'"] = { 0.1, { 0.07, 0, 0.04, 0.2 } },
+	["!"] = { 0.12, { 0.07, 0, 0.05, 0.7 }, { 0.04, 0.92, 0.09, 1 } },
+	["?"] = { 0.5, { "~", 0.04, 0.2, 0.22, 0, 0.46, 0.14, 0.42, 0.38, 0.24, 0.52, 0.23, 0.7 }, { 0.21, 0.92, 0.26, 1 } },
+	[":"] = { 0.12, { 0.05, 0.3, 0.08, 0.38 }, { 0.04, 0.8, 0.08, 0.88 } },
+	["-"] = { 0.36, { 0.03, 0.53, 0.34, 0.5 } },
+	["_"] = { 0.5, { 0, 1.04, 0.5, 1.01 } },
+	["+"] = { 0.44, { 0.02, 0.53, 0.43, 0.51 }, { 0.22, 0.3, 0.21, 0.74 } },
+	["/"] = { 0.44, { 0.42, 0, 0.02, 1.04 } },
+	["%"] = { 0.7, { 0.62, 0, 0.08, 1 }, { "~", 0.16, 0.02, 0.04, 0.16, 0.16, 0.32, 0.28, 0.16, 0.14, 0.02 }, { "~", 0.56, 0.68, 0.44, 0.82, 0.56, 0.98, 0.68, 0.82, 0.54, 0.68 } },
+}
+
+local built = {} -- [character] = { width, strokes = { { x, y, x, y... } } }
+
+local function bend(points: { number }): { number }
+	local out = {}
+	local count = #points / 2
+	local function at(index: number): (number, number)
+		index = math.clamp(index, 1, count)
+		return points[index * 2 - 1], points[index * 2]
+	end
+	for span = 1, count - 1 do
+		local ax, ay = at(span - 1)
+		local bx, by = at(span)
+		local cx, cy = at(span + 1)
+		local dx, dy = at(span + 2)
+		for step = 0, CURVE - 1 do
+			local t = step / CURVE
+			local t2, t3 = t * t, t * t * t
+			-- Catmull-Rom: passes through every point the glyph lists.
+			table.insert(out, 0.5 * (2 * bx + (cx - ax) * t + (2 * ax - 5 * bx + 4 * cx - dx) * t2 + (3 * bx - ax - 3 * cx + dx) * t3))
+			table.insert(out, 0.5 * (2 * by + (cy - ay) * t + (2 * ay - 5 * by + 4 * cy - dy) * t2 + (3 * by - ay - 3 * cy + dy) * t3))
+		end
+	end
+	local x, y = at(count)
+	table.insert(out, x)
+	table.insert(out, y)
+	return out
+end
+
+local function glyph(char: string)
+	local ready = built[char]
+	if ready then
+		return ready
+	end
+	local source = GLYPHS[char]
+	if not source then
+		return nil
+	end
+	ready = { width = source[1] * NARROW, strokes = {} }
+	for index = 2, #source do
+		local stroke = source[index]
+		local points = if stroke[1] == "~" then bend(table.move(stroke, 2, #stroke, 1, {})) else table.clone(stroke)
+		for at = 1, #points, 2 do
+			points[at] *= NARROW
+		end
+		ready.strokes[index - 1] = points
+	end
+	built[char] = ready
+	return ready
+end
+
+-- Whether every character can be written. Anything else falls back to a label.
+function Alphabet.Knows(text: string): boolean
+	for index = 1, #text do
+		local char = text:sub(index, index)
+		if char ~= " " and not GLYPHS[char] then
+			return false
+		end
+	end
+	return true
+end
+
+-- Width of a word, in capital heights. Never zero, so it is safe to divide by.
+function Alphabet.Measure(text: string): number
+	if not Alphabet.Knows(text) then
+		return math.max(1, utf8.len(text) or #text) * 0.92
+	end
+	local width = 0
+	for index = 1, #text do
+		local shape = glyph(text:sub(index, index))
+		width += if shape then shape.width + GAP else SPACE
+	end
+	return math.max(width - GAP, 0.1)
+end
+
+-- The strokes of a word, in writing order: { { points = { x, y... }, letter = n } }, in capital heights.
+function Alphabet.Strokes(text: string)
+	local out = {}
+	local x = 0
+	for index = 1, #text do
+		local shape = glyph(text:sub(index, index))
+		if shape then
+			for _, stroke in shape.strokes do
+				local points = table.create(#stroke)
+				for at = 1, #stroke, 2 do
+					points[at] = stroke[at] + x
+					points[at + 1] = stroke[at + 1]
+				end
+				table.insert(out, { points = points, letter = index })
+			end
+			x += shape.width + GAP
+		else
+			x += SPACE
+		end
+	end
+	return out
+end
+
+return Alphabet
+]]></ProtectedString>
+						</Properties>
+					</Item>
 					<Item class="ModuleScript" referent="RBX7647A6C827ECD96651A223575849437F">
 						<Properties>
 							<string name="Name">Banner</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	The loud moments. Every line of a banner is cut to the same width, like wood type locked in a frame, and the frame fits
-	inside a 9:16 crop of the screen because that is where clips end up. One at a time; the rest wait or go stale.
+	The loud moments, chalked across the dark. Every line of a banner has the same width, and the block fits inside a 9:16
+	crop of the screen because that is where clips end up. With the lights on they are written on a slip of paper instead.
+	One at a time; the rest wait or go stale.
 ]]
-local TextService = game:GetService("TextService")
-
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Chladni = require(Shared.Chladni)
 local Config = require(Shared.Config)
 local Modifiers = require(Shared.Modifiers)
 local Palette = require(Shared.Palette)
+local Alphabet = require(script.Parent.Alphabet)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Hud = require(script.Parent.Hud)
 
 local S
@@ -15489,32 +15802,15 @@ local Banner = {}
 
 local LINES = 3
 local SIZE = 100 -- lines are set at this size and scaled to the column
-local EM = 0.675 -- letter size as a part of TextSize, which counts the whole line height
 local CAP_TOP, CAP_HEIGHT = 0.255, 0.55 -- where capitals sit inside a line, as parts of TextSize
-local GAP = 18
+local GAP = 22
 local SAND = 150
 local ENTER, LEAVE = 0.14, 0.34
 local LIVE = { Hunt = true, Silence = true, Overtime = true }
 
--- Rough widths of the headline face in ems, used until the engine has measured the real ones.
-local WIDTHS = {
-	I = 0.27, J = 0.3, M = 0.66, W = 0.74, L = 0.4, E = 0.41, F = 0.39, T = 0.42, S = 0.49, Y = 0.48,
-	["1"] = 0.37, ["."] = 0.23, [" "] = 0.2, ["'"] = 0.2, [","] = 0.23,
-}
-
-local measured = {} -- [text] = width in pixels at SIZE
-
-function Banner.Estimate(text: string): number
-	local ems = 0
-	for _, code in utf8.codes(text) do
-		local char = utf8.char(code)
-		ems += WIDTHS[char] or (if code > 0x2E80 then 1 else 0.51)
-	end
-	return math.max(ems, 0.3) * SIZE * EM
-end
-
+-- Width of a line in pixels when it is set at SIZE.
 function Banner.Width(text: string): number
-	return measured[text] or Banner.Estimate(text)
+	return Alphabet.Measure(text) * SIZE * CAP_HEIGHT
 end
 
 local function ordinal(n: number): string
@@ -15604,28 +15900,6 @@ end
 
 -- ---------------------------------------------------------------- drawing
 
-function Banner:_measure(entry)
-	for _, line in entry.lines do
-		local text = line.fit or line.text
-		if measured[text] == nil then
-			task.spawn(function()
-				local params = Instance.new("GetTextBoundsParams")
-				params.Text = text
-				params.Font = Kit.Display
-				params.Size = SIZE
-				params.Width = 4000
-				local ok, bounds = pcall(TextService.GetTextBoundsAsync, TextService, params)
-				if ok and typeof(bounds) == "Vector2" and bounds.X > 4 then
-					measured[text] = bounds.X
-					if self._now == entry then
-						self:_place(entry)
-					end
-				end
-			end)
-		end
-	end
-end
-
 function Banner:_place(entry)
 	local size = Hud.Canvas()
 	local k = Hud.TypeScale()
@@ -15634,32 +15908,37 @@ function Banner:_place(entry)
 	local sand = if entry.colour then math.min(230, size.Y * 0.3) else 0
 	-- During the replay the picture owns the middle of the screen, so captions keep to the bottom third.
 	local low = entry.place == "Low"
-	local room = size.Y * (if low then 0.3 elseif entry.colour then 0.3 else 0.46)
+	if low then
+		width *= 0.74 -- a caption, not a poster: the people are what the replay is about
+	end
+	local room = size.Y * (if low then 0.21 elseif entry.colour then 0.3 else 0.46)
 	local placed, height = Banner.Lockup(entry.lines, width, room)
-	local noteHeight = 44 * k
+	local noteHeight = 48 * k
 	local top
 	if low then
-		top = size.Y - insetBottom - height - 24 - (if entry.note and entry.note ~= "" then 26 * k else 0)
+		top = size.Y - insetBottom - height - 54 - (if entry.note and entry.note ~= "" then 30 * k else 0)
 	else
 		top = size.Y * (if entry.colour then 0.2 else 0.22) + (if sand > 0 then sand + 26 else 0)
 	end
 	self.Block.Position = UDim2.fromOffset((size.X - width) / 2, top)
 	self.Block.Size = UDim2.fromOffset(width, height)
-	for index, slit in self.Lines do
+	for index, word in self.Lines do
 		local spot = placed[index]
-		slit.Instance.Visible = spot ~= nil
+		word.Instance.Visible = spot ~= nil
 		if spot then
-			slit.scale.Scale = spot.scale
-			slit.Instance.Position = UDim2.fromOffset(0, spot.y)
-			-- Distortion is in unscaled pixels, so big lines need less of it to look equally disturbed.
-			slit.even = 1 / spot.scale
+			word:SetCap(spot.scale * SIZE * CAP_HEIGHT)
+			word.Instance.Position = UDim2.fromOffset(0, spot.y + spot.scale * SIZE * CAP_TOP)
 		end
 	end
+	local margin = 26
+	local noted = if entry.note and entry.note ~= "" then 58 * k else 34
+	self.Slip.Position = UDim2.fromOffset(-margin, -margin)
+	self.Slip.Size = UDim2.fromOffset(width + margin * 2, height + margin + noted)
 	self.String.Instance.Position = UDim2.fromOffset(0, height + 6)
 	self.String.Instance.Size = UDim2.fromOffset(width, 26)
 	self.Note.Position = UDim2.fromOffset(0, height + 32)
 	self.Note.Size = UDim2.fromOffset(width, noteHeight)
-	self.Note.TextSize = 15 * k
+	self.Note.TextSize = Theme.Type.Body[1] * k
 	self.Plate.Size = UDim2.fromOffset(sand, sand)
 	self.Plate.Position = UDim2.fromOffset(0, -sand - 26)
 end
@@ -15668,33 +15947,53 @@ function Banner:_show(entry)
 	self._now = entry
 	entry.age, entry.leaving = 0, nil
 	self.Block.Visible = true
-	self:_place(entry)
-	self:_measure(entry)
-	for index, slit in self.Lines do
+	for index, word in self.Lines do
 		local line = entry.lines[index]
 		if line then
-			slit:SetText(line.text)
-			slit:SetColor(line.color or Palette.Bone)
-			slit:SetTransparency(1)
-			for _, label in slit._labels do
-				label.TextStrokeColor3 = if entry.lit then Palette.Bone else Palette.Void
-			end
-			slit:Kick(130 * slit.even)
+			word:SetText(line.text)
+		end
+	end
+	self:_place(entry)
+	for index, word in self.Lines do
+		if entry.lines[index] then
+			word:Wipe(0)
+			word:Write(0.34, (index - 1) * 0.14)
+			word:Kick(60)
 		end
 	end
 	self.Note.Text = entry.note or ""
-	-- With the lights on, type is ink on a wall instead of light in the dark.
-	self.Note.TextColor3 = if entry.lit then Palette.Ink else Palette.Bone
-	self.Note.TextStrokeColor3 = if entry.lit then Palette.Bone else Palette.Void
-	self.String:SetColor(Hud.Dim(entry.accent or Palette.Bone, 0.7))
+	self._paper = nil
+	self:_ink(entry)
 	self._ring = 1
-	self._tear.Value, self._tear.Velocity, self._tear.Target = 0, 0, 0
 	self.Plate.Visible = entry.colour ~= nil
 	if entry.colour then
 		self:_pour(entry.colour)
 	end
 	if S.Audio and S.Audio.UI then
 		S.Audio:UI("Banner")
+	end
+end
+
+-- Chalk in the dark; ink on a slip of paper once the lights are on, because nothing pale reads against a lit floor.
+function Banner:_ink(entry)
+	local paper = entry.lit == true or (S.World ~= nil and S.World.LightsOn == true)
+	if paper == self._paper then
+		return
+	end
+	self._paper = paper
+	self.Slip.Visible = paper
+	for index, word in self.Lines do
+		local line = entry.lines[index]
+		if line then
+			word:SetColor(if paper then Theme.Color.PaperText else line.color or Palette.Bone, if paper then Theme.Color.Paper else Palette.Void)
+		end
+	end
+	self.Note.TextColor3 = if paper then Theme.Color.PaperText else Palette.Bone
+	self.Note.TextStrokeColor3 = if paper then Theme.Color.Paper else Palette.Void
+	if entry.colour then
+		for _, grain in self._sand do
+			grain.dot.BackgroundColor3 = if paper then Palette.Get(entry.colour):Lerp(Palette.Ink, 0.35) else Palette.Get(entry.colour)
+		end
 	end
 end
 
@@ -15734,14 +16033,14 @@ function Banner:_stepSand(dt, clock)
 end
 
 function Banner:_setAlpha(alpha: number)
-	for _, slit in self.Lines do
-		if slit.Instance.Visible then
-			slit:SetTransparency(1 - alpha)
-			for _, label in slit._labels do
-				label.TextStrokeTransparency = 1 - alpha * 0.6
+	if self._now and self._now.leaving then
+		for _, word in self.Lines do
+			if word.Instance.Visible then
+				word:Wipe(1 - alpha)
 			end
 		end
 	end
+	self.Slip.BackgroundTransparency = 1 - alpha
 	self.Note.TextTransparency = 1 - alpha
 	if self.Plate.Visible and self._now and self._now.leaving then
 		for _, grain in self._sand do
@@ -15774,18 +16073,12 @@ function Banner:Step(dt)
 	if entry.leaving then
 		entry.leaving += dt
 		alpha = 1 - math.clamp(entry.leaving / LEAVE, 0, 1)
-		self._tear.Target = if Kit.ReducedFlash then 12 else 90
 	else
 		alpha = math.clamp(entry.age / ENTER, 0, 1)
 	end
-	local tear = self._tear:Step(dt)
-	for index, slit in self.Lines do
-		local rest = 1.6
-		if index == 2 and entry.count then
-			rest = if entry.frozen then 0.3 else 5
-		end
-		slit.Amp = (rest + tear) * slit.even
-	end
+	self:_ink(entry)
+	-- The number is still being worked out until it stops.
+	self.Lines[2].Amp = if entry.count and not entry.frozen then 1.6 else 0
 	if alpha ~= self._alpha then
 		self:_setAlpha(alpha)
 	end
@@ -15795,7 +16088,8 @@ function Banner:Step(dt)
 	self.String:Draw(function(x)
 		return math.sin(x * math.pi) * math.sin(x * math.pi * 9) * math.sin(clock * 38) * ring
 	end)
-	self.String:SetColor(Hud.Dim(entry.accent or Palette.Bone, alpha * 0.7))
+	local accent = entry.accent or Palette.Bone
+	self.String:SetColor(if self._paper then Theme.Color.Paper:Lerp(accent:Lerp(Palette.Ink, 0.35), alpha) else Hud.Dim(accent, alpha * 0.8))
 	if entry.colour then
 		self:_stepSand(dt, clock)
 	end
@@ -15819,9 +16113,9 @@ function Banner:_layoutToast()
 	local playing = S.State.Me.state ~= "Lobby" and (phase == "Drop" or LIVE[phase] == true) or S.State.Me.state == "Tutorial"
 	self.Toast.BackgroundTransparency = if playing then 1 else 0
 	self.Toast.Position = UDim2.fromOffset(left + 40, if playing then top + math.max(76, 66 / Kit.Scale) else size.Y - bottom - 40 * k)
-	self.Toast.Size = UDim2.fromOffset(math.min(820 * k, size.X - left - 80), 30 * k)
-	self.ToastTitle.TextSize = 21 * k
-	self.ToastBody.TextSize = 14 * k
+	self.Toast.Size = UDim2.fromOffset(math.min(820 * k, size.X - left - 80), 34 * k)
+	self.ToastTitle.TextSize = 26 * k
+	self.ToastBody.TextSize = Theme.Type.Small[1] * k
 	self.ToastTitle.Size = UDim2.new(1, 0, 1, -4)
 	self._toastK = k
 end
@@ -15839,7 +16133,7 @@ function Banner:_stepToast(dt)
 		self.Toast.Visible = true
 		self.ToastTitle.Text = clean(now.title)
 		self.ToastBody.Text = now.body or ""
-		local offset = Banner.Estimate(self.ToastTitle.Text) * self.ToastTitle.TextSize / SIZE + 18 * self._toastK
+		local offset = (utf8.len(self.ToastTitle.Text) or 1) * self.ToastTitle.TextSize * 0.4 + 14 * self._toastK
 		self.ToastBody.Position = UDim2.fromOffset(offset, 3)
 		self.ToastBody.Size = UDim2.new(1, -offset, 1, -4)
 		self.ToastTitle.TextColor3 = if now.kind == "Error" then Palette.Hazard else Palette.Bone
@@ -16165,7 +16459,6 @@ function Banner:Init(services)
 	S = services
 	self._queue, self._toasts, self._dead = {}, {}, {}
 	self._ring = 0
-	self._tear = Kit.Spring(0, 1.5, 1)
 	self._settle = Kit.Spring(0, 0.75, 1)
 	self._toastLine = Kit.Spring(0, 2, 1)
 	self._poured = true
@@ -16177,21 +16470,11 @@ function Banner:Start()
 	self.Gui = gui
 	self.Block = Kit.New("Frame", { Name = "Block", Visible = false, Parent = root })
 	self.Lines = {}
+	self.Slip = Kit.New("Frame", { Name = "Slip", BackgroundColor3 = Theme.Color.Paper, Visible = false, ZIndex = 0, Parent = self.Block })
 	for index = 1, LINES do
-		local slit = Kit.Slit(self.Block, { Text = "", TextSize = SIZE, Width = 1100, Slices = 20, Amp = 1.6 })
-		slit.scale = Instance.new("UIScale")
-		slit.scale.Parent = slit.Instance
-		slit.even = 1
-		-- A headline nobody can see should not move sixty strips every frame.
-		local update = slit._update
-		slit._update = function(this, dt, clock)
-			if self._now and this.Instance.Visible then
-				update(this, dt, clock)
-			end
-		end
-		self.Lines[index] = slit
+		self.Lines[index] = Kit.Lettering(self.Block, { Text = "", Ground = Palette.Void, Weight = 0.115 })
 	end
-	self.String = Kit.Trace(self.Block, { Points = 46, Thickness = 1.5 })
+	self.String = Kit.Trace(self.Block, { Points = 46, Thickness = 2.5 })
 	self.Note = Hud.Label({ TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = self.Block })
 	self.Plate = Kit.New("Frame", { Name = "Plate", Visible = false, Parent = self.Block })
 	self._sand = {}
@@ -16202,7 +16485,7 @@ function Banner:Start()
 	end
 
 	self.Toast = Kit.New("Frame", { Name = "Toast", BackgroundColor3 = Palette.Void, Visible = false, Parent = root })
-	self.ToastTitle = Hud.Label({ FontFace = Kit.Display, Parent = self.Toast })
+	self.ToastTitle = Hud.Label({ Parent = self.Toast })
 	self.ToastBody = Hud.Label({ TextColor3 = Palette.Ash, TextTruncate = Enum.TextTruncate.AtEnd, Parent = self.Toast })
 	self.ToastLine = Kit.Line({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Palette.Ash, Parent = self.Toast })
 	self:_layoutToast()
@@ -16282,6 +16565,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Hud = require(script.Parent.Hud)
 
 local S
@@ -16417,36 +16701,36 @@ function GhostHud:_layout()
 	self._betsWidth = 250 * k
 	self.Bets.Size = UDim2.fromOffset(self._betsWidth, size.Y)
 	self.Bets.Position = UDim2.fromOffset(size.X - right - 40, 0)
-	self.BetTitle.Size = UDim2.fromOffset(self._betsWidth, 20 * k)
-	self.BetTitle.TextSize = 14 * k
+	self.BetTitle.Size = UDim2.fromOffset(self._betsWidth, 24 * k)
+	self.BetTitle.TextSize = Theme.Type.Small[1] * k
 	for _, row in self._rows do
 		row.word.Instance.Size = UDim2.fromOffset(self._betsWidth, self._rowHeight)
-		row.word.Label.TextSize = 22 * k
+		row.word.Label.TextSize = 27 * k
 		row.word.Label.Size = UDim2.new(1, -46 * k, 1, -8)
 		row.sigil.Instance.Size = UDim2.fromOffset(32 * k, 32 * k)
 	end
-	self.Clock.TextSize = 16 * k
-	self.Clock.Size = UDim2.fromOffset(300 * k, 22 * k)
+	self.Clock.TextSize = Theme.Type.Label[1] * k
+	self.Clock.Size = UDim2.fromOffset(300 * k, 28 * k)
 	self.Clock.Position = UDim2.new(0.5, 0, 0, 14 * k)
 
 	self._liesAt = Vector2.new(left + 40, size.Y - bottom - 34)
 	self.Lies.Size = UDim2.fromOffset(460 * k, 70 * k)
-	self.LieCount.TextSize = 26 * k
+	self.LieCount.TextSize = 32 * k
 	self.LieCount.Position = UDim2.fromOffset(0, 0)
-	self.LieCount.Size = UDim2.fromOffset(200 * k, 30 * k)
-	self.LieHow.TextSize = 14 * k
+	self.LieCount.Size = UDim2.fromOffset(240 * k, 32 * k)
+	self.LieHow.TextSize = Theme.Type.Small[1] * k
 	self.LieHow.Position = UDim2.fromOffset(0, 50 * k)
-	self.LieHow.Size = UDim2.fromOffset(460 * k, 20 * k)
+	self.LieHow.Size = UDim2.fromOffset(460 * k, 22 * k)
 	for index, wave in self._waves do
 		wave.trace.Instance.Size = UDim2.fromOffset(74 * k, 18 * k)
 		wave.trace.Instance.Position = UDim2.fromOffset((index - 1) * 88 * k, 32 * k)
 	end
 	self._storeyAt = Vector2.new(left + 40, self._liesAt.Y - 84 * k)
 	self.Storey.Instance.Size = UDim2.fromOffset(150 * k, self._rowHeight)
-	self.Storey.Label.TextSize = 22 * k
+	self.Storey.Label.TextSize = 27 * k
 	self.Watch.Size = UDim2.fromOffset(350 * k, self._rowHeight)
 	self._watchAt = Vector2.new(size.X / 2, size.Y - bottom - 22)
-	self.WatchName.TextSize = 20 * k
+	self.WatchName.TextSize = 27 * k
 	for _, arrow in { self.Previous, self.Next } do
 		arrow.Label.TextSize = 26 * k
 		arrow.Instance.Size = UDim2.fromOffset(self._rowHeight, self._rowHeight)
@@ -16474,18 +16758,18 @@ function GhostHud:Start()
 	end
 
 	self.Lies = Kit.New("Frame", { Name = "Lies", AnchorPoint = Vector2.new(0, 1), Parent = root })
-	self.LieCount = Hud.Label({ FontFace = Kit.Display, Parent = self.Lies })
+	self.LieCount = Hud.Label({ Parent = self.Lies })
 	self.LieHow = Hud.Label({ TextColor3 = Palette.Ash, Parent = self.Lies })
 	self._waves = {}
 	for index = 1, Config.Ghost.Fakes do
 		self._waves[index] = {
-			trace = Kit.Trace(self.Lies, { Points = 24, Thickness = 1.5 }),
+			trace = Kit.Trace(self.Lies, { Points = 24, Thickness = 2.5 }),
 			power = Kit.Spring(0, 2.4, 0.8),
 		}
 	end
 
 	self.Watch = Kit.New("Frame", { Name = "Watch", AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = root })
-	self.WatchName = Hud.Label({ FontFace = Kit.Display, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = self.Watch })
+	self.WatchName = Hud.Label({ TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = self.Watch })
 	self.Previous = Kit.WordButton(self.Watch, { Name = "Previous", Text = "<", TextSize = 26, Width = 48, Align = Enum.TextXAlignment.Center, Accent = Palette.Bone })
 	self.Next = Kit.WordButton(self.Watch, { Name = "Next", Text = ">", TextSize = 26, Width = 48, Align = Enum.TextXAlignment.Center, Accent = Palette.Bone, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0) })
 	-- Keyboards and pads have keys for this; a thumb only has this word.
@@ -16570,7 +16854,7 @@ function GhostHud:_stepBets(dt, away)
 	self._closed.Target = if closing then 1 else 0
 	local shut = self._closed:Step(dt)
 	local slide = (away + shut) * (self._betsWidth + 80)
-	self.BetTitle.Position = UDim2.new(1, slide, 0, top - 26 * self._k)
+	self.BetTitle.Position = UDim2.new(1, slide, 0, top - 30 * self._k)
 	for index, row in self._rows do
 		row.x.Target = if row.entry then 0 else 1
 		local x = row.x:Step(dt)
@@ -16684,8 +16968,8 @@ return GhostHud
 							<string name="Name">Hud</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	What a living player sees: a hairline that your own noise plucks, strings for the living hanging from the top edge,
-	a plate for the thing you carry, and a clock. Path2D has no transparency, so lines fade by darkening towards black.
+	What a living player sees: a chalk line that your own noise shakes, a tally of the living at the top, a ring for the
+	thing you carry, and a clock. Path2D has no transparency, so lines fade by darkening towards the board.
 ]]
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -16693,11 +16977,13 @@ local Items = require(Shared.Items)
 local Modifiers = require(Shared.Modifiers)
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 
 local S
 local Hud = { Shown = false }
 
-local BLACK = Color3.new()
+local BLACK = Palette.Void
+local TALLY = 14 -- how far below the top edge the tally starts
 local LOUDEST = 130 -- studs at the far end of the trace
 local LIVE = { Drop = true, Hunt = true, Silence = true, Overtime = true }
 local TIMED = { Hunt = true, Silence = true, Overtime = true }
@@ -16763,6 +17049,21 @@ local function buildProbes()
 	end
 end
 
+-- A patch the eraser has been over, so that writing stays readable when a lit wall runs behind it.
+local function smudge(parent: Instance, name: string, strength: number): Frame
+	local patch = Kit.New("Frame", { Name = name, BackgroundTransparency = 0, BackgroundColor3 = BLACK, ZIndex = 0, Parent = parent })
+	Kit.New("UIGradient", {
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.22, strength),
+			NumberSequenceKeypoint.new(0.78, strength),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Parent = patch,
+	})
+	return patch
+end
+
 -- ---------------------------------------------------------------- the maths, kept separate so it can be tested
 
 -- How far along half the trace a radius reaches. Square root, so a crouched step is still visible.
@@ -16816,10 +17117,10 @@ function Hud.FeedText(elim, find, me): string
 	return if by then `{inked(by, me)} struck {victim}` else `{victim} is gone`
 end
 
--- ---------------------------------------------------------------- strings: one per actor
+-- ---------------------------------------------------------------- the tally: one stroke per actor
 
 local function buildString(parent)
-	-- The pivot is twice the string's length and centred on the screen edge, so rotating it swings the string from its top.
+	-- The pivot is twice the stroke's length and centred on its top end, so rotating it swings the stroke from there.
 	local pivot = Kit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Parent = parent })
 	local body = Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.5), Parent = pivot })
 	local shard = Kit.Line({ AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = parent })
@@ -16875,7 +17176,8 @@ function Hud:_syncRoster()
 		end
 		entry.colour = actor.colour
 		entry.mine = actor.id == S.State.Me.id
-		entry.x.Target = (index - (count + 1) / 2) * 13 * self._k
+		entry.x.Target = (index - (count + 1) / 2) * 16 * self._k
+		entry.lean = (Kit.Hash(index * 4.7) - 0.5) * 13 -- nobody makes a tally with a ruler
 		if entry.fresh == nil then
 			entry.x.Value = entry.x.Target
 			entry.fresh = false
@@ -16892,7 +17194,7 @@ function Hud:_stepStrings(dt)
 	local k = self._k
 	local width = Hud.Canvas().X
 	for _, entry in self._strings do
-		local full = (if entry.mine then 38 else 25) * k
+		local full = (if entry.mine then 36 else 27) * k
 		entry.length.Target = if not entry.id then 0 elseif entry.alive then full else 5 * k
 		local length = math.max(0, entry.length:Step(dt))
 		local x = width / 2 + entry.x:Step(dt)
@@ -16901,9 +17203,9 @@ function Hud:_stepStrings(dt)
 		if entry.pivot.Visible then
 			local color = Palette.Get(entry.colour)
 			entry.pivot.Size = UDim2.fromOffset(4, length * 2)
-			entry.pivot.Position = UDim2.fromOffset(x, 0)
-			entry.pivot.Rotation = math.clamp(angle, -48, 48)
-			entry.body.Size = UDim2.fromOffset((if entry.mine then 3 else 2) * k, length)
+			entry.pivot.Position = UDim2.fromOffset(x, TALLY * k)
+			entry.pivot.Rotation = math.clamp(angle + entry.lean, -48, 48)
+			entry.body.Size = UDim2.fromOffset((if entry.mine then 5 else 3.5) * k, length)
 			entry.body.BackgroundColor3 = color
 			entry.body.BackgroundTransparency = if entry.alive then 0 else 0.55
 		end
@@ -16914,8 +17216,8 @@ function Hud:_stepStrings(dt)
 			if t >= 1.1 then
 				entry.falling = nil
 			else
-				entry.shard.Size = UDim2.fromOffset(2 * k, entry.fallLength)
-				entry.shard.Position = UDim2.fromOffset(x + entry.drift * t, 5 * k + entry.fallLength / 2 + 420 * t * t)
+				entry.shard.Size = UDim2.fromOffset(3.5 * k, entry.fallLength)
+				entry.shard.Position = UDim2.fromOffset(x + entry.drift * t, (TALLY + 5) * k + entry.fallLength / 2 + 420 * t * t)
 				entry.shard.Rotation = entry.spin * t
 				entry.shard.BackgroundColor3 = Palette.Get(entry.colour)
 				entry.shard.BackgroundTransparency = math.clamp(t / 1.1, 0, 1) ^ 2
@@ -16942,7 +17244,7 @@ function Hud:_stepTimer(dt)
 			self._clock = text
 			self.Timer.Text = text
 		end
-		self._size.Target = if late then (if remaining < 10 then 1 else 0.78) else 0.42
+		self._size.Target = if late then (if remaining < 10 then 1.15 else 0.9) else 0.66
 		if late then
 			local every = Config.Silence.HeartbeatEvery
 			local progress = if phase == "Silence" then 1 - math.clamp(remaining / Config.Phase.Silence, 0, 1) else 1
@@ -16962,7 +17264,7 @@ function Hud:_stepTimer(dt)
 	end
 	self.TimerScale.Scale = math.max(0.2, self._size:Step(dt))
 	-- The feed hangs under the clock, however large the clock has become.
-	self.Feed.Position = UDim2.new(0.5, 0, 0, 44 * k + 50 * k * self._size.Value + 4)
+	self.Feed.Position = UDim2.new(0.5, 0, 0, 56 * k + 50 * k * self._size.Value + 2)
 	if self._feedUntil then
 		local left = self._feedUntil - os.clock()
 		self.Feed.TextTransparency = 1 - math.clamp(left / 0.7, 0, 1)
@@ -17116,13 +17418,13 @@ local function buildCooldown(parent, name)
 	local holder = Kit.New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Parent = parent })
 	local glyph = Kit.Glyph(holder, {
 		Name = name,
-		Size = 15,
-		Thickness = 1.5,
+		Size = 23,
+		Thickness = 2,
 		Color = Palette.Ash,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 	})
-	local arc = Kit.Arc(holder, { Thickness = 1.5, Color = Palette.Bone, Radius = 0.5, From = 0, To = 0 })
+	local arc = Kit.Arc(holder, { Thickness = 2.5, Color = Palette.Bone, Radius = 0.5, From = 0, To = 0 })
 	return { holder = holder, glyph = glyph, arc = arc, readyAt = 0, total = 1, pop = Kit.Spring(1, 6, 0.35), drawn = 0 }
 end
 
@@ -17143,8 +17445,8 @@ function Hud:_stepCooldown(entry, readyAt, dt)
 		entry.drawn = shown
 		entry.arc:Set(0, shown)
 	end
-	entry.glyph:SetColor(Hud.Dim(Palette.Bone, if entry.waiting then 0.24 else 0.62))
-	local size = 28 * self._k * entry.pop:Step(dt)
+	entry.glyph:SetColor(Hud.Dim(Palette.Bone, if entry.waiting then 0.3 else 0.8))
+	local size = 36 * self._k * entry.pop:Step(dt)
 	entry.holder.Size = UDim2.fromOffset(size, size)
 end
 
@@ -17179,10 +17481,9 @@ end
 
 function Hud:_buildItem(parent)
 	local plate = Kit.New("Frame", { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0.5), Parent = parent })
-	-- Two arcs that never meet: an empty clamp waiting for a plate.
-	self._clampA = Kit.Arc(plate, { Thickness = 1.5, Color = Hud.Dim(Palette.Ash, 0.6), From = 0.06, To = 0.4 })
-	self._clampB = Kit.Arc(plate, { Thickness = 1.5, Color = Hud.Dim(Palette.Ash, 0.6), From = 0.56, To = 0.9 })
-	self._time = Kit.Arc(plate, { Thickness = 3, Color = Palette.Bone, From = 0, To = 0 })
+	-- A ring somebody drew round an empty space, for whatever you find.
+	self._ringed = Kit.Arc(plate, { Thickness = 2, Color = Hud.Dim(Palette.Ash, 0.6), From = 0, To = 1 })
+	self._time = Kit.Arc(plate, { Thickness = 4, Color = Palette.Bone, From = 0, To = 0 })
 	self._itemGlyph = Kit.Glyph(plate, { Size = 34, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	self._grains = {}
 	for index = 1, GRAINS do
@@ -17204,8 +17505,8 @@ function Hud:_buildItem(parent)
 			fill = Kit.Spring(0, 4, 0.5),
 		}
 	end
-	self.ItemKey = Hud.Label({ FontFace = Kit.MonoBold, TextColor3 = Palette.Ash, TextXAlignment = Enum.TextXAlignment.Center, Parent = parent })
-	self.ItemName = Hud.Label({ FontFace = Kit.Display, TextTransparency = 1, Parent = parent })
+	self.ItemKey = Hud.Label({ TextXAlignment = Enum.TextXAlignment.Center, Parent = parent })
+	self.ItemName = Hud.Label({ TextTransparency = 1, Parent = parent })
 	self.ItemBlurb = Hud.Label({ TextColor3 = Palette.Ash, TextTransparency = 1, Parent = parent })
 	self.Plate = plate
 end
@@ -17288,6 +17589,7 @@ function Hud:_stepItem(dt)
 	if self._nameUntil then
 		hidden = 1 - math.clamp((self._nameUntil - os.clock()) / 0.6, 0, 1)
 	end
+	self.ItemSmudge.BackgroundTransparency = hidden
 	self.ItemName.TextTransparency = hidden
 	self.ItemBlurb.TextTransparency = hidden
 end
@@ -17306,9 +17608,8 @@ function Hud:_buildEdge(parent)
 		end
 	end
 	self.Return = Kit.New("Frame", { Name = "Return", AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = parent })
-	self.ReturnWord = Hud.Label({ FontFace = Kit.Display, Text = "RETURN", Size = UDim2.new(0.6, 0, 1, 0), Parent = self.Return })
+	self.ReturnWord = Hud.Label({ Text = "RETURN", Size = UDim2.new(0.6, 0, 1, 0), Parent = self.Return })
 	self.ReturnTime = Hud.Label({
-		FontFace = Kit.MonoBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.fromScale(0.5, 0),
 		Size = UDim2.new(0.5, 0, 1, 0),
@@ -17482,11 +17783,11 @@ function Hud:_layout()
 	self._k = k
 	local touch = self._device == "Touch"
 
-	self.Timer.Position = UDim2.new(0.5, 0, 0, 42 * k)
+	self.Timer.Position = UDim2.new(0.5, 0, 0, 54 * k)
 	self.Timer.Size = UDim2.fromOffset(300 * k, 50 * k)
 	self.Timer.TextSize = 48 * k
-	self.Feed.Size = UDim2.fromOffset(math.min(560 * k, size.X * 0.6), 20 * k)
-	self.Feed.TextSize = 14 * k
+	self.Feed.Size = UDim2.fromOffset(math.min(560 * k, size.X * 0.6), 24 * k)
+	self.Feed.TextSize = Theme.Type.Small[1] * k
 
 	local half = math.min(330, size.X * 0.23)
 	if touch then
@@ -17497,19 +17798,22 @@ function Hud:_layout()
 	self._half = half
 	local y = size.Y - bottom - 58 * k
 	self.TraceAt.Position = UDim2.fromOffset(size.X / 2, y)
+	self.TraceSmudge.AnchorPoint = Vector2.new(0.5, 0.5)
+	self.TraceSmudge.Position = UDim2.fromOffset(size.X / 2, y)
+	self.TraceSmudge.Size = UDim2.fromOffset((half + 90 * k) * 2, 62 * k)
 	self.Left.Instance.Size = UDim2.fromOffset(half, 104 * k)
 	self.Right.Instance.Size = UDim2.fromOffset(half, 104 * k)
 	for _, label in { self.ReadLeft, self.ReadRight } do
-		label.TextSize = 14 * k
-		label.Size = UDim2.fromOffset(60 * k, 16 * k)
+		label.TextSize = Theme.Type.Small[1] * k
+		label.Size = UDim2.fromOffset(60 * k, 20 * k)
 	end
 	for _, tick in self.Marks do
-		tick.Size = UDim2.fromOffset(math.max(1, k), 8 * k)
+		tick.Size = UDim2.fromOffset(2 * k, 10 * k)
 	end
 	self.ClapRing.holder.Visible = not touch
 	self.StrikeRing.holder.Visible = not touch
-	self.ClapRing.holder.Position = UDim2.fromOffset(-half - 34 * k, 0)
-	self.StrikeRing.holder.Position = UDim2.fromOffset(half + 34 * k, 0)
+	self.ClapRing.holder.Position = UDim2.fromOffset(-half - 38 * k, 0)
+	self.StrikeRing.holder.Position = UDim2.fromOffset(half + 38 * k, 0)
 
 	self._plateSize = 70 * k
 	local plateX, plateY = size.X - right - 74 * k, size.Y - bottom - 84 * k
@@ -17521,24 +17825,27 @@ function Hud:_layout()
 	end
 	self.ItemKey.AnchorPoint = Vector2.new(0.5, 0)
 	self.ItemKey.Position = UDim2.fromOffset(plateX, plateY + 42 * k)
-	self.ItemKey.Size = UDim2.fromOffset(40 * k, 18 * k)
-	self.ItemKey.TextSize = 15 * k
+	self.ItemKey.Size = UDim2.fromOffset(40 * k, 24 * k)
+	self.ItemKey.TextSize = Theme.Type.Body[1] * k
 	-- Beside the plate on a desk; above the trace on a phone, where a thumb covers the corner.
 	local align = if touch then Enum.TextXAlignment.Center else Enum.TextXAlignment.Right
 	local anchor = if touch then Vector2.new(0.5, 1) else Vector2.new(1, 1)
 	local at = if touch then Vector2.new(size.X / 2, y - 62 * k) else Vector2.new(plateX + 35 * k, plateY - 50 * k)
 	self.ItemName.AnchorPoint, self.ItemBlurb.AnchorPoint = anchor, anchor
 	self.ItemName.TextXAlignment, self.ItemBlurb.TextXAlignment = align, align
-	self.ItemName.TextSize, self.ItemBlurb.TextSize = 24 * k, 14 * k
-	self.ItemName.Size = UDim2.fromOffset(420 * k, 28 * k)
-	self.ItemBlurb.Size = UDim2.fromOffset(420 * k, 18 * k)
-	self.ItemName.Position = UDim2.fromOffset(at.X, at.Y - 20 * k)
+	self.ItemName.TextSize, self.ItemBlurb.TextSize = 30 * k, Theme.Type.Small[1] * k
+	self.ItemName.Size = UDim2.fromOffset(420 * k, 32 * k)
+	self.ItemBlurb.Size = UDim2.fromOffset(420 * k, 22 * k)
+	self.ItemName.Position = UDim2.fromOffset(at.X, at.Y - 22 * k)
 	self.ItemBlurb.Position = UDim2.fromOffset(at.X, at.Y)
+	self.ItemSmudge.AnchorPoint = anchor
+	self.ItemSmudge.Position = UDim2.fromOffset(at.X + (if touch then 0 else 80 * k), at.Y + 8 * k)
+	self.ItemSmudge.Size = UDim2.fromOffset(500 * k, 70 * k)
 
 	self.Return.Size = UDim2.fromOffset(168 * k, 40 * k)
 	self.Return.Position = UDim2.fromOffset(size.X / 2, y - 108 * k)
-	self.ReturnWord.TextSize = 36 * k
-	self.ReturnTime.TextSize = 32 * k
+	self.ReturnWord.TextSize = 42 * k
+	self.ReturnTime.TextSize = 40 * k
 
 	local across = math.min(size.X, size.Y) * 0.62
 	self.Compass.Size = UDim2.fromOffset(across, across)
@@ -17557,7 +17864,7 @@ function Hud:Init(services)
 	self._near = Kit.Spring(0, 1.4, 1)
 	self._mark = Kit.Spring(0, 3, 0.6)
 	self._rise = Kit.Spring(0, 1.6, 1)
-	self._size = Kit.Spring(0.42, 3.5, 0.5)
+	self._size = Kit.Spring(0.66, 3.5, 0.5)
 	self._show = Kit.Spring(0, 2, 0.9)
 	self._heart, self._predictIn, self._worn, self._outsideAt = 0, 0, 0, 0
 	self._device = "Keyboard"
@@ -17575,14 +17882,16 @@ function Hud:Start()
 	for index = 1, STRINGS do
 		self._strings[index] = buildString(self.Top)
 	end
-	self.Timer = Hud.Label({ Name = "Timer", FontFace = Kit.MonoBold, AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Parent = self.Top })
+	self.Timer = Hud.Label({ Name = "Timer", AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, TextYAlignment = Enum.TextYAlignment.Top, Parent = self.Top })
 	self.TimerScale = Instance.new("UIScale")
 	self.TimerScale.Parent = self.Timer
-	self.Feed = Hud.Label({ Name = "Feed", RichText = true, AnchorPoint = Vector2.new(0.5, 0), TextColor3 = Palette.Ash, TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, Parent = self.Top })
+	self.Feed = Hud.Label({ Name = "Feed", RichText = true, AnchorPoint = Vector2.new(0.5, 0), TextXAlignment = Enum.TextXAlignment.Center, TextTransparency = 1, Parent = self.Top })
 
+	self.TraceSmudge = smudge(self.Low, "TraceSmudge", 0.4)
+	self.ItemSmudge = smudge(self.Low, "ItemSmudge", 0.18)
 	self.TraceAt = Kit.New("Frame", { Name = "TraceAt", Parent = self.Low })
-	self.Left = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 1.5, AnchorPoint = Vector2.new(1, 0.5) })
-	self.Right = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 1.5, AnchorPoint = Vector2.new(0, 0.5) })
+	self.Left = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 2.5, AnchorPoint = Vector2.new(1, 0.5) })
+	self.Right = Kit.Trace(self.TraceAt, { Points = 50, Thickness = 2.5, AnchorPoint = Vector2.new(0, 0.5) })
 	self.Marks = {
 		Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Palette.Ash, Parent = self.TraceAt }),
 		Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Palette.Ash, Parent = self.TraceAt }),
@@ -17623,9 +17932,9 @@ function Hud:Start()
 		end
 	end)
 	state.SettingsChanged:Connect(function(settings)
-		Kit.ReducedFlash = settings.reducedFlash == true
+		Kit.Reduce(settings)
 	end)
-	Kit.ReducedFlash = state.Settings.reducedFlash == true
+	Kit.Reduce(state.Settings)
 
 	local function device()
 		self._device = S.Input and S.Input.Device or "Keyboard"
@@ -17719,10 +18028,10 @@ return Hud
 							<string name="Name">Kit</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	The interface kit. Everything on screen is built from five things a sound lab would own:
-	a slit-scanned headline, a live trace, a Chladni sigil, a tally of strokes, and mono readouts.
-	No cards, no pills, no rounded panels. Type sits straight on the dark.
+	The interface kit. Everything on screen is one of a few things you can do with a stick of chalk: write a word,
+	rule a line, drag a ring, rub a block, shake sand into a figure. Colours, fonts and sizes come from Theme.
 ]]
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
@@ -17730,13 +18039,13 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Chladni = require(Shared.Chladni)
 local Signal = require(Shared.Signal)
+local Alphabet = require(script.Parent.Alphabet)
+local Theme = require(script.Parent.Theme)
 
 local Kit = {}
 
-Kit.Display = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
-Kit.DisplayLight = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Light)
-Kit.Mono = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Medium)
-Kit.MonoBold = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Bold)
+Kit.Hand = Theme.Hand
+Kit.Print = Theme.Print
 
 Kit.Base = Vector2.new(1280, 720) -- the canvas every offset is designed against
 Kit.Scale = 1
@@ -17747,6 +18056,21 @@ Kit.ReducedFlash = false
 
 local steppers = {}
 local screens = {}
+
+-- The game's own setting, or the player's device asking for less movement.
+function Kit.Reduce(settings)
+	local ok, asked = pcall(function()
+		return GuiService.ReducedMotionEnabled
+	end)
+	Kit.ReducedFlash = settings.reducedFlash == true or (ok and asked == true)
+end
+
+-- Repeatable noise in [0, 1): a crooked line has to be crooked the same way every time it is drawn.
+local function hash(n: number): number
+	local v = math.sin(n * 127.1 + 311.7) * 43758.5453
+	return v - math.floor(v)
+end
+Kit.Hash = hash
 
 -- Runs fn(dt, clock) every frame until `owner` is destroyed or the returned function is called.
 function Kit.OnStep(owner: Instance?, fn)
@@ -17840,9 +18164,9 @@ end
 
 function Kit.Text(props)
 	local defaults = {
-		FontFace = Kit.Mono,
-		TextColor3 = Palette.Bone,
-		TextSize = 16,
+		FontFace = Theme.Hand,
+		TextColor3 = Theme.Color.Text,
+		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		Text = "",
@@ -17897,108 +18221,319 @@ function Spring:Kick(velocity: number)
 end
 
 --[[
-	Slit-scan headline: the word is cut into horizontal slits and each slides sideways on a travelling wave.
-	title.Amp is the resting distortion in pixels; title:Kick(n) jolts it like a loud sound.
+	Chalk lettering. A word is written with Alphabet's strokes, and a stroke is a bundle of dry streaks side by side: solid in
+	the middle, faint and broken at the edges. Still until something shakes it, so a page of headlines costs nothing.
+	options: Text, Cap (capital height in pixels), Color, Ground (what is behind it), Position, AnchorPoint, ZIndex, LayoutOrder,
+	Weight, Amp (resting shake in pixels)
 ]]
-local Slit = {}
-Slit.__index = Slit
+local Lettering = {}
+Lettering.__index = Lettering
 
-function Kit.Slit(parent: Instance, options)
-	local height = options.Height or math.floor(options.TextSize * 1.02)
-	local count = options.Slices or math.clamp(math.floor(height / 5), 8, 30)
+function Kit.Lettering(parent: Instance, options)
 	local holder = Kit.New("Frame", {
-		Name = "Slit",
-		Size = UDim2.new(0, options.Width or 600, 0, height),
-		Position = options.Position or UDim2.new(),
+		Name = options.Name or "Lettering",
 		AnchorPoint = options.AnchorPoint or Vector2.zero,
+		Position = options.Position or UDim2.new(),
 		LayoutOrder = options.LayoutOrder or 0,
 		ZIndex = options.ZIndex or 1,
 	})
 	local self = setmetatable({
 		Instance = holder,
-		Amp = options.Amp or 1.5,
-		Speed = options.Speed or 1.7,
-		Waves = options.Waves or 2.2,
+		Cap = options.Cap or 40,
+		Width = 0,
+		Amp = options.Amp or 0,
+		Weight = options.Weight or Theme.Stroke.Weight,
+		Color = options.Color or Theme.Color.Text,
+		Ground = options.Ground or Palette.Void,
+		_pool = {},
+		_strokes = {},
+		_from = 0,
+		_to = 1,
 		_kick = 0,
-		_strips = {},
-		_labels = {},
-		_seed = math.random() * 50,
-	}, Slit)
-	local stripHeight = height / count
-	for index = 1, count do
-		local top = math.floor((index - 1) * stripHeight + 0.5)
-		local bottom = math.floor(index * stripHeight + 0.5)
-		local strip = Kit.New("Frame", {
-			ClipsDescendants = true,
-			Position = UDim2.fromOffset(-60, top),
-			Size = UDim2.new(1, 120, 0, bottom - top),
-			ZIndex = holder.ZIndex,
-			Parent = holder,
-		})
-		local label = Kit.Text({
-			FontFace = options.Font or Kit.Display,
-			Text = options.Text or "",
-			TextSize = options.TextSize,
-			TextColor3 = options.Color or Palette.Bone,
-			TextXAlignment = options.Align or Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(60, -top),
-			Size = UDim2.new(1, -120, 0, height),
-			ZIndex = holder.ZIndex,
-			Parent = strip,
-		})
-		self._strips[index] = strip
-		self._labels[index] = label
-	end
-	Kit.OnStep(holder, function(dt, clock)
-		self:_update(dt, clock)
+		_tick = 0,
+		_shaken = false,
+	}, Lettering)
+	self:SetText(options.Text or "")
+	Kit.OnStep(holder, function(dt)
+		self:_step(dt)
 	end)
 	holder.Parent = parent
 	return self
 end
 
-function Slit:_update(dt, clock)
+-- Where each streak of a stroke lies: how far across it (-0.5 to 0.5), which part of its length, and how much it has faded.
+local function streaks(count: number, seed: number)
+	local out = table.create(count)
+	for index = 1, count do
+		local across = (index - 0.5) / count - 0.5
+		local edge = math.abs(across) * 2
+		local a, b, c = hash(seed + index * 3.1), hash(seed + index * 7.7), hash(seed + index * 5.3)
+		local rim = count > 3 and (index == 1 or index == count)
+		out[index] = {
+			across = across,
+			from = if rim then a * 0.3 else a * 0.035,
+			to = if rim then 1 - b * 0.35 else 1 - b * 0.035,
+			fade = if rim then 0.3 + c * 0.25 else c * 0.2 + edge * 0.08,
+		}
+	end
+	return out
+end
+
+function Lettering:_layout()
+	local cap = self.Cap
+	self.Width = Alphabet.Measure(self.Text) * cap
+	self.Instance.Size = UDim2.fromOffset(self.Width, cap)
+	local written = Alphabet.Knows(self.Text)
+	if self._label then
+		self._label.Visible = not written
+	end
+	local strokes = if written then Alphabet.Strokes(self.Text) else {}
+	if not written then
+		-- Names may use any script on earth. Those are set in the hand instead.
+		if not self._label then
+			self._label = Kit.Text({ Name = "Hand", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Parent = self.Instance })
+		end
+		self._label.Text = self.Text
+		self._label.TextSize = math.min(100, cap / Theme.CapHeight)
+		self._label.TextColor3 = self.Color
+		self._label.Size = UDim2.fromOffset(self.Width, cap / Theme.CapHeight)
+	end
+	local thick = math.max(Theme.Stroke.Thinnest, cap * self.Weight)
+	local count = math.clamp(math.floor(thick / 2.4 + 0.5), 2, 9)
+	local total = 0
+	for index, stroke in strokes do
+		-- No two letters sit quite level.
+		local seed = stroke.letter * 7.3 + #self.Text
+		local lean = (hash(seed) - 0.5) * 0.05
+		local lift = (hash(seed + 3) - 0.5) * 0.045 * cap
+		local points = stroke.points
+		local whole = #points / 2
+		for at = 1, #points, 2 do
+			local x, y = points[at], points[at + 1]
+			points[at] = (x + (0.5 - y) * lean) * cap
+			points[at + 1] = y * cap + lift
+		end
+		-- Which way is across, at every point.
+		local normals, length = table.create(#points), 0
+		for at = 1, whole do
+			local before, after = math.max(at - 1, 1), math.min(at + 1, whole)
+			local dx, dy = points[after * 2 - 1] - points[before * 2 - 1], points[after * 2] - points[before * 2]
+			local size = math.max(math.sqrt(dx * dx + dy * dy), 1e-3)
+			normals[at * 2 - 1], normals[at * 2] = -dy / size, dx / size
+			if at > 1 then
+				length += math.sqrt((points[at * 2 - 1] - points[at * 2 - 3]) ^ 2 + (points[at * 2] - points[at * 2 - 2]) ^ 2)
+			end
+		end
+		stroke.normals, stroke.length, stroke.starts = normals, length, total
+		stroke.streaks = streaks(count, seed + index * 1.3)
+		total += length
+		local paths = self._pool[index]
+		if not paths then
+			paths = {}
+			self._pool[index] = paths
+		end
+		stroke.paths = paths
+		for n = 1, math.max(count, #paths) do
+			local path = paths[n]
+			if not path then
+				path = Instance.new("Path2D")
+				path.Parent = self.Instance
+				paths[n] = path
+			end
+			path.Visible = false
+			-- A little wider than its share, so the middle of the stroke closes up.
+			path.Thickness = math.max(1, thick / count * 1.3)
+		end
+	end
+	for index = #strokes + 1, #self._pool do
+		for _, path in self._pool[index] do
+			path.Visible = false
+		end
+	end
+	self._strokes = strokes
+	self._length = math.max(total, 1)
+	self._thick = thick
+	self:_paint()
+	self:_draw(0)
+end
+
+function Lettering:_paint()
+	for _, stroke in self._strokes do
+		for index, streak in stroke.streaks do
+			stroke.paths[index].Color3 = self.Color:Lerp(self.Ground, streak.fade)
+		end
+	end
+	if self._label then
+		self._label.TextColor3 = self.Color
+	end
+end
+
+-- Draws one streak from `from` to `to`, both parts of the stroke's length.
+local function drag(path, stroke, across: number, from: number, to: number, amp: number, seed: number)
+	local points, normals = stroke.points, stroke.normals
+	local whole = #points / 2
+	local control = {}
+	local function put(at: number)
+		local base = math.clamp(math.floor(at), 1, whole - 1)
+		local part = at - base
+		local a, b = base * 2 - 1, base * 2 + 1
+		local x = points[a] + (points[b] - points[a]) * part + (normals[a] + (normals[b] - normals[a]) * part) * across
+		local y = points[a + 1] + (points[b + 1] - points[a + 1]) * part + (normals[a + 1] + (normals[b + 1] - normals[a + 1]) * part) * across
+		if amp > 0 then
+			x += math.sin(at * 0.9 + seed) * amp
+			y += math.cos(at * 0.7 + seed * 1.7) * amp
+		end
+		table.insert(control, Path2DControlPoint.new(UDim2.fromOffset(x, y)))
+	end
+	local first, last = 1 + from * (whole - 1), 1 + to * (whole - 1)
+	put(first)
+	for at = math.floor(first) + 1, math.ceil(last) - 1 do
+		put(at)
+	end
+	put(last)
+	path:SetControlPoints(control)
+end
+
+function Lettering:_draw(amp: number)
+	local reach = self._length * self._to
+	local wiped = self.Width * self._from
+	local spread = self._thick * 0.86
+	for index, stroke in self._strokes do
+		local shown = math.clamp((reach - stroke.starts) / math.max(stroke.length, 0.01), 0, 1)
+		if self._from > 0 and stroke.points[1] < wiped then
+			shown = 0
+		end
+		local seed = if amp > 0 then self._tick * 2.3 + index * 1.9 else 0
+		for n, streak in stroke.streaks do
+			local path = stroke.paths[n]
+			local to = math.min(streak.to, shown)
+			local visible = to > streak.from + 0.01
+			path.Visible = visible
+			if visible then
+				drag(path, stroke, streak.across * spread, streak.from, to, amp, seed)
+			end
+		end
+	end
+	if self._label then
+		self._label.TextTransparency = 1 - math.clamp(self._to, 0, 1) * (1 - math.clamp(self._from, 0, 1))
+	end
+end
+
+function Lettering:_step(dt)
+	if self._writing then
+		self._writing += dt
+		self._to = math.clamp(self._writing / self._writeTime, 0, 1)
+		if self._to >= 1 then
+			self._writing = nil
+		end
+		self:_draw(0)
+	end
 	self._kick *= math.exp(-dt * 5)
-	local amp = self.Amp + (if Kit.ReducedFlash then self._kick * 0.25 else self._kick)
-	local count = #self._labels
-	for index, label in self._labels do
-		local at = index / count
-		local wave = math.sin(at * math.pi * 2 * self.Waves + clock * self.Speed + self._seed)
-			+ 0.5 * math.sin(at * math.pi * 7.3 - clock * self.Speed * 2.3)
-		-- A narrow glitch band drifts down the word, so the motion never looks like a plain sine.
-		local band = math.max(0, 1 - math.abs(((clock * 0.23 + self._seed) % 1.6) - at) * 14)
-		label.Position = UDim2.fromOffset(60 + math.round(amp * wave + band * amp * 3), label.Position.Y.Offset)
+	local amp = math.min(self.Amp + self._kick * (if Kit.ReducedFlash then 0.25 else 1), self.Cap * 0.09)
+	if amp < 0.25 then
+		if self._shaken then
+			self._shaken = false
+			self:_draw(0)
+		end
+		return
+	end
+	self._shaken = true
+	self._clock = (self._clock or 0) + dt
+	if self._clock >= 1 / Theme.Motion.Boil then
+		self._clock %= 1 / Theme.Motion.Boil
+		self._tick += 1
+		self:_draw(amp)
 	end
 end
 
-function Slit:Kick(pixels: number)
-	self._kick = math.max(self._kick, pixels)
+-- Writes the word from nothing. Skipped when the player has asked for less movement.
+function Lettering:Write(seconds: number?, delay: number?)
+	self._from = 0
+	if Kit.ReducedFlash then
+		self._to, self._writing = 1, nil
+	else
+		self._writing, self._writeTime, self._to = -(delay or 0), seconds or Theme.Motion.Write, 0
+	end
+	self:_draw(0)
 end
 
-function Slit:SetText(text: string)
-	for _, label in self._labels do
-		label.Text = text
+-- How much an eraser has taken off, from the left: 0 none, 1 all.
+function Lettering:Wipe(amount: number)
+	if amount ~= self._from then
+		self._from = amount
+		self:_draw(0)
 	end
 end
 
-function Slit:SetColor(color: Color3)
-	for _, label in self._labels do
-		label.TextColor3 = color
+function Lettering:Kick(pixels: number)
+	self._kick = math.max(self._kick, pixels * 0.12)
+end
+
+function Lettering:SetText(text: string)
+	text = text:upper()
+	if text ~= self.Text then
+		self.Text = text
+		self:_layout()
 	end
 end
 
-function Slit:SetTransparency(value: number)
-	for _, label in self._labels do
-		label.TextTransparency = value
+function Lettering:SetCap(cap: number)
+	if math.abs(cap - self.Cap) > 0.01 then
+		self.Cap = cap
+		self:_layout()
 	end
 end
 
-function Slit:Destroy()
+function Lettering:SetColor(color: Color3, ground: Color3?)
+	if color ~= self.Color or (ground and ground ~= self.Ground) then
+		self.Color = color
+		self.Ground = ground or self.Ground
+		self:_paint()
+	end
+end
+
+function Lettering:Destroy()
 	self.Instance:Destroy()
+end
+
+-- A line ruled by hand: two passes that do not quite agree. `Width` is in pixels; `Vertical` turns it.
+function Kit.Rule(parent: Instance, options)
+	local width = options.Width
+	local holder = Kit.New("Frame", {
+		Name = options.Name or "Rule",
+		Position = options.Position or UDim2.new(),
+		AnchorPoint = options.AnchorPoint or Vector2.zero,
+		Size = if options.Vertical then UDim2.fromOffset(6, width) else UDim2.fromOffset(width, 6),
+		ZIndex = options.ZIndex or 1,
+	})
+	local rule = { Instance = holder, _paths = {} }
+	local seed = options.Seed or width
+	for pass = 1, 2 do
+		local path = Instance.new("Path2D")
+		path.Thickness = (options.Thickness or Theme.Stroke.Rule) * (if pass == 1 then 1 else 0.6)
+		path.Parent = holder
+		local control = {}
+		local from, to = hash(seed + pass) * 6 * (pass - 1), width - hash(seed + pass * 5) * 14 * (pass - 1)
+		for index = 0, 7 do
+			local along = from + (to - from) * index / 7
+			local off = 3 + (hash(seed + index * 3.3 + pass * 11) - 0.5) * 2 * Theme.Stroke.Crooked + (pass - 1) * 1.6
+			table.insert(control, Path2DControlPoint.new(if options.Vertical then UDim2.fromOffset(off, along) else UDim2.fromOffset(along, off)))
+		end
+		path:SetControlPoints(control)
+		rule._paths[pass] = path
+	end
+	function rule:SetColor(color: Color3)
+		self._paths[1].Color3 = color
+		self._paths[2].Color3 = color:Lerp(options.Ground or Palette.Void, 0.45)
+	end
+	rule:SetColor(options.Color or Theme.Color.Rule)
+	holder.Parent = parent
+	return rule
 end
 
 --[[
 	A live trace, like an oscilloscope. trace:Draw(fn) samples fn(x) for x in [0, 1]; the result is in [-1, 1].
-	Uses one Path2D, so it stays cheap on phones.
+	Uses one Path2D, so it stays cheap on phones. Even at rest it wanders like a line somebody drew.
 ]]
 local Trace = {}
 Trace.__index = Trace
@@ -18018,14 +18553,18 @@ function Kit.Trace(parent: Instance, options)
 	path.ZIndex = options.ZIndex or 1
 	path.Parent = holder
 	holder.Parent = parent
-	return setmetatable({ Instance = holder, Path = path, Points = points }, Trace)
+	local wear = table.create(points)
+	for index = 1, points do
+		wear[index] = (hash(index * 1.7 + points) - 0.5) * Theme.Stroke.Crooked
+	end
+	return setmetatable({ Instance = holder, Path = path, Points = points, _wear = wear }, Trace)
 end
 
 function Trace:Draw(sample)
 	local control = table.create(self.Points)
 	for index = 1, self.Points do
 		local x = (index - 1) / (self.Points - 1)
-		control[index] = Path2DControlPoint.new(UDim2.fromScale(x, 0.5 - sample(x) * 0.5))
+		control[index] = Path2DControlPoint.new(UDim2.new(x, 0, 0.5 - sample(x) * 0.5, self._wear[index]))
 	end
 	self.Path:SetControlPoints(control)
 end
@@ -18034,7 +18573,8 @@ function Trace:SetColor(color: Color3)
 	self.Path.Color3 = color
 end
 
--- A circle, or part of one, drawn with Path2D. `from` and `to` are turns (0 to 1), clockwise from the top.
+-- A circle, or part of one, drawn freehand. `from` and `to` are turns (0 to 1), clockwise from the top.
+-- A whole one runs past its own start and misses it.
 function Kit.Arc(parent: Instance, options)
 	local path = Instance.new("Path2D")
 	path.Thickness = options.Thickness or 2
@@ -18050,10 +18590,16 @@ function Kit.Arc(parent: Instance, options)
 			return
 		end
 		path.Visible = true
+		local whole = span >= 0.999
+		if whole then
+			span = 1.035
+		end
 		local count = math.max(2, math.ceil(span * 40) + 1)
 		local control = table.create(count)
 		for index = 1, count do
-			local angle = (from + span * (index - 1) / (count - 1)) * 2 * math.pi
+			local part = (index - 1) / (count - 1)
+			local angle = (from + span * part) * 2 * math.pi
+			local r = r * (1 + math.sin(angle * 2 + 0.6) * 0.012 + (if whole then (part - 0.5) * 0.045 else 0))
 			control[index] = Path2DControlPoint.new(UDim2.fromScale(0.5 + math.sin(angle) * r, 0.5 - math.cos(angle) * r))
 		end
 		path:SetControlPoints(control)
@@ -18107,10 +18653,12 @@ function Kit.Sigil(parent: Instance, options)
 end
 
 --[[
-	A word you can press. No box: a hairline underneath starts to vibrate on hover or selection, like a plucked string.
-	Works with mouse, touch and gamepad selection.
+	A word you can press. Kind "Word" (the default) and "Tab" have a line underneath that shakes on hover or selection; a tab
+	keeps its line while chosen. Kind "Primary" is a block rubbed with the side of the chalk, and is what the screen is for.
+	Works with mouse, touch and gamepad selection. Presses sink a little and come back.
 ]]
 function Kit.WordButton(parent: Instance, options)
+	local primary = options.Kind == "Primary"
 	local size = options.TextSize or 30
 	local width = options.Width or 260
 	local height = options.Height or math.max(math.floor(size * 1.45), 44) -- never smaller than a thumb
@@ -18126,34 +18674,62 @@ function Kit.WordButton(parent: Instance, options)
 		SelectionImageObject = Kit.New("Frame", {}), -- the string is the focus indicator
 	})
 	local label = Kit.Text({
-		FontFace = options.Font or Kit.Display,
 		Text = options.Text,
 		TextSize = size,
-		TextColor3 = options.Color or Palette.Bone,
-		TextXAlignment = options.Align or Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, 0, 1, -6),
-		ZIndex = button.ZIndex,
+		TextColor3 = if primary then options.LabelColor or Theme.Color.OnChalk else options.Color or Theme.Color.Text,
+		TextXAlignment = if primary then Enum.TextXAlignment.Center else options.Align or Enum.TextXAlignment.Left,
+		Size = if primary then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 1, -6),
+		ZIndex = 3,
 		Parent = button,
 	})
+	local accent = options.Accent or Theme.Color.Text
+	local onBlock = options.LabelColor or Theme.Color.OnChalk
+	-- The block is a few broad strokes laid side by side, so its ends are ragged.
+	local rubbed = {}
+	if primary then
+		local rows = 7
+		for index = 1, rows do
+			local path = Instance.new("Path2D")
+			path.Thickness = height / rows + 1.5
+			path.ZIndex = 1
+			path.Parent = button
+			local y = (index - 0.5) / rows
+			path:SetControlPoints({
+				Path2DControlPoint.new(UDim2.new(0, hash(index * 3 + width) * 10, y, -1)),
+				Path2DControlPoint.new(UDim2.new(0.5, 0, y, (hash(index + width) - 0.5) * 3)),
+				Path2DControlPoint.new(UDim2.new(1, -hash(index * 7 + width) * 11, y, 1)),
+			})
+			rubbed[index] = path
+		end
+	end
 	local trace = Kit.Trace(button, {
 		Position = UDim2.new(0, 0, 1, -13),
 		Size = UDim2.new(1, 0, 0, 14),
 		Thickness = 1.5,
 		Points = 30,
-		Color = Palette.Soot,
-		ZIndex = button.ZIndex,
+		Color = Theme.Color.Rule,
+		ZIndex = 2,
 	})
+	trace.Instance.Visible = not primary
 	local self = { Instance = button, Label = label, Pressed = Signal.new(), Hovered = Signal.new(), Enabled = true, Active = false }
-	local energy, target = 0, 0
+	local energy, target, press = 0, 0, 0
 	local function flat()
 		return 0
 	end
 	trace:Draw(flat)
-	local accent = options.Accent or Palette.Signal
 	local function refresh()
-		target = if self.Enabled and (self._hover or self.Active) then 0.55 else 0
-		label.TextTransparency = if self.Enabled then 0 else 0.6
-		trace:SetColor(if target > 0 then accent else Palette.Soot)
+		target = if self.Enabled and self._hover then 0.5 elseif self.Active then 0.12 else 0
+		trace:SetColor(if self.Active or (self.Enabled and self._hover) then accent else Theme.Color.Rule)
+		trace.Path.Thickness = if self.Active then 3 else 1.6
+		if primary then
+			label.TextColor3 = if self.Enabled then onBlock else Theme.Color.Muted
+			local face = if not self.Enabled then Theme.Color.Rule elseif self._hover then accent:Lerp(Palette.Ash, 0.3) else accent
+			for index, path in rubbed do
+				path.Color3 = face:Lerp(options.Ground or Palette.Void, (if self.Enabled then 0 else 0.35) + hash(index * 2.9 + width) * 0.13)
+			end
+		else
+			label.TextTransparency = if self.Enabled then 0 else 0.6
+		end
 	end
 	local function setHover(on)
 		if on and not self._hover then
@@ -18178,11 +18754,19 @@ function Kit.WordButton(parent: Instance, options)
 	button.Activated:Connect(function()
 		if self.Enabled then
 			energy = 1.6
+			press = 1
 			self.Pressed:Fire()
 		end
 	end)
 	local resting = true
 	Kit.OnStep(button, function(dt, clock)
+		if press > 0 then
+			press = math.max(0, press - dt * Theme.Motion.Press)
+			label.Position = UDim2.fromOffset(0, math.ceil(press * 3))
+		end
+		if primary then
+			return
+		end
 		energy += (target - energy) * math.min(1, dt * 6)
 		if energy < 0.01 then
 			if not resting then
@@ -18196,6 +18780,7 @@ function Kit.WordButton(parent: Instance, options)
 			return math.sin(x * math.pi) * math.sin(x * math.pi * 6) * math.sin(clock * 34) * energy
 		end)
 	end)
+	refresh()
 	function self:SetText(text: string)
 		label.Text = text
 	end
@@ -18297,8 +18882,8 @@ return Kit
 							<string name="Name">Menu</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
 --[[
-	The left half of the lobby: a wordmark nailed to the bottom corner, a tuning scale of words above it, and one line
-	about when the dark comes. Screens replace all of it and are built on opening, destroyed on closing.
+	The left half of the lobby: when the dark comes, a list of words, and the name of the game chalked underneath.
+	Screens are a board pulled down over all of it, built on opening and destroyed on closing.
 ]]
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -18312,7 +18897,9 @@ local Modifiers = require(Shared.Modifiers)
 local Net = require(Shared.Net)
 local Palette = require(Shared.Palette)
 local Progression = require(Shared.Progression)
+local Alphabet = require(script.Parent.Alphabet)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 
 local Folder = script.Parent.Screens
 local Fx = require(Folder.Fx)
@@ -18421,18 +19008,16 @@ local function dismissHome(animate: boolean)
 end
 
 local function placeWordmark(parts, L)
-	-- The two words share one width, and the lower one is cut off by the bottom of the screen.
-	local crop = parts.mark2.Cap * 0.1
-	local lower = L.H + crop - parts.mark2.Cap * 0.5
-	local gap = L.Pick(9, 9)
+	-- The two words share one width and stand on the bottom of the screen.
+	local lower = L.H - L.Pick(34, 30) - parts.mark2.Cap * 0.5
 	parts.mark2:Place(UDim2.fromOffset(parts.markX, lower))
-	parts.mark1:Place(UDim2.fromOffset(parts.markX, lower - parts.mark2.Cap * 0.5 - gap - parts.mark1.Cap * 0.5))
+	parts.mark1:Place(UDim2.fromOffset(parts.markX, lower - parts.mark2.Cap * 0.5 - L.Pick(16, 14) - parts.mark1.Cap * 0.5))
 end
 
 local function buildRoster(parts, L)
 	-- Hangs from the coins. The corner below belongs to your own figure, which stands there in the dark.
-	local pitch = L.Pick(37, 38)
-	local nameSize = L.Pick(22, 32)
+	local pitch = L.Pick(42, 40)
+	local nameSize = L.Pick(24, 36)
 	local sigilSize = L.Pick(31, 36)
 	local holder = Kit.New("Frame", {
 		Name = "Roster",
@@ -18453,7 +19038,6 @@ local function buildRoster(parts, L)
 			frame = row,
 			spring = Kit.Spring(0, 5, 0.25),
 			name = Kit.Text({
-				FontFace = Kit.Display,
 				TextSize = nameSize,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -18464,12 +19048,12 @@ local function buildRoster(parts, L)
 			title = if L.Compact
 				then nil
 				else Kit.Text({
-					TextSize = 14,
-					TextColor3 = Palette.Ash,
+					TextSize = 18,
+					TextColor3 = Theme.Color.Muted,
 					TextXAlignment = Enum.TextXAlignment.Right,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					Position = UDim2.fromOffset(0, 20),
-					Size = UDim2.new(1, -sigilSize - 12, 0, 15),
+					Size = UDim2.new(1, -sigilSize - 12, 0, 17),
 					Parent = row,
 				}),
 			sigil = Kit.Sigil(row, {
@@ -18558,13 +19142,38 @@ local function buildHome()
 	local frame = Kit.New("Frame", { Name = "Home", Size = UDim2.fromScale(1, 1), Parent = root })
 	local parts = { frame = frame, L = L, loading = loading, buttons = {}, notes = {} }
 
+	-- The writing needs a board behind it; the room starts where that runs out.
+	local function shade(position, size, rotation, solid)
+		local slate = Kit.New("Frame", {
+			Name = "Slate",
+			Position = position,
+			Size = size,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Palette.Void,
+			ZIndex = 0,
+			Parent = frame,
+		})
+		Kit.New("UIGradient", {
+			Rotation = rotation,
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, solid), NumberSequenceKeypoint.new(0.62, math.min(1, solid + 0.12)), NumberSequenceKeypoint.new(1, 1) }),
+			Parent = slate,
+		})
+	end
+	shade(UDim2.new(), UDim2.fromScale(L.Pick(0.5, 0.66), 1), 0, 0.06)
+	-- Behind the register it also thins out downwards, because your own figure stands in that corner.
+	local from, bands = L.Pick(0.58, 0.54), 12
+	shade(UDim2.fromScale(from, 0), UDim2.fromScale(1 - from, 0.5), 180, 0.04)
+	for band = 1, bands do
+		shade(UDim2.fromScale(from, 0.5 + (band - 1) * 0.02), UDim2.new(1 - from, 0, 0.02, 0), 180, 0.04 + 0.84 * band / bands)
+	end
+
 	if not loading then
 		-- The plate itself is the clap button. It lies under everything else on the page.
 		local plate = Kit.New("TextButton", {
 			Name = "Plate",
 			Text = "",
 			Selectable = false,
-			ZIndex = 0,
+			ZIndex = 1,
 			Position = UDim2.fromOffset(L.W * 0.46, 0),
 			Size = UDim2.fromOffset(L.W * 0.54, L.H),
 			Parent = frame,
@@ -18576,58 +19185,49 @@ local function buildHome()
 		end)
 	end
 
-	local phaseTop = L.Pick(60, 10)
+	local phaseTop = L.Pick(54, 10)
 	parts.phase = Kit.Text({
 		Name = "Phase",
-		FontFace = Kit.Display,
-		TextSize = L.Pick(50, 66),
+		TextSize = L.Pick(54, 70),
 		Position = UDim2.fromOffset(L.HeadX, phaseTop),
 		Size = UDim2.fromOffset(L.Pick(540, 760), L.Pick(48, 62)),
 		Parent = frame,
 	})
 	parts.status = Kit.Text({
 		Name = "Status",
-		TextSize = L.Mono,
-		TextColor3 = Palette.Ash,
-		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(48, 60)),
-		Size = UDim2.fromOffset(L.Pick(560, 900), L.Pick(22, 32)),
+		TextSize = L.Body,
+		TextColor3 = Theme.Color.Muted,
+		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(50, 60)),
+		Size = UDim2.fromOffset(L.Pick(560, 900), L.Pick(24, 32)),
 		Parent = frame,
 	})
 	parts.rule = Kit.Text({
 		Name = "Rule",
-		TextSize = L.Mono,
-		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(70, 92)),
-		Size = UDim2.fromOffset(L.Pick(620, 1100), L.Pick(22, 32)),
+		TextSize = L.Body,
+		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(76, 92)),
+		Size = UDim2.fromOffset(L.Pick(620, 1100), L.Pick(24, 32)),
 		Visible = not loading,
 		Parent = frame,
 	})
 
-	local listTop = L.Pick(166, 142)
+	local listTop = L.Pick(172, 142)
 	local listBottom = listTop
 	if not loading then
 		local pitch = L.Touch
 		local columns = L.Pick(1, 2)
 		local perColumn = math.ceil(#WORDS / columns)
 		listBottom = listTop + perColumn * pitch
-		local wordX = L.X + L.Pick(34, 0)
+		local wordX = L.X + L.Pick(30, 0)
 
-		-- The tuning scale: a needle slides to whichever word is live.
+		-- A margin line, like the one in an exercise book, and a stick of your own chalk that points at the live word.
 		if not L.Compact then
-			for index = 0, #WORDS * 5 do
-				local major = index % 5 == 2
-				Kit.Line({
-					Name = "Mark",
-					Position = UDim2.fromOffset(L.X, math.floor(listTop + (index + 0.5) * pitch / 5)),
-					Size = UDim2.fromOffset(if major then 14 else 6, 1),
-					BackgroundColor3 = if major then Palette.Ash else Palette.Soot,
-					Parent = frame,
-				})
-			end
+			Kit.Rule(frame, { Name = "Margin", Vertical = true, Width = perColumn * pitch - 6, Position = UDim2.fromOffset(L.X + 6, listTop) })
 			parts.needle = Kit.Line({
 				Name = "Needle",
-				Position = UDim2.fromOffset(L.X - 14, listTop + pitch * 0.5),
-				Size = UDim2.fromOffset(38, 2),
+				Position = UDim2.fromOffset(L.X - 14, listTop + pitch * 0.5 - 3),
+				Size = UDim2.fromOffset(30, 6),
 				BackgroundColor3 = Palette.Get(S.State.Me.colour),
+				ZIndex = 3,
 				Parent = frame,
 			})
 			parts.needleSpring = Kit.Spring(0.5, 4, 0.55)
@@ -18640,7 +19240,7 @@ local function buildHome()
 			local button = Kit.WordButton(frame, {
 				Name = word.id,
 				Text = word.text,
-				TextSize = L.Pick(38, 60),
+				TextSize = L.Pick(38, 58),
 				Width = L.Pick(178, 236),
 				Height = pitch,
 				Position = UDim2.fromOffset(x, y),
@@ -18650,7 +19250,7 @@ local function buildHome()
 			parts.notes[index] = Kit.Text({
 				Name = "Note",
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = Theme.Color.Muted,
 				Position = UDim2.fromOffset(x + L.Pick(190, 244), y),
 				Size = UDim2.fromOffset(L.Pick(150, 104), pitch - 4),
 				Parent = frame,
@@ -18680,7 +19280,7 @@ local function buildHome()
 			stop = Kit.OnStep(self.needle, function(dt)
 				local spring = self.needleSpring
 				spring:Step(dt)
-				self.needle.Position = UDim2.fromOffset(L.X - 14, math.floor(listTop + spring.Value * pitch))
+				self.needle.Position = UDim2.fromOffset(L.X - 14, math.floor(listTop + spring.Value * pitch) - 3)
 				if math.abs(spring.Target - spring.Value) < 0.003 and math.abs(spring.Velocity) < 0.01 then
 					stop()
 					stop = nil
@@ -18692,48 +19292,46 @@ local function buildHome()
 		parts.hint = Kit.Text({
 			Name = "Hint",
 			TextSize = L.Small,
-			TextColor3 = Palette.Ash,
+			TextColor3 = Theme.Color.Muted,
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromOffset(0, L.H - L.Pick(22, 16)),
-			Size = UDim2.fromOffset(L.Pick(330, 520), L.Pick(20, 30)),
+			Position = UDim2.fromOffset(0, L.H - L.Pick(30, 26)),
+			Size = UDim2.fromOffset(L.Pick(330, 520), L.Pick(22, 32)),
 			Text = clapHint(),
 			Parent = frame,
 		})
 	end
 
-	-- Whatever height is left belongs to the wordmark. Together the two words are about 0.56 of their width tall.
-	local room = L.H - listBottom - L.Pick(14, 10)
-	local markWidth = math.min(if loading then L.W * 0.62 else L.W * 0.43, room / 0.515)
-	parts.markX = L.Pick(-7, 84)
+	-- Whatever height is left belongs to the wordmark.
+	local marks = { "SOUND", "HUNTER" }
+	local tall = 1 / Alphabet.Measure(marks[1]) + 1 / Alphabet.Measure(marks[2])
+	local room = L.H - listBottom - L.Pick(72, 62)
+	local markWidth = math.min(if loading then L.W * 0.6 else L.W * 0.36, room / tall)
+	parts.markX = L.X
 	if parts.hint then
-		parts.hint.Position = UDim2.fromOffset(parts.markX + markWidth + 36, L.H - L.Pick(22, 16))
+		parts.hint.Position = UDim2.fromOffset(parts.markX + markWidth + 40, L.H - L.Pick(30, 26))
 	end
-	-- In a frame of its own: the arrival moves that frame, while a late font may still move the words inside it.
+	-- In a frame of its own, so that arriving moves the frame and never the words inside it.
 	local corner = Kit.New("Frame", { Name = "Wordmark", Size = UDim2.fromScale(1, 1), Parent = frame })
-	local function fitted()
-		if parts.mark1 and parts.mark2 then
-			placeWordmark(parts, L)
-		end
-	end
-	for index, text in { "SOUND", "HUNTER" } do
-		parts["mark" .. index] = Fx.Headline(corner, {
+	for index, text in marks do
+		local mark = Fx.Headline(corner, {
 			Text = text,
 			Width = markWidth,
 			Position = UDim2.new(),
-			Slices = 30,
-			Amp = 2.2,
-			Speed = 1.3 + index * 0.35,
-			Fitted = fitted,
+			Ground = Palette.Void,
+			Weight = 0.115,
 		})
+		mark:Write(0.7, 0.1 + index * 0.35)
+		parts["mark" .. index] = mark
 	end
-	fitted()
+	placeWordmark(parts, L)
 
 	if loading then
 		local trace = Kit.Trace(frame, {
 			Position = UDim2.fromOffset(L.X, phaseTop + L.Pick(84, 100)),
 			Size = UDim2.fromOffset(L.Pick(420, 700), 60),
 			Points = 50,
-			Color = Palette.Ash,
+			Color = Theme.Color.Muted,
+			Thickness = 3,
 		})
 		Kit.OnStep(trace.Instance, function(_, clock)
 			local tuned = 0.5 + 0.5 * math.sin(clock * 1.3)
@@ -18771,7 +19369,7 @@ local function buildAside()
 	end
 	local L = Fx.Layout()
 	local width = L.Pick(260, 360)
-	local line = L.Pick(24, 34)
+	local line = L.Pick(27, 36)
 	local frame = Kit.New("Frame", {
 		Name = "Purse",
 		AnchorPoint = Vector2.new(1, 0),
@@ -18783,15 +19381,15 @@ local function buildAside()
 	aside = { frame = frame }
 	for index, key in { "coins", "level" } do
 		aside[key] = Kit.Text({
-			FontFace = Kit.MonoBold,
-			TextSize = L.Pick(20, 30),
+			TextSize = L.Pick(26, 36),
+			TextColor3 = if key == "coins" then Theme.Color.Currency else Theme.Color.Text,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Position = UDim2.fromOffset(0, (index - 1) * line),
 			Size = UDim2.new(1, 0, 0, line),
 			Parent = frame,
 		})
 	end
-	Kit.Line({ Position = UDim2.fromOffset(0, line * 2 + 8), BackgroundColor3 = Palette.Soot, Parent = frame })
+	Kit.Rule(frame, { Width = width, Position = UDim2.fromOffset(0, line * 2 + 6) })
 	aside.bar = Kit.Line({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, line * 2 + 7), Size = UDim2.fromOffset(0, 3), Parent = frame })
 end
 
@@ -18819,7 +19417,7 @@ function Menu:Refresh()
 	if not home.loading then
 		for index, word in WORDS do
 			home.notes[index].Text = noteFor(word.id)
-			home.notes[index].TextColor3 = if word.id == "Tutorial" then Palette.Bone else Palette.Ash
+			home.notes[index].TextColor3 = if word.id == "Tutorial" then Palette.Bone else Theme.Color.Muted
 			if word.id == "Invite" then
 				home.buttons[index]:SetEnabled(invitable == true)
 			end
@@ -18853,39 +19451,13 @@ local function dismissPage(animate: boolean)
 		GuiService.SelectedObject = nil
 	end
 	if animate then
-		old.Scrim:Destroy() -- the dark lifts at once, only the writing is swept away
+		old.Board:Destroy() -- the board goes up at once, only the writing is wiped away
 		Fx.Scatter(old.Content, function()
 			old:Destroy()
 		end)
 	else
 		old:Destroy()
 	end
-end
-
-local function buildScrim(parent, L)
-	local scrim = Kit.New("Frame", { Name = "Scrim", Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = parent })
-	if L.Compact then
-		scrim.BackgroundTransparency = 0.12
-		scrim.BackgroundColor3 = Palette.Void
-		return
-	end
-	local function shade(position, size, rotation, keys)
-		local frame = Kit.New("Frame", {
-			Position = position,
-			Size = size,
-			BackgroundTransparency = 0,
-			BackgroundColor3 = Palette.Void,
-			ZIndex = 0,
-			Parent = scrim,
-		})
-		local points = {}
-		for _, key in keys do
-			table.insert(points, NumberSequenceKeypoint.new(key[1], key[2]))
-		end
-		Kit.New("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new(points), Parent = frame })
-	end
-	shade(UDim2.new(), UDim2.new(0.68, 0, 1, 0), 0, { { 0, 0.08 }, { 0.72, 0.2 }, { 1, 1 } })
-	shade(UDim2.new(0, 0, 1, -330), UDim2.new(1, 0, 0, 330), 90, { { 0, 1 }, { 0.35, 0.25 }, { 1, 0.08 } })
 end
 
 function Menu:Open(id: string)
@@ -18897,31 +19469,29 @@ function Menu:Open(id: string)
 	self.Current = id
 	local Screen = require(Folder[id])
 	local L = Fx.Layout()
-	L.Bottom = L.H - L.Pick(72, L.Touch + 8)
+	L.Bottom = L.H - L.Pick(76, L.Touch + 20)
 	pageMaid = Maid.new()
 	page = Kit.New("Frame", { Name = id, Size = UDim2.fromScale(1, 1), Parent = root })
-	buildScrim(page, L)
+	Fx.Board(page, L)
 	local content = Kit.New("Frame", { Name = "Content", Size = UDim2.fromScale(1, 1), Parent = page })
 	local title = Fx.Headline(content, {
 		Text = Screen.Title,
 		Cap = L.Pick(56, 56),
-		Position = UDim2.fromOffset(L.HeadX, L.Pick(98, 48)),
-		Slices = 18,
-		Amp = 1.8,
+		Position = UDim2.fromOffset(L.HeadX, L.Pick(88, 48)),
 	})
-	title:Kick(46)
+	title:Write()
 	Fx.SandLine(content, {
-		Position = UDim2.fromOffset(L.HeadX, L.Pick(130, 84)),
-		Width = L.Pick(L.W * 0.5 - L.HeadX, L.W * 0.62 - L.HeadX),
+		Position = UDim2.fromOffset(L.HeadX, L.Pick(126, 84)),
+		Width = L.Pick(L.Right - L.HeadX, L.W * 0.62 - L.HeadX),
 		Seed = #id,
 	})
 	local back = Kit.WordButton(content, {
 		Name = "Back",
 		Text = "BACK",
-		TextSize = L.Pick(32, 52),
-		Width = L.Pick(66, 120),
+		TextSize = L.Type("Button"),
+		Width = L.Pick(70, 120),
 		Height = L.Touch,
-		Position = UDim2.fromOffset(L.X, L.H - L.Pick(L.Touch + 14, L.Touch + 2)),
+		Position = UDim2.fromOffset(L.X, L.H - L.Pick(L.Touch + 20, L.Touch + 14)),
 		Accent = Palette.Get(S.State.Me.colour),
 	})
 	back.Pressed:Connect(function()
@@ -18930,10 +19500,10 @@ function Menu:Open(id: string)
 	local device = S.Input and S.Input.Device
 	Kit.Text({
 		Name = "Keys",
-		Text = if device == "Gamepad" then "B goes back. L1 and R1 change page." elseif device == "Touch" then "" else "Backspace goes back. 1 to 5 change page.",
+		Text = if device == "Gamepad" then "B goes back. L1 and R1 change page." elseif device == "Touch" then "" else "Backspace goes back. 1 to 5 open the other pages.",
 		TextSize = L.Small,
-		TextColor3 = Palette.Ash,
-		Position = UDim2.fromOffset(L.X + L.Pick(92, 160), L.H - L.Pick(L.Touch + 14, L.Touch + 2)),
+		TextColor3 = Theme.Color.Muted,
+		Position = UDim2.fromOffset(L.X + L.Pick(92, 160), L.H - L.Pick(L.Touch + 20, L.Touch + 14)),
 		Size = UDim2.fromOffset(L.Pick(420, 700), L.Touch - 4),
 		Parent = content,
 	})
@@ -19107,7 +19677,7 @@ end
 function Menu:Start()
 	gui, root = Kit.Screen("Menu", 20)
 	gui.Enabled = false
-	Kit.ReducedFlash = S.State.Settings.reducedFlash
+	Kit.Reduce(S.State.Settings)
 
 	S.State.MeChanged:Connect(function()
 		self:Update()
@@ -19120,7 +19690,7 @@ function Menu:Start()
 	end)
 	local mode = S.State.Settings.palette
 	S.State.SettingsChanged:Connect(function(settings)
-		Kit.ReducedFlash = settings.reducedFlash
+		Kit.Reduce(settings)
 		if settings.palette ~= mode then
 			mode = settings.palette
 			self:Refresh()
@@ -19203,7 +19773,7 @@ return Menu
 						<Properties>
 							<string name="Name">Results</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- What the round came to: your place, taller than the screen, and beside it the bill, added up out loud.
+-- What the round came to: a school report on paper, marked in red pen, and your place in class chalked up beside it.
 local GuiService = game:GetService("GuiService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -19212,6 +19782,7 @@ local Palette = require(Shared.Palette)
 local Progression = require(Shared.Progression)
 local Signal = require(Shared.Signal)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Fx = require(script.Parent.Screens.Fx)
 
 local Results = {
@@ -19305,58 +19876,110 @@ local function build(settled: boolean)
 	local won = place == 1
 	local heard = not won and death and death.cause == "Listener"
 	local mine = Palette.Get(S.State.Me.colour)
-	local ink = if won then mine elseif heard then Palette.Listener else Fx.Mix(Palette.Bone, Palette.Void, 0.18)
+	local chalk = if won then mine elseif heard then Palette.Listener else Theme.Color.Text
+	local inked = Fx.Mix(mine, Palette.Ink, 0.42) -- chalk colours are too pale for paper
 
 	local frame = Kit.New("Frame", { Name = "Results", Size = UDim2.fromScale(1, 1), Parent = root })
 	view = { frame = frame, L = L, lines = {} }
 
-	-- A win holds still and breathes. A loss drifts apart. The Listener's version cannot be read comfortably.
-	local edge = L.Right - L.Pick(96, 100) -- the figure stops here, and its "RD" hangs off the shoulder
+	local paperX, paperY = L.Pick(36, 78), L.Pick(20, 8)
+	local pad = L.Pick(34, 46)
+	local left = paperX + pad
+	local width = L.Pick(math.min(610, L.W * 0.47), 800)
+	local paper = Kit.New("Frame", {
+		Name = "Paper",
+		Position = UDim2.fromOffset(paperX, paperY),
+		Size = UDim2.fromOffset(width + pad * 2, L.H - paperY * 2),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.Color.Paper,
+		ZIndex = 0,
+		Parent = frame,
+	})
+	Kit.New("Frame", { Name = "Margin", Position = UDim2.fromOffset(pad - 14, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundTransparency = 0.55, BackgroundColor3 = Theme.Color.Pen, Parent = paper })
+
+	-- Your place in class, on the board beside the paper.
+	local boardFrom = paperX + width + pad * 2
+	local middle = boardFrom + (L.W - boardFrom) * 0.5
 	local art = Kit.New("Frame", { Name = "Place", Size = UDim2.fromScale(1, 1), Parent = frame })
 	local numeral = Fx.Headline(art, {
 		Text = tostring(place),
-		Room = 3,
-		Cap = L.H * (if place < 10 then 1.06 else 0.6),
-		Align = Enum.TextXAlignment.Right,
-		Position = UDim2.fromOffset(edge, L.H * 0.53),
-		Slices = 30,
-		Amp = if won then 5 elseif heard then 26 else 15,
-		Speed = if won then 0.9 elseif heard then 3.4 else 0.55,
-		Waves = if won then 1.1 else 2.6,
-		Color = ink,
+		Cap = L.H * 0.52,
+		Width = (L.W - boardFrom) * 0.5,
+		Weight = 0.085,
+		Position = UDim2.new(),
+		Amp = if heard then 3 else 0,
+		Color = chalk,
 	})
 	view.numeral = numeral
-	Fx.Headline(art, {
+	numeral:Place(UDim2.fromOffset(middle - numeral.Width * 0.5 - L.Pick(24, 30), L.H * 0.5))
+	local shoulder = middle + numeral.Width * 0.5 - L.Pick(4, 6)
+	local suffix = Fx.Headline(art, {
 		Text = Results.Suffix(place),
-		Cap = L.Pick(66, 74),
-		Position = UDim2.fromOffset(edge + L.Pick(14, 16), L.Pick(74, 84)),
-		Color = ink,
-		Slices = 14,
+		Cap = L.Pick(54, 60),
+		Position = UDim2.fromOffset(shoulder, L.H * 0.5 - numeral.Cap * 0.5 + L.Pick(27, 30)),
+		Color = chalk,
 	})
 	Kit.Text({
-		Text = "of " .. total,
-		TextSize = L.Pick(24, 32),
-		Position = UDim2.fromOffset(edge + L.Pick(16, 18), L.Pick(116, 130)),
-		Size = UDim2.fromOffset(120, 34),
+		Name = "Heading",
+		Text = "Place in class",
+		TextSize = L.Pick(28, 40),
+		TextColor3 = Theme.Color.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromOffset(middle, L.H * 0.5 - numeral.Cap * 0.5 - L.Pick(24, 22)),
+		Size = UDim2.fromOffset(L.W - boardFrom, L.Pick(32, 44)),
 		Parent = art,
 	})
-	local left = L.X
-	local width = L.Pick(math.min(600, L.W * 0.48), 800)
+	Kit.Text({
+		Name = "Of",
+		Text = ("out of %d"):format(total),
+		TextSize = L.Pick(28, 40),
+		TextColor3 = Theme.Color.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromOffset(middle, L.H * 0.5 + numeral.Cap * 0.5 + L.Pick(24, 22)),
+		Size = UDim2.fromOffset(L.W - boardFrom, L.Pick(32, 44)),
+		Parent = art,
+	})
+	if not settled then
+		numeral:Write(0.5, 0.25)
+		suffix:Write(0.25, 0.7)
+	end
+
+	local headX = L.Pick(left, L.HeadX)
+	if not L.Compact then
+		-- What the school printed, as opposed to what somebody wrote on it.
+		for index, text in { "SCHOOL REPORT", "ROUND " .. tostring(S.State.Round.round or 1) } do
+			Kit.Text({
+				Name = "Printed" .. index,
+				FontFace = Kit.Print,
+				Text = text,
+				TextSize = 16,
+				TextColor3 = Theme.Color.PaperMuted,
+				TextXAlignment = if index == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
+				Position = UDim2.fromOffset(left, paperY + 18),
+				Size = UDim2.fromOffset(width, 20),
+				Parent = frame,
+			})
+		end
+	end
 	local killer = death and death.by and S.State.RosterEntry(death.by)
 	view.title = Fx.Headline(frame, {
 		Text = Results.Headline(result, death and death.cause, killer and killer.name),
-		Cap = L.Pick(46, 48),
-		Width = L.Pick(width, L.W * 0.44),
-		Position = UDim2.fromOffset(L.HeadX, L.Pick(94, 46)),
-		Slices = 14,
+		Cap = L.Pick(38, 42),
+		Width = left + width - headX,
+		Position = UDim2.fromOffset(headX, L.Pick(92, 48)),
+		Color = Theme.Color.Pen,
+		Ground = Theme.Color.Paper,
+		Weight = 0.105,
 	})
 
 	local winnerTop = L.Pick(130, 80)
 	local sigilSize = L.Pick(34, 40)
 	local winner = Kit.New("Frame", {
 		Name = "Winner",
-		Position = UDim2.fromOffset(L.HeadX, winnerTop),
-		Size = UDim2.fromOffset(L.Pick(width, 680), sigilSize),
+		Position = UDim2.fromOffset(headX, winnerTop),
+		Size = UDim2.fromOffset(left + width - headX, sigilSize),
 		Parent = frame,
 	})
 	local line
@@ -19368,11 +19991,13 @@ local function build(settled: boolean)
 		line = "Nobody won. That takes effort."
 	end
 	if result.winner then
-		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = math.max(1, result.winnerColour or 1) })
+		local colour = math.max(1, result.winnerColour or 1)
+		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = colour, Color = Fx.Mix(Palette.Get(colour), Palette.Ink, 0.42) })
 	end
 	Kit.Text({
 		Text = line,
-		TextSize = L.Pick(20, 30),
+		TextSize = L.Pick(25, 34),
+		TextColor3 = Theme.Color.PaperText,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = UDim2.fromOffset(if result.winner then sigilSize + 14 else 0, 0),
 		Size = UDim2.new(1, -sigilSize - 14, 1, 0),
@@ -19380,10 +20005,10 @@ local function build(settled: boolean)
 	})
 
 	-- Bottom up: button, wire, small print, total. The bill takes what is left.
-	local buttonTop = L.H - L.Touch - L.Pick(14, 4)
+	local buttonTop = L.H - paperY - L.Touch - L.Pick(16, 10)
 	local wireTop = buttonTop - L.Pick(48, 46)
 	local notes = Results.Notes(result)
-	local noteLine = L.Pick(21, 31)
+	local noteLine = L.Pick(24, 33)
 	local notesTop = wireTop - math.max(1, #notes) * noteLine - L.Pick(8, 0)
 	local totalHeight = L.Pick(40, 42)
 	local billTop = winnerTop + sigilSize + L.Pick(18, 8)
@@ -19398,15 +20023,14 @@ local function build(settled: boolean)
 		Size = UDim2.fromOffset(width, pitch * count),
 		Parent = frame,
 	})
-	local textSize = math.floor(math.min(L.Pick(24, 32), pitch * L.Pick(0.7, 0.88)))
-	local function amounts(parent, y, height, size, font)
+	local textSize = math.floor(math.min(L.Pick(26, 34), pitch * L.Pick(0.78, 0.9)))
+	local function amounts(parent, y, height, size)
 		local made = {}
 		for index, x in { coinsAt, xpAt } do
 			made[index] = Kit.Text({
-				FontFace = font,
 				TextSize = size,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				TextColor3 = if index == 1 then Palette.Bone else Palette.Ash,
+				TextColor3 = if index == 1 then Theme.Color.PaperText else Theme.Color.PaperMuted,
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.fromOffset(x, y),
 				Size = UDim2.fromOffset(cell, height),
@@ -19417,12 +20041,14 @@ local function build(settled: boolean)
 	end
 	for index, entry in result.lines do
 		local y = (index - 1) * pitch
-		local made = amounts(bill, y, pitch, textSize, Kit.Mono)
+		local made = amounts(bill, y, pitch, textSize)
+		Kit.Line({ Name = "Feint", Position = UDim2.fromOffset(0, y + pitch - 1), BackgroundColor3 = Theme.Color.PaperRule, Parent = bill })
 		view.lines[index] = {
 			entry = entry,
 			label = Kit.Text({
 				Text = entry.label,
 				TextSize = textSize,
+				TextColor3 = Theme.Color.PaperText,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Position = UDim2.fromOffset(0, y),
 				Size = UDim2.fromOffset(coinsAt - cell, pitch),
@@ -19440,9 +20066,15 @@ local function build(settled: boolean)
 		Size = UDim2.fromOffset(width, totalHeight),
 		Parent = frame,
 	})
-	Kit.Line({ BackgroundColor3 = Palette.Soot, Parent = sum })
-	view.total = amounts(sum, 4, totalHeight - 4, L.Pick(28, 36), Kit.MonoBold)
-	view.total[2].TextColor3 = Palette.Bone
+	Kit.Rule(sum, { Width = width, Color = Theme.Color.PaperText, Ground = Theme.Color.Paper })
+	view.total = amounts(sum, 6, totalHeight - 6, L.Pick(34, 40))
+	view.total[2].TextColor3 = Theme.Color.PaperText
+
+	-- The rest of the form is ruled and empty, as they come.
+	local gap = L.Pick(34, 42)
+	for y = totalTop + totalHeight + gap, notesTop - 10, gap do
+		Kit.Line({ Name = "Feint", Position = UDim2.fromOffset(left, y), Size = UDim2.fromOffset(width, 1), BackgroundColor3 = Theme.Color.PaperRule, BackgroundTransparency = 0.35, Parent = frame })
+	end
 
 	-- The winner's figure is stamped on the bill like a seal, in whatever space the bill leaves.
 	local sealTop = totalTop + totalHeight + 8
@@ -19455,6 +20087,7 @@ local function build(settled: boolean)
 			Position = UDim2.fromOffset(left + width, sealTop),
 		})
 		view.sand:SetColour(S.State.Me.colour, settled)
+		view.sand:SetColor(inked)
 	end
 
 	view.notes = {}
@@ -19462,8 +20095,8 @@ local function build(settled: boolean)
 		view.notes[index] = Kit.Text({
 			Name = "Note",
 			Text = text,
-			TextSize = L.Pick(17, 26),
-			TextColor3 = Palette.Ash,
+			TextSize = L.Pick(21, 30),
+			TextColor3 = Theme.Color.PaperMuted,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Position = UDim2.fromOffset(left, notesTop + (index - 1) * noteLine),
 			Size = UDim2.fromOffset(width, noteLine),
@@ -19479,29 +20112,31 @@ local function build(settled: boolean)
 		Size = UDim2.fromOffset(width, 40),
 		Parent = frame,
 	})
-	local run = width - L.Pick(120, 180)
-	Kit.Line({ Position = UDim2.fromOffset(0, 20), Size = UDim2.fromOffset(run, 1), BackgroundColor3 = Palette.Soot, Parent = wire })
-	Kit.Line({ Position = UDim2.fromOffset(run, 10), Size = UDim2.fromOffset(2, 21), BackgroundColor3 = Palette.Ash, Parent = wire })
+	local run = width - L.Pick(176, 230)
+	Kit.Line({ Position = UDim2.fromOffset(0, 20), Size = UDim2.fromOffset(run, 1), BackgroundColor3 = Theme.Color.PaperRule, Parent = wire })
+	Kit.Line({ Position = UDim2.fromOffset(run, 10), Size = UDim2.fromOffset(2, 21), BackgroundColor3 = Theme.Color.PaperMuted, Parent = wire })
 	view.run = run
-	view.wire = Kit.Trace(wire, { Size = UDim2.fromOffset(run, 40), Points = 50, Thickness = L.Pick(2, 3), Color = mine })
+	view.wire = Kit.Trace(wire, { Size = UDim2.fromOffset(run, 40), Points = 50, Thickness = L.Pick(3, 4), Color = inked })
 	view.level = Fx.Headline(wire, {
-		Text = "LV 1",
-		Room = 7,
+		Text = "LEVEL 1",
 		Cap = L.Pick(26, 34),
 		Width = width - run - 16,
 		Position = UDim2.fromOffset(run + 16, 20),
-		Slices = 10,
-		Amp = 0.5,
+		Color = Theme.Color.PaperText,
+		Ground = Theme.Color.Paper,
 	})
 
 	view.rematch = Kit.WordButton(frame, {
 		Name = "Rematch",
 		Text = "REMATCH",
-		TextSize = L.Pick(40, 60),
-		Width = L.Pick(130, 210),
+		Kind = "Primary",
+		LabelColor = Theme.Color.Paper,
+		Ground = Theme.Color.Paper,
+		TextSize = L.Pick(32, 50),
+		Width = L.Pick(170, 270),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(left, buttonTop),
-		Accent = mine,
+		Accent = Theme.Color.PaperText,
 	})
 	view.rematch.Pressed:Connect(function()
 		if not voted then
@@ -19513,18 +20148,17 @@ local function build(settled: boolean)
 	end)
 	view.wait = Kit.Text({
 		Name = "Next",
-		TextSize = L.Pick(17, 26),
-		TextColor3 = Palette.Ash,
+		TextSize = L.Pick(21, 30),
+		TextColor3 = Theme.Color.PaperMuted,
 		TextWrapped = true,
-		Position = UDim2.fromOffset(left + L.Pick(150, 240), buttonTop),
-		Size = UDim2.fromOffset(width - L.Pick(150, 240), L.Touch - 4),
+		Position = UDim2.fromOffset(left + L.Pick(190, 296), buttonTop),
+		Size = UDim2.fromOffset(width - L.Pick(190, 296), L.Touch - 2),
 		Parent = frame,
 	})
 	Results:_rematch()
 	if not settled then
 		Fx.Settle(frame)
-		view.numeral:Kick(if Kit.ReducedFlash then 60 else 170)
-		view.title:Kick(40)
+		view.title:Write(0.6, 0.35)
 	end
 end
 
@@ -19601,7 +20235,7 @@ local function animate(dt: number, clock: number)
 			Fx.Sound("Level")
 		end
 		view.shownLevel = level
-		view.level:SetText("LV " .. level)
+		view.level:SetText("LEVEL " .. level)
 	end
 	local fill = math.clamp(into / need, 0, 1)
 	view.wire.Path.Visible = fill > 0.004
@@ -19684,7 +20318,7 @@ function Results:Start()
 	gui.Enabled = false
 	self.Backdrop = Kit.New("Frame", {
 		Name = "Backdrop",
-		BackgroundColor3 = Palette.Void,
+		BackgroundColor3 = Theme.Color.Surface,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 0,
 		Active = true,
@@ -19745,6 +20379,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 
 local Boards = { Title = "BOARDS" }
@@ -19797,7 +20432,8 @@ function Boards.Open(ctx)
 		local width = L.Pick(#entry[2] * 13 + 16, #entry[2] * 22 + 20)
 		tabs[entry[1]] = Kit.WordButton(content, {
 			Text = entry[2],
-			TextSize = L.Pick(28, 48),
+			Kind = "Tab",
+			TextSize = L.Type("Tab"),
 			Width = width,
 			Height = L.Touch,
 			Position = UDim2.fromOffset(x, tabTop),
@@ -19815,8 +20451,8 @@ function Boards.Open(ctx)
 		sum += weight
 	end
 	local unit = room / sum
-	local width = L.Pick(math.min(640, L.W * 0.52), L.Right - L.X)
-	local gutter = L.Pick(112, 170) -- numerals live here, the big ones hard against the edge of the screen
+	local width = L.Pick(L.W * 0.72, L.Right - L.X)
+	local gutter = L.Pick(96, 170) -- the numerals live here
 	local rows = {}
 	local y = top
 	for index = 1, ROWS do
@@ -19834,32 +20470,27 @@ function Boards.Open(ctx)
 			entry.numeral = Fx.Headline(row, {
 				Text = tostring(index),
 				Room = 2,
-				Cap = height * 0.9,
-				Position = UDim2.fromOffset(L.Pick(6 - L.X, 0), height * 0.5),
-				Slices = 22 - index * 4,
-				Amp = 3 - index * 0.6,
+				Cap = height * 0.66,
+				Position = UDim2.fromOffset(0, height * 0.5),
 			})
 		else
 			entry.rank = Kit.Text({
-				FontFace = Kit.MonoBold,
-				TextSize = math.min(L.Pick(20, 28), height * 0.9),
-				TextColor3 = Palette.Ash,
+				TextSize = math.min(L.Pick(24, 32), height * 0.9),
+				TextColor3 = Theme.Color.Muted,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Size = UDim2.new(0, gutter - 26, 1, 0),
+				Size = UDim2.new(0, gutter - 34, 1, 0),
 				Parent = row,
 			})
 		end
 		entry.name = Kit.Text({
-			FontFace = Kit.Display,
-			TextSize = math.floor(if index <= 3 then size else math.min(height * 0.95, L.Pick(28, 36))),
+			TextSize = math.floor(if index <= 3 then size else math.min(height * 0.95, L.Pick(31, 40))),
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Position = UDim2.fromOffset(gutter, 0),
 			Size = UDim2.new(1, -gutter - L.Pick(170, 240), 1, 0),
 			Parent = row,
 		})
 		entry.value = Kit.Text({
-			FontFace = Kit.MonoBold,
-			TextSize = math.floor(math.clamp(height * 0.4, L.Pick(18, 26), L.Pick(40, 52))),
+			TextSize = math.floor(math.clamp(height * 0.45, L.Pick(23, 32), L.Pick(44, 58))),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
@@ -19877,12 +20508,13 @@ function Boards.Open(ctx)
 		Size = UDim2.fromOffset(width, L.Pick(190, 230)),
 		Parent = content,
 	})
-	local noticeText = Kit.Text({ TextSize = L.Mono, TextWrapped = true, Size = UDim2.new(1, 0, 0, L.Pick(46, 70)), Parent = notice })
-	local noticeTrace = Kit.Trace(notice, { Position = UDim2.fromOffset(0, L.Pick(54, 76)), Size = UDim2.new(1, 0, 0, 40), Points = 50, Color = Palette.Ash })
+	local noticeText = Kit.Text({ TextSize = L.Body, TextWrapped = true, Size = UDim2.new(1, 0, 0, L.Pick(46, 70)), Parent = notice })
+	local noticeTrace = Kit.Trace(notice, { Position = UDim2.fromOffset(0, L.Pick(54, 76)), Size = UDim2.new(1, 0, 0, 40), Points = 50, Color = Theme.Color.Muted })
 	local retry = Kit.WordButton(notice, {
 		Text = "ASK AGAIN",
-		TextSize = L.Pick(32, 48),
-		Width = L.Pick(150, 240),
+		Kind = "Primary",
+		TextSize = L.Pick(30, 46),
+		Width = L.Pick(190, 300),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(0, L.Pick(110, 130)),
 		Accent = tint,
@@ -19916,19 +20548,19 @@ function Boards.Open(ctx)
 			local entry = trimmed[index]
 			row.frame.Visible = entry ~= nil
 			if entry then
-				local shade = if entry.you then tint else Palette.Bone
+				local shade = if entry.you then tint else Theme.Color.Text
 				if row.numeral then
 					row.numeral:SetText(tostring(entry.rank))
 					row.numeral:SetColor(shade)
 					row.numeral:Kick(30 / index)
 				else
 					row.rank.Text = tostring(entry.rank)
-					row.rank.TextColor3 = if entry.you then tint else Palette.Ash
+					row.rank.TextColor3 = if entry.you then tint else Theme.Color.Muted
 				end
 				row.name.Text = entry.name:upper()
 				row.name.TextColor3 = shade
 				row.value.Text = suffix(entry.value)
-				row.value.TextColor3 = if index <= 3 then shade else Palette.Ash
+				row.value.TextColor3 = if index <= 3 then shade else Theme.Color.Muted
 			end
 		end
 	end
@@ -20039,6 +20671,7 @@ local Palette = require(Shared.Palette)
 local Challenges = require(Shared.Challenges)
 local Progression = require(Shared.Progression)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local Strip = require(script.Parent.Strip)
 
@@ -20073,12 +20706,12 @@ local RECORD = {
 function Contracts.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
 	local colour = Palette.Get(State.Me.colour)
-	local width = L.Pick(math.min(600, L.W * 0.5), L.Right - L.X)
+	local width = L.Pick(L.W * 0.56, L.Right - L.X)
 	local top = L.Pick(146, 104)
 
 	local reset = Kit.Text({
-		TextSize = L.Mono,
-		TextColor3 = Palette.Ash,
+		TextSize = L.Body,
+		TextColor3 = Theme.Color.Muted,
 		Position = UDim2.fromOffset(L.X, top),
 		Size = UDim2.fromOffset(width, L.Pick(22, 32)),
 		Parent = content,
@@ -20097,15 +20730,14 @@ function Contracts.Open(ctx)
 		rows[index] = {
 			frame = row,
 			text = Kit.Text({
-				TextSize = L.Pick(18, 28),
+				TextSize = L.Pick(23, 32),
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Bottom,
 				Size = UDim2.new(1, -payWidth - 20, 0, L.Pick(42, 52)),
 				Parent = row,
 			}),
 			pay = Kit.Text({
-				FontFace = Kit.MonoBold,
-				TextSize = L.Pick(18, 28),
+				TextSize = L.Type("Label"),
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextYAlignment = Enum.TextYAlignment.Bottom,
 				AnchorPoint = Vector2.new(1, 0),
@@ -20113,11 +20745,12 @@ function Contracts.Open(ctx)
 				Size = UDim2.fromOffset(payWidth, L.Pick(42, 52)),
 				Parent = row,
 			}),
-			rest = Kit.Line({ Position = UDim2.fromOffset(0, L.Pick(56, 68)), BackgroundColor3 = Palette.Soot, Parent = row }),
+			rest = Kit.Rule(row, { Width = width, Position = UDim2.fromOffset(0, L.Pick(53, 65)), Ground = Theme.Color.Surface, Seed = index * 41 }),
 			trace = Kit.Trace(row, {
 				Position = UDim2.fromOffset(0, L.Pick(46, 58)),
 				Size = UDim2.new(1, 0, 0, 20),
 				Points = 48,
+				Thickness = 4,
 				Color = colour,
 			}),
 			value = 0,
@@ -20142,60 +20775,65 @@ function Contracts.Open(ctx)
 		end
 	end)
 
-	local recordTop = top + L.Pick(32, 38) + 3 * pitch + L.Pick(12, 2)
+	-- The lifetime record. Beside the detentions where there is room, under them on a phone.
+	local under = top + L.Pick(32, 38) + 3 * pitch + L.Pick(12, 2)
+	local recordX = if L.Compact then L.X else L.X + width + 70
 	local record = Kit.New("Frame", {
 		Name = "Record",
-		Position = UDim2.fromOffset(L.X, recordTop),
-		Size = UDim2.fromOffset(width, L.Pick(50, 66)),
+		Position = UDim2.fromOffset(recordX, if L.Compact then under else top),
+		Size = if L.Compact then UDim2.fromOffset(width, 66) else UDim2.fromOffset(L.Right - recordX, under - top),
 		Parent = content,
 	})
 	local cells = {}
+	if not L.Compact then
+		Kit.Rule(record, { Name = "Divide", Vertical = true, Width = under - top - 24, Position = UDim2.fromOffset(-38, 4), Ground = Theme.Color.Surface })
+	end
 	for index, entry in RECORD do
-		local at = (index - 1) / #RECORD
+		local across, down = (index - 1) % 2, (index - 1) // 2
+		local spot = if L.Compact then UDim2.fromScale((index - 1) / #RECORD, 0) else UDim2.new(across * 0.5, 0, 0, down * 96 + 6)
+		local wide = if L.Compact then 1 / #RECORD else 0.5
 		Kit.Text({
 			Text = entry[1],
 			TextSize = L.Small,
-			TextColor3 = Palette.Ash,
-			Position = UDim2.fromScale(at, 0),
-			Size = UDim2.new(1 / #RECORD, 0, 0, L.Pick(18, 28)),
+			TextColor3 = Theme.Color.Muted,
+			Position = spot,
+			Size = UDim2.new(wide, 0, 0, L.Pick(22, 28)),
 			Parent = record,
 		})
 		cells[index] = Kit.Text({
-			FontFace = Kit.MonoBold,
-			TextSize = L.Pick(26, 34),
-			Position = UDim2.new(at, 0, 0, L.Pick(19, 28)),
-			Size = UDim2.new(1 / #RECORD, 0, 0, L.Pick(30, 38)),
+			TextSize = L.Pick(46, 42),
+			Position = spot + UDim2.fromOffset(0, L.Pick(22, 28)),
+			Size = UDim2.new(wide, 0, 0, L.Pick(48, 42)),
 			Parent = record,
 		})
 	end
 
 	-- Badges ride on the same kind of band as the locker's dial.
-	local stripTop = recordTop + L.Pick(72, 74)
+	local stripTop = under + L.Pick(26, 74)
 	local strip = Strip.new(content, {
 		Name = "Badges",
 		Position = UDim2.fromOffset(0, stripTop),
 		Width = L.W,
-		Height = L.Bottom - stripTop,
+		Height = math.min(L.Bottom - stripTop, L.Pick(120, 200)),
 		Spacing = L.Pick(290, 430),
 		Needle = L.X + L.Pick(145, 215),
 		Make = function(holder)
 			return {
-				mark = Kit.Line({ Size = UDim2.fromOffset(2, L.Pick(70, 76)), Position = UDim2.fromOffset(0, 6), Parent = holder }),
+				mark = Kit.Line({ Size = UDim2.fromOffset(4, L.Pick(70, 76)), Position = UDim2.fromOffset(0, 6), Parent = holder }),
 				name = Kit.Text({
-					FontFace = Kit.Display,
-					TextSize = L.Pick(24, 38),
+					TextSize = L.Pick(27, 40),
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
 					Position = UDim2.fromOffset(12, 0),
-					Size = UDim2.new(1, -30, 0, L.Pick(26, 40)),
+					Size = UDim2.new(1, -30, 0, L.Pick(30, 40)),
 					Parent = holder,
 				}),
 				text = Kit.Text({
 					TextSize = L.Small,
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
-					Position = UDim2.fromOffset(12, L.Pick(28, 42)),
-					Size = UDim2.new(1, -30, 0, L.Pick(52, 54)),
+					Position = UDim2.fromOffset(12, L.Pick(32, 42)),
+					Size = UDim2.new(1, -30, 0, L.Pick(62, 62)),
 					Parent = holder,
 				}),
 			}
@@ -20205,11 +20843,11 @@ function Contracts.Open(ctx)
 			local has = State.Profile ~= nil and State.Profile.badges ~= nil and State.Profile.badges[badge.id] == true
 			cell.name.Text = badge.name:upper()
 			cell.text.Text = badge.text
-			cell.name.TextColor3 = if has then Palette.Bone else Palette.Ash
-			cell.text.TextColor3 = if has then Palette.Bone else Palette.Ash
-			cell.mark.BackgroundColor3 = if has then colour else Palette.Soot
+			cell.name.TextColor3 = if has then Theme.Color.Text else Theme.Color.Muted
+			cell.text.TextColor3 = if has then Theme.Color.Text else Theme.Color.Muted
+			cell.mark.BackgroundColor3 = if has then colour else Theme.Color.Rule
 			-- Long names need a smaller size to stay on one line.
-			cell.name.TextSize = if #badge.name > 24 then L.Pick(20, 32) else L.Pick(24, 38)
+			cell.name.TextSize = if #badge.name > 24 then L.Pick(23, 34) else L.Pick(27, 40)
 		end,
 		Changed = function()
 			Fx.Sound("Tick")
@@ -20229,9 +20867,9 @@ function Contracts.Open(ctx)
 			if entry then
 				row.done = entry.done
 				row.text.Text = entry.text
-				row.text.TextColor3 = if entry.done then Palette.Ash else Palette.Bone
+				row.text.TextColor3 = if entry.done then Theme.Color.Muted else Theme.Color.Text
 				row.pay.Text = Contracts.Progress(entry) .. (if entry.done then "" else "  +" .. entry.coins)
-				row.pay.TextColor3 = if entry.done then colour else Palette.Bone
+				row.pay.TextColor3 = if entry.done then colour else Theme.Color.Currency
 				row.target = if entry.done then 1 else math.clamp(entry.progress / math.max(1, entry.goal), 0, 1)
 				if not typed then
 					Fx.Type(row.text, 0.25 + index * 0.22, 55)
@@ -20275,14 +20913,14 @@ return Contracts
 							<Properties>
 								<string name="Name">Fx</string>
 								<ProtectedString name="Source"><![CDATA[--!nonstrict
--- Motion and type shared by the menu, its screens and the results: big slit headlines, wandering sand,
--- the wave that carries old text off and the shake that settles new text in.
-local TextService = game:GetService("TextService")
-
+-- Shared by the menu, its screens and the results: headlines that fit, the board they are written on, wandering sand,
+-- a page that is written in line by line and an eraser that takes it off again.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Chladni = require(Shared.Chladni)
+local Alphabet = require(script.Parent.Parent.Alphabet)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 
 local Fx = {}
 
@@ -20308,7 +20946,8 @@ function Fx.Layout()
 	local scale = Kit.Scale
 	local compact = Kit.Compact
 	local width, height = Kit.Viewport.X / scale, Kit.Viewport.Y / scale
-	local margin = if compact then 96 else 40 -- a phone's notch lives in the left margin
+	local margin = if compact then Theme.Space.MarginCompact else Theme.Space.Margin -- a phone's notch lives in the left margin
+	local column = if compact then 2 else 1
 	return {
 		W = width,
 		H = height,
@@ -20316,8 +20955,11 @@ function Fx.Layout()
 		X = margin,
 		Right = width - margin,
 		HeadX = if compact then 290 else margin, -- Roblox keeps its own buttons in the top left corner
-		Mono = if compact then 27 else 17,
-		Small = if compact then 25 else 15,
+		Body = Theme.Type.Body[column],
+		Small = Theme.Type.Small[column],
+		Type = function(name)
+			return Theme.Type[name][column]
+		end,
 		Touch = math.max(46, math.ceil(44 / scale) + 1),
 		Pick = function(wide, narrow)
 			return if compact then narrow else wide
@@ -20338,134 +20980,137 @@ function Fx.Commas(value: number): string
 	return if value < 0 then "-" .. out else out
 end
 
--- Repeatable noise in [0, 1) for textures that must not change between frames.
-function Fx.Hash(n: number): number
-	local v = math.sin(n * 127.1 + 311.7) * 43758.5453
-	return v - math.floor(v)
-end
+Fx.Hash = Kit.Hash
 
 --[[
-	A slit headline of any size. Roblox stops growing glyphs at TextSize 100, so the word is set at 100 and a UIScale
-	does the rest. `Cap` is the height of the capitals, `Width` the widest it may get; `Position` is the vertical middle
-	of the capitals at the word's left (or right) edge.
+	A headline that fits. `Cap` is the height of the capitals, `Width` the widest it may get; `Position` is the vertical
+	middle of the capitals at the word's left (or right) edge. The alphabet is ours, so its width is known at once.
 ]]
-local CAP = 54.7 -- capital height of Oswald at TextSize 100
-
--- Word widths at TextSize 100. Asked of TextService and not of a label, because a label's TextBounds may or may not
--- include the UIScales above it, and a size that depends on itself never settles.
-local widths = {}
-
-local function measure(text: string, font: Font, ready)
-	local key = font.Weight.Name .. text
-	if widths[key] then
-		return widths[key]
-	end
-	task.spawn(function()
-		local ok, bounds = pcall(function()
-			local params = Instance.new("GetTextBoundsParams")
-			params.Text = text
-			params.Font = font
-			params.Size = 100
-			params.Width = 100000
-			return TextService:GetTextBoundsAsync(params)
-		end)
-		if ok and bounds.X > 1 then
-			widths[key] = bounds.X
-			ready()
-		end
-	end)
-	-- Already there if nothing had to load. Otherwise a fair guess until `ready`.
-	return widths[key] or math.max(1, #text) * 36
-end
-
 local Headline = {}
 Headline.__index = Headline
 
 function Fx.Headline(parent: Instance, options)
 	local right = options.Align == Enum.TextXAlignment.Right
-	local room = math.max(#options.Text, options.Room or 0, 4) * 62 + 40
-	local frame = Kit.New("Frame", {
-		Name = options.Name or "Headline",
-		AnchorPoint = Vector2.new(if right then 1 else 0, 0.5),
-		Size = UDim2.fromOffset(room, 102),
-		ZIndex = options.ZIndex or 1,
-	})
-	local scale = Kit.New("UIScale", { Parent = frame })
-	local slit = Kit.Slit(frame, {
-		Text = options.Text,
-		TextSize = 100,
-		Width = room,
-		Height = 102,
-		Slices = options.Slices or 20,
-		Color = options.Color,
-		Align = options.Align,
-		Font = options.Font,
-		Speed = options.Speed,
-		Waves = options.Waves,
-		ZIndex = options.ZIndex or 1,
-	})
+	local text = options.Text:upper()
 	local self = setmetatable({
-		Instance = frame,
-		Slit = slit,
-		Text = options.Text,
+		Text = text,
 		Position = options.Position,
 		MaxCap = options.Cap or 1000,
 		MaxWidth = options.Width,
-		Amp = options.Amp or 1.5,
-		Font = options.Font or Kit.Display,
-		Fitted = options.Fitted,
 		Scale = 1,
-		_scale = scale,
 	}, Headline)
+	self.Lettering = Kit.Lettering(parent, {
+		Name = options.Name or "Headline",
+		Text = text,
+		Cap = 40,
+		Color = options.Color,
+		Ground = options.Ground or Theme.Color.Surface,
+		Weight = options.Weight,
+		Amp = options.Amp,
+		AnchorPoint = Vector2.new(if right then 1 else 0, 0.5),
+		ZIndex = options.ZIndex or 1,
+	})
+	self.Instance = self.Lettering.Instance
 	self:Fit()
-	frame.Parent = parent
 	return self
 end
 
 function Headline:Fit()
-	local text = self.Text
-	local fitting = true
-	local bounds = measure(text, self.Font, function()
-		if not fitting and self.Text == text and self.Instance.Parent then
-			self:Fit()
-			if self.Fitted then
-				self.Fitted(self)
-			end
-		end
-	end)
-	fitting = false
-	local scale = self.MaxCap / CAP
+	local cap = self.MaxCap
 	if self.MaxWidth then
-		scale = math.min(scale, self.MaxWidth / bounds)
+		cap = math.min(cap, self.MaxWidth / Alphabet.Measure(self.Text))
 	end
-	self.Scale = scale
-	self.Cap = scale * CAP
-	self.Width = bounds * scale
-	self._scale.Scale = scale
-	self.Slit.Amp = self.Amp / scale
+	self.Scale, self.Cap = cap, cap
+	self.Lettering:SetCap(cap)
+	self.Width = self.Lettering.Width
 	self:Place(self.Position)
 end
 
 function Headline:Place(position: UDim2)
 	self.Position = position
-	-- Capitals sit a little below the middle of their line.
-	self.Instance.Position = position - UDim2.fromOffset(0, 3.2 * self.Scale)
+	self.Instance.Position = position
 end
 
 function Headline:Kick(pixels: number)
-	self.Slit:Kick(pixels / self.Scale)
+	self.Lettering:Kick(pixels)
+end
+
+function Headline:Write(seconds: number?, delay: number?)
+	self.Lettering:Write(seconds, delay)
 end
 
 function Headline:SetText(text: string)
+	text = text:upper()
 	if text ~= self.Text then
 		self.Text = text
-		self.Slit:SetText(text)
+		self.Lettering:SetText(text)
 		self:Fit()
 	end
 end
 
 function Headline:SetColor(color: Color3)
-	self.Slit:SetColor(color)
+	self.Lettering:SetColor(color)
+end
+
+--[[
+	The surface behind a page: slate, the cloudy sweeps an eraser leaves, and the wooden rail with the chalk on it.
+	Everything on it is a still frame.
+]]
+function Fx.Board(parent: Instance, L)
+	local board = Kit.New("Frame", {
+		Name = "Board",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.Color.Surface,
+		BackgroundTransparency = 0.03,
+		ZIndex = 0,
+		Parent = parent,
+	})
+	for index = 1, 6 do
+		local sweep = Kit.New("Frame", {
+			Name = "Sweep",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.08 + Fx.Hash(index * 3) * 0.9, 0.1 + Fx.Hash(index * 7) * 0.75),
+			Size = UDim2.fromOffset(L.W * (0.45 + Fx.Hash(index) * 0.4), L.Pick(70, 90)),
+			Rotation = -9 + Fx.Hash(index * 5) * 14,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Theme.Color.Text,
+			ZIndex = 0,
+			Parent = board,
+		})
+		Kit.New("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.3, 0.978),
+				NumberSequenceKeypoint.new(0.6, 0.986),
+				NumberSequenceKeypoint.new(0.8, 0.976),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Parent = sweep,
+		})
+	end
+	local height = L.Pick(11, 12)
+	local rail = Kit.New("Frame", {
+		Name = "Rail",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.Color.Rail,
+		Parent = board,
+	})
+	Kit.New("Frame", { Name = "Lip", Size = UDim2.new(1, 0, 0, 2), BackgroundTransparency = 0, BackgroundColor3 = Theme.Color.Rail:Lerp(Theme.Color.Text, 0.35), Parent = rail })
+	for index, stick in { { 0.71, 58, 6 }, { 0.765, 34, 3 }, { 0.83, 46, 5 }, { 0.9, 22, 7 } } do
+		Kit.New("Frame", {
+			Name = "Stick" .. index,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(stick[1], 0),
+			Size = UDim2.fromOffset(stick[2], 7),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Palette.Get(stick[3]):Lerp(Theme.Color.Surface, 0.18),
+			Parent = rail,
+		})
+	end
+	return board
 end
 
 --[[
@@ -20579,47 +21224,35 @@ function Fx.Grains(parent: Instance, options)
 end
 
 --[[
-	Arrival: every block drops in from just above and shivers until it finds its place, top lines first.
+	Arrival: the page is written from the top down, a block at a time, the way it would go up on a board.
 	Blocks wait far off to the left instead of being hidden, so a screen may toggle Visible whenever it likes.
 ]]
 function Fx.Settle(frame: Instance, done)
 	local blocks = {}
 	local height = Kit.Viewport.Y / Kit.Scale
+	local spread = if Kit.ReducedFlash then 0 else 0.26
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
 			table.insert(blocks, {
 				object = child,
 				rest = child.Position,
-				delay = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1) * 0.2,
-				seed = math.random() * 20,
+				delay = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1) * spread,
 				out = true,
 			})
 			child.Position = child.Position - UDim2.fromOffset(6000, 0)
 		end
 	end
 	local clock = 0
-	local length = if Kit.ReducedFlash then 0.2 else 0.5
-	local reach = if Kit.ReducedFlash then 4 else 22
 	local stop
 	stop = Kit.OnStep(frame, function(dt)
 		clock += dt
 		local busy = false
 		for _, block in blocks do
-			if block.out then
-				local t = (clock - block.delay) / length
-				if t >= 1 then
-					block.out = false
-					block.object.Position = block.rest
-				elseif t > 0 then
-					local left = 1 - t
-					block.object.Position = block.rest
-						+ UDim2.fromOffset(
-							math.sin(clock * 74 + block.seed) * reach * left * left,
-							-reach * 1.4 * left * left * left
-						)
-				end
-				busy = busy or block.out
+			if block.out and clock >= block.delay then
+				block.out = false
+				block.object.Position = block.rest
 			end
+			busy = busy or block.out
 		end
 		if not busy then
 			stop()
@@ -20630,33 +21263,43 @@ function Fx.Settle(frame: Instance, done)
 	end)
 end
 
--- Departure: a wave passes down the page and throws each block off the left edge. Destroys the frame afterwards.
+-- Departure: an eraser crosses the page and takes each block with it. Destroys the frame afterwards.
 function Fx.Scatter(frame: Instance, done)
 	local blocks = {}
 	local width = Kit.Viewport.X / Kit.Scale
-	local height = Kit.Viewport.Y / Kit.Scale
 	if frame:IsA("GuiObject") then
 		frame.Interactable = false
 	end
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
-			table.insert(blocks, {
-				object = child,
-				from = child.Position,
-				y = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1),
-			})
+			table.insert(blocks, { object = child, x = math.clamp((child.AbsolutePosition.X + child.AbsoluteSize.X * 0.35) / Kit.Scale / width, 0, 0.92) })
 		end
 	end
+	local felt = Kit.New("Frame", {
+		Name = "Eraser",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.new(0, 260, 1, 0),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.Color.Text,
+		ZIndex = 20,
+		Parent = frame,
+	})
+	Kit.New("UIGradient", {
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.9, 0.9), NumberSequenceKeypoint.new(1, 0.96) }),
+		Parent = felt,
+	})
 	local clock = 0
 	local stop
 	stop = Kit.OnStep(frame, function(dt)
 		clock += dt
+		local at = clock / Theme.Motion.Wipe
+		felt.Position = UDim2.fromOffset(at * (width + 260), 0)
 		for _, block in blocks do
-			local t = math.max(0, clock - block.y * 0.1) / 0.24
-			local x = -t * t * t * width * 1.1 + math.sin(block.y * 9 - clock * 26) * 34 * math.min(1, t * 2)
-			block.object.Position = block.from + UDim2.fromOffset(x, 0)
+			if block.object.Visible and at > block.x then
+				block.object.Visible = false
+			end
 		end
-		if clock > 0.36 then
+		if at >= 1 then
 			stop()
 			frame:Destroy()
 			if done then
@@ -20714,24 +21357,23 @@ function Fx.Focus(button: GuiButton, nudge)
 	button.Destroying:Connect(release)
 end
 
--- A hairline with sand lying along it.
+-- A ruled line with chalk dust lying along it.
 function Fx.SandLine(parent: Instance, options)
 	local holder = Kit.New("Frame", {
 		Name = "SandLine",
 		Position = options.Position,
 		Size = UDim2.fromOffset(options.Width, 7),
 	})
-	Kit.Line({ Position = UDim2.fromOffset(0, 5), BackgroundColor3 = Palette.Soot, Parent = holder })
-	local count = options.Count or 46
-	for index = 1, count do
-		-- Sand gathers in heaps, so the spread is bent towards a few nodes.
+	Kit.Rule(holder, { Width = options.Width, Position = UDim2.fromOffset(0, 2), Color = options.Color or Theme.Color.Muted, Ground = Theme.Color.Surface, Seed = options.Seed })
+	for index = 1, options.Count or 26 do
+		-- Dust gathers in heaps, so the spread is bent towards a few nodes.
 		local at = Fx.Hash(index * 11 + (options.Seed or 0))
 		at = math.clamp(at + math.sin(at * math.pi * 10) * 0.032, 0, 1)
-		local size = 1.4 + Fx.Hash(index * 13) * 1.6
+		local size = 1.4 + Fx.Hash(index * 13) * 1.4
 		Kit.New("Frame", {
 			BackgroundTransparency = 0,
-			BackgroundColor3 = options.Color or Palette.Ash,
-			Position = UDim2.new(at, 0, 0, 5 - size - Fx.Hash(index * 17) ^ 3 * 4),
+			BackgroundColor3 = Theme.Color.Muted,
+			Position = UDim2.new(at, 0, 0, 9 + Fx.Hash(index * 17) ^ 2 * 12),
 			Size = UDim2.fromOffset(size, size),
 			Parent = holder,
 		})
@@ -20756,6 +21398,7 @@ local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Cosmetics = require(Shared.Cosmetics)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local Strip = require(script.Parent.Strip)
 local Vignettes = require(script.Parent.Vignettes)
@@ -20809,7 +21452,8 @@ function Locker.Open(ctx)
 	for index, name in Cosmetics.Slots do
 		local tab = Kit.WordButton(content, {
 			Text = name:upper(),
-			TextSize = L.Pick(28, 48),
+			Kind = "Tab",
+			TextSize = L.Type("Tab"),
 			Width = tabWidth - L.Pick(18, 30),
 			Height = L.Touch,
 			Position = UDim2.fromOffset(L.X + (index - 1) * tabWidth, L.Pick(144, 108)),
@@ -20843,7 +21487,7 @@ function Locker.Open(ctx)
 
 	-- What it is and what it costs.
 	local infoX = L.X + box + L.Pick(34, 50)
-	local infoWidth = L.Pick(math.min(440, L.W * 0.62 - infoX), L.Right - infoX)
+	local infoWidth = L.Pick(L.W * 0.65 - infoX, L.Right - infoX)
 	local info = Kit.New("Frame", {
 		Name = "Info",
 		Position = UDim2.fromOffset(infoX, boxTop),
@@ -20852,7 +21496,7 @@ function Locker.Open(ctx)
 	})
 	local over = Kit.Text({
 		TextSize = L.Small,
-		TextColor3 = Palette.Ash,
+		TextColor3 = Theme.Color.Muted,
 		Size = UDim2.new(1, 0, 0, L.Pick(20, 30)),
 		Parent = info,
 	})
@@ -20862,10 +21506,9 @@ function Locker.Open(ctx)
 		Cap = L.Pick(44, 56),
 		Width = infoWidth,
 		Position = UDim2.fromOffset(0, L.Pick(58, 70)),
-		Slices = 14,
 	})
 	local blurb = Kit.Text({
-		TextSize = L.Mono,
+		TextSize = L.Body,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Position = UDim2.fromOffset(0, L.Pick(96, 112)),
@@ -20874,23 +21517,54 @@ function Locker.Open(ctx)
 	})
 	local action = Kit.WordButton(info, {
 		Text = "WAIT",
-		TextSize = L.Pick(38, 56),
-		Width = L.Pick(230, 380),
+		Kind = "Primary",
+		TextSize = L.Pick(30, 48),
+		Width = L.Pick(270, 420),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(0, L.Pick(148, 150)),
 		Accent = Palette.Get(colour),
 	})
 	local status = Kit.Text({
 		TextSize = L.Small,
-		TextColor3 = Palette.Ash,
+		TextColor3 = Theme.Color.Muted,
 		TextWrapped = true,
 		TextYAlignment = if compact then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top,
-		Position = if compact then UDim2.fromOffset(410, 150) else UDim2.fromOffset(0, 200),
-		Size = if compact then UDim2.new(1, -410, 0, L.Touch) else UDim2.new(1, 0, 0, 40),
+		Position = if compact then UDim2.fromOffset(450, 150) else UDim2.fromOffset(0, 206),
+		Size = if compact then UDim2.new(1, -450, 0, L.Touch) else UDim2.new(1, 0, 0, 40),
 		Parent = info,
 	})
 
+	-- What you already have on, so a choice can be compared with something.
+	local outfit = {}
+	if not compact then
+		local outfitX = L.W * 0.7
+		local list = Kit.New("Frame", {
+			Name = "Outfit",
+			Position = UDim2.fromOffset(outfitX, boxTop),
+			Size = UDim2.fromOffset(L.Right - outfitX, box),
+			Parent = content,
+		})
+		Kit.Rule(list, { Name = "Divide", Vertical = true, Width = box, Position = UDim2.fromOffset(-38, 0), Ground = Theme.Color.Surface })
+		Kit.Text({ Text = "You have on", TextSize = L.Small, TextColor3 = Theme.Color.Muted, Size = UDim2.new(1, 0, 0, 22), Parent = list })
+		for index, key in Cosmetics.Slots do
+			outfit[key] = Kit.Text({
+				Name = key,
+				TextSize = L.Type("Label"),
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Position = UDim2.fromOffset(0, 34 + (index - 1) * 42),
+				Size = UDim2.new(1, 0, 0, 32),
+				Parent = list,
+			})
+		end
+	end
+
 	local function refresh()
+		local worn = State.Profile and State.Profile.equipped or {}
+		for key, label in outfit do
+			local item = worn[key] and Cosmetics.Get(worn[key])
+			label.Text = if item then item.name else "Nothing"
+			label.TextColor3 = if key == slot then Theme.Color.Text else Theme.Color.Muted
+		end
 		local entry = entries[selected]
 		if not entry then
 			return
@@ -20924,7 +21598,7 @@ function Locker.Open(ctx)
 		end
 		name:SetText(if slot == "Title" then entry.value:upper() else entry.name:upper())
 		name:Kick(16)
-		name:SetColor(if slot == "Colour" then Palette.Get(entry.value) else Palette.Bone)
+		name:SetColor(if slot == "Colour" then Palette.Get(entry.value) else Theme.Color.Text)
 		blurb.Text = entry.blurb
 		if slot == "Title" then
 			views.Colour:Set(colour)
@@ -20944,7 +21618,7 @@ function Locker.Open(ctx)
 	})
 	local gap = spacing / perCell
 	for index = 1, math.ceil(L.W / gap) + 2 do
-		strokes[index] = Kit.Line({ Size = UDim2.fromOffset(1, 10), BackgroundColor3 = Palette.Soot, Parent = strokeHolder })
+		strokes[index] = Kit.Line({ Size = UDim2.fromOffset(1, 10), BackgroundColor3 = Theme.Color.Rule, Parent = strokeHolder })
 	end
 	Kit.Line({
 		Name = "Needle",
@@ -20966,7 +21640,6 @@ function Locker.Open(ctx)
 			return {
 				tick = Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(2, 30), Parent = holder }),
 				name = Kit.Text({
-					FontFace = Kit.Display,
 					TextXAlignment = Enum.TextXAlignment.Center,
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
@@ -20976,7 +21649,7 @@ function Locker.Open(ctx)
 				}),
 				mark = Kit.Text({
 					TextSize = L.Small,
-					TextColor3 = Palette.Ash,
+					TextColor3 = Theme.Color.Muted,
 					TextXAlignment = Enum.TextXAlignment.Center,
 					Position = UDim2.new(0, 0, 0, labelTop + L.Pick(50, 56)),
 					Size = UDim2.new(1, 0, 0, L.Pick(20, 30)),
@@ -20995,16 +21668,17 @@ function Locker.Open(ctx)
 			cell.name.Text = short
 			cell.mark.Text = state.mark
 			cell.state = state
-			cell.tint = if slot == "Colour" then Palette.Get(entry.value) else Palette.Bone
+			cell.priced = state.act == "Buy" or state.short == true
+			cell.tint = if slot == "Colour" then Palette.Get(entry.value) else Theme.Color.Text
 		end,
 		Paint = function(cell, distance)
 			local near = math.clamp(1 - math.abs(distance), 0, 1)
 			cell.tick.Size = UDim2.fromOffset(2, 28 + near * 34)
 			cell.tick.BackgroundColor3 = cell.tint
-			cell.name.TextSize = math.floor(L.Pick(21, 38) + near * L.Pick(5, 4))
+			cell.name.TextSize = math.floor(L.Pick(24, 40) + near * L.Pick(6, 5))
 			local has = cell.state.on or cell.state.owned
-			cell.name.TextColor3 = Fx.Mix(if has then Palette.Bone else Palette.Ash, cell.tint, near)
-			cell.mark.TextColor3 = if cell.state.on then Palette.Bone else Palette.Ash
+			cell.name.TextColor3 = Fx.Mix(if has then Theme.Color.Text else Theme.Color.Muted, cell.tint, near)
+			cell.mark.TextColor3 = if cell.state.on then Theme.Color.Text elseif cell.priced then Theme.Color.Currency else Theme.Color.Muted
 		end,
 		Moved = function(position)
 			-- The minor marks are a spectrum that swells around the needle.
@@ -21018,7 +21692,7 @@ function Locker.Open(ctx)
 				local close = math.exp(-((x - needle) / (spacing * 0.8)) ^ 2)
 				stroke.Position = UDim2.fromOffset(math.floor(x), 0)
 				stroke.Size = UDim2.fromOffset(1, 6 + Fx.Hash(mark) * 10 + close * 34 * Fx.Hash(mark + 40))
-				stroke.BackgroundColor3 = Fx.Mix(Palette.Soot, Palette.Ash, close)
+				stroke.BackgroundColor3 = Fx.Mix(Theme.Color.Rule, Theme.Color.Muted, close)
 			end
 		end,
 		Changed = function(index)
@@ -21117,7 +21791,8 @@ function Locker.Open(ctx)
 	for index, amount in offers do
 		local buy = Kit.WordButton(content, {
 			Text = "+" .. Fx.Commas(amount) .. " COINS",
-			TextSize = L.Pick(24, 40),
+			TextSize = L.Pick(26, 42),
+			Color = Theme.Color.Currency,
 			Width = L.Pick(130, 220),
 			Height = L.Touch,
 			Align = Enum.TextXAlignment.Right,
@@ -21154,6 +21829,7 @@ local Net = require(Shared.Net)
 local Cosmetics = require(Shared.Cosmetics)
 local Progression = require(Shared.Progression)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local Strip = require(script.Parent.Strip)
 
@@ -21197,8 +21873,8 @@ function Season.Open(ctx)
 
 	local top = L.Pick(146, 104)
 	local summary = Kit.Text({
-		TextSize = L.Mono,
-		TextColor3 = Palette.Ash,
+		TextSize = L.Body,
+		TextColor3 = Theme.Color.Muted,
 		Position = UDim2.fromOffset(L.X, top),
 		Size = UDim2.fromOffset(L.Pick(620, 1100), L.Pick(22, 32)),
 		Parent = content,
@@ -21211,33 +21887,30 @@ function Season.Open(ctx)
 	local detail = Kit.New("Frame", {
 		Name = "Detail",
 		Position = UDim2.fromOffset(L.X, detailTop),
-		Size = UDim2.fromOffset(L.Pick(math.min(680, L.W * 0.58), L.Right - L.X), stripTop - detailTop),
+		Size = UDim2.fromOffset(L.Right - L.X, stripTop - detailTop),
 		Parent = content,
 	})
 	local numeral = Fx.Headline(detail, {
 		Text = "00",
 		Room = 3,
-		Cap = L.Pick(152, 130),
-		Position = UDim2.fromOffset(-6, L.Pick(84, 74)),
-		Slices = 26,
-		Amp = 2.5,
+		Cap = L.Pick(138, 124),
+		Position = UDim2.fromOffset(0, L.Pick(84, 74)),
 	})
 	local offers = {}
-	local columnX = L.Pick(226, 230)
-	local columnWidth = L.Pick(226, 470)
+	local columnX = L.Pick(250, 230)
+	local columnWidth = L.Pick((L.Right - L.X - 280) * 0.5, 470)
 	for index, track in { "free", "premium" } do
 		local x = columnX + (index - 1) * (columnWidth + 14)
 		offers[track] = {
 			head = Kit.Text({
-				Text = if track == "free" then "FOR EVERYONE" else "WITH THE PASS",
+				Text = if track == "free" then "For everyone" else "With the pass",
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = if track == "free" then Theme.Color.Muted else Theme.Color.Premium,
 				Position = UDim2.fromOffset(x, 0),
 				Size = UDim2.fromOffset(columnWidth, L.Pick(20, 30)),
 				Parent = detail,
 			}),
 			name = Kit.Text({
-				FontFace = Kit.Display,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
 				Position = UDim2.fromOffset(x, L.Pick(24, 32)),
@@ -21246,7 +21919,7 @@ function Season.Open(ctx)
 			}),
 			note = Kit.Text({
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = Theme.Color.Muted,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
 				Position = UDim2.fromOffset(x, L.Pick(106, 96)),
@@ -21264,11 +21937,12 @@ function Season.Open(ctx)
 	end
 	pass = Kit.WordButton(detail, {
 		Text = "GET THE PASS",
-		TextSize = L.Pick(32, 46),
-		Width = L.Pick(190, 300),
+		Kind = "Primary",
+		TextSize = L.Pick(29, 44),
+		Width = L.Pick(210, 320),
 		Height = L.Touch,
-		Position = if L.Compact then UDim2.new(1, -300, 0, 96) else UDim2.fromOffset(columnX, 128),
-		Accent = tint,
+		Position = if L.Compact then UDim2.new(1, -320, 0, 96) else UDim2.fromOffset(columnX, 128),
+		Accent = Theme.Color.Premium,
 	})
 	pass.Pressed:Connect(function()
 		Fx.Sound("Press")
@@ -21301,7 +21975,6 @@ function Season.Open(ctx)
 				})
 			end
 			cell.number = Kit.Text({
-				FontFace = Kit.MonoBold,
 				TextSize = L.Small,
 				Position = UDim2.fromOffset(4, middle - reach - L.Pick(20, 30)),
 				Size = UDim2.fromOffset(60, L.Pick(18, 28)),
@@ -21309,8 +21982,7 @@ function Season.Open(ctx)
 			})
 			for index, track in { "free", "premium" } do
 				cell[track] = Kit.Text({
-					FontFace = Kit.Display,
-					TextSize = L.Pick(20, 34),
+					TextSize = L.Pick(24, 37),
 					TextWrapped = true,
 					TextYAlignment = if index == 1 then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Top,
 					Position = UDim2.fromOffset(4, if index == 1 then 0 else middle + reach + 4),
@@ -21326,13 +21998,13 @@ function Season.Open(ctx)
 			local mine = season()
 			local played = (mine.xp or 0) / math.max(1, mine.xpPerTier or 1) - (index - 1)
 			cell.number.Text = ("%02d"):format(index)
-			cell.shade = if played >= 1 then Palette.Bone else Palette.Ash
+			cell.shade = if played >= 1 then Theme.Color.Text else Theme.Color.Muted
 			for track, row in { free = cell.free, premium = cell.premium } do
 				local reward = tiers[index][track]
 				local name, kind = Season.Reward(reward)
 				row.Text = if type(reward) == "number" then "+" .. name elseif #name > 18 then kind else name
 				local _, owned = Season.Status(index, track, mine)
-				row.TextColor3 = if owned then Palette.Bone else Palette.Ash
+				row.TextColor3 = if owned then Theme.Color.Text else Theme.Color.Muted
 			end
 			for at, bar in cell.bars do
 				local seed = (index - 1) * BARS + at
@@ -21341,13 +22013,13 @@ function Season.Open(ctx)
 				local size = 6 + (Fx.Hash(seed) * 0.6 + Fx.Hash(seed * 3) * 0.4) * swell * reach * 1.9
 				bar.Size = UDim2.fromOffset(L.Pick(3, 5), size)
 				local lit = played * BARS >= at
-				bar.BackgroundColor3 = if lit then Fx.Mix(tint, Palette.Void, 0.45 - 0.45 * Fx.Hash(seed * 5)) else Palette.Soot
+				bar.BackgroundColor3 = if lit then Fx.Mix(tint, Theme.Color.Surface, 0.45 - 0.45 * Fx.Hash(seed * 5)) else Theme.Color.Rule
 			end
 		end,
 		Paint = function(cell, distance)
 			local near = math.clamp(1 - math.abs(distance), 0, 1)
 			cell.number.TextSize = math.floor(L.Small + near * L.Pick(9, 7))
-			cell.number.TextColor3 = Fx.Mix(cell.shade, Palette.Bone, near)
+			cell.number.TextColor3 = Fx.Mix(cell.shade, Theme.Color.Text, near)
 		end,
 		Moved = function(position)
 			if head then
@@ -21364,7 +22036,7 @@ function Season.Open(ctx)
 	head = Kit.Line({
 		Name = "Playhead",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(2, reach * 2 + 16),
+		Size = UDim2.fromOffset(4, reach * 2 + 16),
 		ZIndex = 4,
 		Parent = content,
 	})
@@ -21375,21 +22047,21 @@ function Season.Open(ctx)
 		local mine = season()
 		numeral:SetText(("%02d"):format(index))
 		numeral:Kick(18)
-		numeral:SetColor(if index <= (mine.tier or 0) then tint else Palette.Bone)
+		numeral:SetColor(if index <= (mine.tier or 0) then tint else Theme.Color.Text)
 		for track, offer in offers do
 			local name, kind = Season.Reward(tier[track])
 			local text = Season.Status(index, track, mine)
 			if name == "" then
 				offer.name.Text = "NOTHING"
-				offer.name.TextColor3 = Palette.Ash
+				offer.name.TextColor3 = Theme.Color.Muted
 				offer.note.Text = if track == "free" then "Not every week is interesting." else "Not even with the pass."
 			else
 				offer.name.Text = if kind == "COINS" then name .. " COINS" else name
-				offer.name.TextColor3 = Palette.Bone
+				offer.name.TextColor3 = Theme.Color.Text
 				offer.note.Text = (if kind == "COINS" then "" else kind:sub(1, 1) .. kind:sub(2):lower() .. ". ") .. text
 			end
 			local long = #offer.name.Text > 18
-			offer.name.TextSize = if long then L.Pick(30, 44) else L.Pick(42, 58)
+			offer.name.TextSize = if long then L.Pick(33, 46) else L.Pick(44, 60)
 			offer.note.Position = UDim2.fromOffset(offer.note.Position.X.Offset, if long and not L.Compact then 90 else L.Pick(72, 96))
 		end
 		pass.Instance.Visible = passFits()
@@ -21432,6 +22104,7 @@ return Season
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local String = require(script.Parent.String)
 
@@ -21457,7 +22130,7 @@ function Settings.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
 	local tint = Palette.Get(State.Me.colour)
 	local top = L.Pick(144, 106)
-	local width = L.Pick(math.min(700, L.W * 0.56), L.Right - L.X)
+	local width = L.Pick(L.W * 0.76, L.Right - L.X)
 	local first, sigils
 	local buttons = {}
 
@@ -21474,6 +22147,7 @@ function Settings.Open(ctx)
 			local optionWidth = math.max(L.Pick(46, 86), #option[2] * size * 0.42 + 6)
 			local button = Kit.WordButton(parent, {
 				Text = option[2],
+				Kind = "Tab",
 				TextSize = size,
 				Width = optionWidth,
 				Height = L.Touch,
@@ -21504,11 +22178,10 @@ function Settings.Open(ctx)
 	local function build(row, position, size, labelWidth)
 		local frame = Kit.New("Frame", { Name = row.key, Position = position, Size = size, Parent = content })
 		local height = size.Y.Offset
-		local tall = L.Pick(28, 40)
+		local tall = L.Pick(30, 44)
 		Kit.Text({
-			FontFace = Kit.Display,
 			Text = row.name,
-			TextSize = L.Pick(26, 40),
+			TextSize = L.Pick(28, 42),
 			Position = UDim2.fromOffset(0, (height - tall) * 0.5),
 			Size = UDim2.fromOffset(labelWidth, tall),
 			Parent = frame,
@@ -21517,7 +22190,7 @@ function Settings.Open(ctx)
 			Kit.Text({
 				Text = row.hint,
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = Theme.Color.Muted,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Position = UDim2.new(0, labelWidth + 160, 0, 0),
 				Size = UDim2.new(1, -labelWidth - 160, 1, 0),
@@ -21552,7 +22225,7 @@ function Settings.Open(ctx)
 			Width = size.X.Offset - labelWidth,
 			Height = math.max(L.Touch, 46),
 			Readout = L.Pick(76, 110),
-			TextSize = L.Pick(19, 28),
+			TextSize = L.Type("Label"),
 			Bead = L.Pick(20, 34),
 			Min = row.low,
 			Max = row.high,
@@ -21593,7 +22266,7 @@ function Settings.Open(ctx)
 				row,
 				UDim2.fromOffset(L.X, top + (index - 1) * pitch + (if index > 1 then sigilRoom else 0)),
 				UDim2.fromOffset(width, pitch),
-				210
+				270
 			)
 		end
 	end
@@ -21623,9 +22296,8 @@ return Settings
 -- high-pitched when full. Drag it (it bends under your finger), let go and it rings.
 local UserInputService = game:GetService("UserInputService")
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 
 local String = {}
@@ -21646,19 +22318,18 @@ function String.new(parent: Instance, options)
 		Kit.Line({
 			Position = UDim2.new(0, x, 0.5, -8),
 			Size = UDim2.fromOffset(2, 16),
-			BackgroundColor3 = Palette.Ash,
+			BackgroundColor3 = Theme.Color.Muted,
 			Parent = button,
 		})
 	end
-	local trace = Kit.Trace(button, { Size = UDim2.new(0, run, 1, 0), Thickness = 2, Points = 40 })
+	local trace = Kit.Trace(button, { Size = UDim2.new(0, run, 1, 0), Thickness = 3, Points = 40 })
 	local bead = Kit.Line({
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(3, options.Bead or 20),
+		Size = UDim2.fromOffset(9, options.Bead or 20),
 		Parent = button,
 	})
 	local label = Kit.Text({
-		FontFace = Kit.MonoBold,
-		TextSize = options.TextSize or 18,
+		TextSize = options.TextSize or 24,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.fromOffset(run, 0),
 		Size = UDim2.new(0, readout, 1, 0),
@@ -21734,11 +22405,11 @@ function String.new(parent: Instance, options)
 	end)
 	button.SelectionGained:Connect(function()
 		energy = 0.4
-		trace:SetColor(Palette.Signal)
+		trace:SetColor(Theme.Color.Text)
 		wake()
 	end)
 	button.SelectionLost:Connect(function()
-		trace:SetColor(Palette.Bone)
+		trace:SetColor(Theme.Color.Text)
 	end)
 
 	local function follow(input)
@@ -21751,7 +22422,7 @@ function String.new(parent: Instance, options)
 	button.InputBegan:Connect(function(input)
 		if Fx.IsPress(input) then
 			drag = input
-			trace:SetColor(Palette.Signal)
+			trace:SetColor(Theme.Color.Text)
 			follow(input)
 		end
 	end)
@@ -21765,7 +22436,7 @@ function String.new(parent: Instance, options)
 			drag = nil
 			energy = math.max(0.35, math.abs(pluck))
 			pluck = 0
-			trace:SetColor(Palette.Bone)
+			trace:SetColor(Theme.Color.Text)
 			wake()
 			options.Released(self.Value)
 		end
@@ -21976,6 +22647,7 @@ return Strip
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 
 local Vignettes = {}
@@ -22008,7 +22680,7 @@ function Vignettes.Steps(parent: Instance, size: number, color: Color3)
 	local self = { Instance = frame }
 	local value, step, wait, heard = nil, 0, 0, 0
 	local function tint(print, amount)
-		local shade = Fx.Mix(Palette.Void, color, amount)
+		local shade = Fx.Mix(Theme.Color.Surface, color, amount)
 		for _, part in print.parts do
 			part.shape.BackgroundColor3 = shade
 			part.rim.Color = shade
@@ -22142,7 +22814,7 @@ local HOLD, BREAK, REST = 0.8, 1.7, 0.5
 
 function Vignettes.Effect(parent: Instance, size: number, color: Color3)
 	local frame = Kit.New("Frame", { Name = "Effect", Size = UDim2.fromOffset(size, size), Parent = parent })
-	Kit.Line({ Position = UDim2.new(0, 0, FLOOR, 4), BackgroundColor3 = Palette.Soot, Parent = frame })
+	Kit.Line({ Position = UDim2.new(0, 0, FLOOR, 4), BackgroundColor3 = Theme.Color.Rule, Parent = frame })
 	local dots = {}
 	local grain = math.max(3, size / 72)
 	for index = 1, GRAINS do
@@ -22173,7 +22845,7 @@ function Vignettes.Effect(parent: Instance, size: number, color: Color3)
 			end
 			dot.Visible = light > 0.02
 			dot.Position = UDim2.fromScale(x, y)
-			dot.BackgroundColor3 = Fx.Mix(Palette.Void, color, light)
+			dot.BackgroundColor3 = Fx.Mix(Theme.Color.Surface, color, light)
 		end
 	end
 	return self
@@ -22204,7 +22876,7 @@ function Vignettes.Plate(parent: Instance, size: number, colour: number)
 			end
 			local out = 1 - (1 - t) ^ 2
 			ring:Set(0, if t > 0 then 1 else 0, 0.37 + out * 0.13)
-			ring.Path.Color3 = Fx.Mix(tint, Palette.Void, t)
+			ring.Path.Color3 = Fx.Mix(tint, Theme.Color.Surface, t)
 		end
 	end
 	return self
@@ -22214,6 +22886,67 @@ return Vignettes
 ]]></ProtectedString>
 							</Properties>
 						</Item>
+					</Item>
+					<Item class="ModuleScript" referent="RBX572E13BAAA257A41887437ACA4481A15">
+						<Properties>
+							<string name="Name">Theme</string>
+							<ProtectedString name="Source"><![CDATA[--!nonstrict
+-- The interface's tokens. Screens name a job ("Muted", "Type.Small"); only this file and Palette know the value.
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Palette = require(Shared.Palette)
+
+local Theme = {}
+
+-- Two families. Headlines use neither: they are written with Alphabet.
+Theme.Hand = Font.new("rbxasset://fonts/families/PatrickHand.json")
+Theme.Print = Font.new("rbxasset://fonts/families/Merriweather.json", Enum.FontWeight.Bold)
+Theme.CapHeight = 0.496 -- capital height of Hand as a part of TextSize
+
+Theme.Color = {
+	Surface = Palette.Board,
+	Text = Palette.Bone,
+	Muted = Palette.Ash,
+	Rule = Palette.Soot,
+	OnChalk = Palette.Ink, -- text on a primary button
+	Paper = Palette.Paper,
+	PaperText = Palette.Ink,
+	PaperMuted = Palette.PaperAsh,
+	PaperRule = Palette.PaperRule,
+	Pen = Palette.Listener,
+	Currency = Palette.Gilt,
+	Premium = Palette.Gilt,
+	Danger = Palette.Hazard,
+	Rail = Palette.Wood,
+}
+
+-- Text sizes in design units: { on a desk, on a phone }. A phone's canvas is about half scale, hence the jump.
+Theme.Type = {
+	Body = { 23, 33 },
+	Small = { 20, 30 },
+	Label = { 26, 38 }, -- names and values
+	Button = { 34, 54 },
+	Tab = { 31, 48 },
+}
+
+Theme.Space = { Margin = 40, MarginCompact = 96, Gap = 12, Touch = 44 }
+
+Theme.Stroke = {
+	Weight = 0.1, -- of the letter height
+	Thinnest = 1.6,
+	Rule = 2,
+	Crooked = 0.9, -- pixels a "straight" line wanders
+}
+
+Theme.Motion = {
+	Write = 0.42, -- seconds to write a headline
+	Wipe = 0.24,
+	Boil = 12, -- frames a second while the chalk is shaking
+	Press = 9,
+}
+
+return Theme
+]]></ProtectedString>
+						</Properties>
 					</Item>
 					<Item class="ModuleScript" referent="RBXF3607CB5FCD1939D40C118A06D58EF02">
 						<Properties>
@@ -22498,15 +23231,16 @@ local ContextActionService = game:GetService("ContextActionService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
+local Alphabet = require(script.Parent.Alphabet)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Hud = require(script.Parent.Hud)
 
 local S
 local TutorialHud = { Shown = false }
 
 local STEPS = 4
-local SIZE = 100 -- the headline is set at this size and scaled to fit
-local EM_WIDTH = 0.36 -- average letter width of the headline face, as a part of TextSize
+local CAP = 46 -- the tallest an instruction is written
 local GLYPH_FOR = { Strike = "Strike", Clap = "Clap", Throw = "Bottle", Crouch = "Crouch", Sprint = "Sprint" }
 
 -- Which control each step is about, and what it is called on each device. Touch points at the button itself.
@@ -22547,22 +23281,21 @@ function TutorialHud:_layout()
 	local width = math.min(620 * k, size.X * (if self:_device() == "Touch" then 0.56 else 0.7))
 	self.Block.Size = UDim2.fromOffset(width, 150 * k)
 	self._blockAt = Vector2.new(math.min((size.X - width) / 2, size.X * 0.2), size.Y * 0.17)
-	local scale = math.min(0.84 * math.min(k, 1.25), width / math.max(1, utf8.len(self._text) or #self._text) / (SIZE * EM_WIDTH))
-	self._scale.Scale = scale
-	self.Line.even = 1 / scale
-	local height = SIZE * scale
+	local cap = math.min(CAP * math.min(k, 1.25), width / Alphabet.Measure(self._text:upper()))
+	self.Line:SetCap(cap)
+	local height = cap + 10 * k
 	self.String.Instance.Size = UDim2.fromOffset(width, 34 * k)
 	self.String.Instance.Position = UDim2.fromOffset(0, height + 2)
-	self.Key.TextSize = 18 * k
+	self.Key.TextSize = Theme.Type.Label[1] * k
 	self.Key.Position = UDim2.fromOffset(0, height + 38 * k)
-	self.Key.Size = UDim2.fromOffset(width, 24 * k)
+	self.Key.Size = UDim2.fromOffset(width, 28 * k)
 	self.Plate.Size = UDim2.fromOffset(40 * k, 40 * k)
 	self.Plate.Position = UDim2.fromOffset(20 * k, height + 58 * k)
 	self.Glyph.Instance.Size = UDim2.fromOffset(20 * k, 20 * k)
 	local tall = math.max(46, 45 / Kit.Scale)
 	self.Skip.Instance.Size = UDim2.fromOffset(170 * k, tall)
 	self.Skip.Instance.Position = UDim2.fromOffset(size.X - right - 40, top + 24)
-	self.Skip.Label.TextSize = 22 * k
+	self.Skip.Label.TextSize = Theme.Type.Label[1] * k
 end
 
 function TutorialHud:_control()
@@ -22585,7 +23318,7 @@ function TutorialHud:_say(step: number, text: string?)
 	self._step = step
 	self._text = text or ""
 	self.Line:SetText(self._text:upper())
-	self.Line:Kick(120)
+	self.Line:Write(0.7)
 	self._ring = 1
 	self._fill.Target = math.clamp((step - 1) / STEPS, 0, 1)
 	self._since = 0
@@ -22608,20 +23341,11 @@ function TutorialHud:Start()
 	local gui, root = Kit.Screen("TutorialHud", 13)
 	self.Gui = gui
 	self.Block = Kit.New("Frame", { Name = "Instruction", Parent = root })
-	self.Line = Kit.Slit(self.Block, { Text = "", TextSize = SIZE, Width = 2600, Slices = 18, Amp = 1.2 })
-	self._scale = Instance.new("UIScale")
-	self._scale.Parent = self.Line.Instance
-	self.Line.even = 1
-	local update = self.Line._update
-	self.Line._update = function(this, dt, clock)
-		if self.Shown then
-			update(this, dt, clock)
-		end
-	end
-	self.String = Kit.Trace(self.Block, { Points = 50, Thickness = 1.5 })
-	self.Key = Hud.Label({ FontFace = Kit.MonoBold, TextColor3 = Palette.Ash, Parent = self.Block })
+	self.Line = Kit.Lettering(self.Block, { Text = "", Cap = CAP, Weight = 0.12, Ground = Palette.Void })
+	self.String = Kit.Trace(self.Block, { Points = 50, Thickness = 2.5 })
+	self.Key = Hud.Label({ TextColor3 = Palette.Ash, Parent = self.Block })
 	self.Plate = Kit.New("Frame", { Name = "Key", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = self.Block })
-	Kit.Arc(self.Plate, { Thickness = 1.5, Color = Palette.Ash, From = 0.06, To = 0.94 })
+	Kit.Arc(self.Plate, { Thickness = 2, Color = Palette.Ash })
 	self.Glyph = Kit.Glyph(self.Plate, { Thickness = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	self.Skip = Kit.WordButton(root, { Name = "Skip", Text = "SKIP", TextSize = 22, Align = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Color = Palette.Ash, Accent = Palette.Bone })
 	self.Skip.Pressed:Connect(function()
@@ -22675,7 +23399,6 @@ function TutorialHud:Step(dt)
 	end
 	local clock = os.clock()
 	self.Block.Position = UDim2.fromOffset(self._blockAt.X, self._blockAt.Y - (1 - show) * Hud.Canvas().Y * 0.6)
-	self.Line.Amp = 1.2 * self.Line.even
 
 	-- Progress inside a step is shown when the tutorial can measure it.
 	local progress = S.Tutorial and S.Tutorial.Progress
@@ -23033,9 +23756,9 @@ end
 
 local E = Config.Echo
 local TIERS = {
-	{ name = "Low", edges = E.PoolLow, rings = E.RingsLow, lights = 2, shadows = 0, prints = 8, shards = 12, phantoms = 4, strings = 20, flecks = 12 },
-	{ name = "Medium", edges = between(E.PoolLow, E.PoolHigh), rings = between(E.RingsLow, E.RingsHigh), lights = 4, shadows = 1, prints = 14, shards = 20, phantoms = 6, strings = 30, flecks = 22 },
-	{ name = "High", edges = E.PoolHigh, rings = E.RingsHigh, lights = 6, shadows = 2, prints = 22, shards = 30, phantoms = 8, strings = 40, flecks = 34 },
+	{ name = "Low", edges = E.PoolLow, rings = E.RingsLow, lights = 2, shadows = 0, prints = 8, shards = 12, phantoms = 4, strings = 20, flecks = 12, twins = 0 },
+	{ name = "Medium", edges = between(E.PoolLow, E.PoolHigh), rings = between(E.RingsLow, E.RingsHigh), lights = 4, shadows = 1, prints = 14, shards = 20, phantoms = 6, strings = 30, flecks = 22, twins = 90 },
+	{ name = "High", edges = E.PoolHigh, rings = E.RingsHigh, lights = 6, shadows = 2, prints = 22, shards = 30, phantoms = 8, strings = 40, flecks = 34, twins = 240 },
 }
 
 local SLOW = 1 / 40 -- a frame longer than this is a struggle
@@ -23093,7 +23816,7 @@ return Quality
 						<Properties>
 							<string name="Name">Ramp</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- Colour ramps: the lifetime of a glowing edge, from the hot wavefront to black, baked into 22 steps.
+-- Colour ramps: the lifetime of a chalk edge, from freshly drawn to wiped off, baked into 22 steps.
 -- Edges fade by darkening instead of by transparency. On black it looks the same, stays opaque, and allocates nothing.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
@@ -23107,13 +23830,13 @@ local cache = {}
 local sequences = {}
 local soft = false
 
-function Ramp.Build(base: Color3): { Color3 }
+function Ramp.Build(base: Color3, heat: number?): { Color3 }
 	local ramp = table.create(Ramp.Steps)
 	for step = 1, Ramp.Steps do
 		local x = (step - 1) / (Ramp.Steps - 1)
-		local heat = math.max(0, 1 - x / 0.18)
-		local color = base:Lerp(WHITE, heat * (if soft then 0.12 else 0.7))
-		local value = (1 - x) ^ 1.9 * (if soft then 0.72 else 1)
+		local fresh = math.max(0, 1 - x / 0.18) * (heat or 1)
+		local color = base:Lerp(WHITE, fresh * (if soft then 0.1 else 0.34))
+		local value = (1 - x) ^ 1.7 * (if soft then 0.66 else 0.86)
 		ramp[step] = Color3.new(color.R * value, color.G * value, color.B * value)
 	end
 	return ramp
@@ -23124,8 +23847,10 @@ function Ramp.Get(colour: number, band: number?): { Color3 }
 	local key = colour * 8 + band
 	local ramp = cache[key]
 	if not ramp then
-		local cooled = Palette.Get(colour):Lerp(Palette.Bone, (band - 1) / (Ramp.Bands - 1) * 0.62)
-		ramp = Ramp.Build(cooled)
+		-- The Listener is pen, not chalk: it neither pales when fresh nor mixes with anything on the way.
+		local pen = colour == Palette.ListenerIndex
+		local cooled = Palette.Get(colour):Lerp(Palette.Bone, if pen then 0 else (band - 1) / (Ramp.Bands - 1) * 0.62)
+		ramp = Ramp.Build(cooled, if pen then 0 else 1)
 		cache[key] = ramp
 	end
 	return ramp
@@ -23243,8 +23968,11 @@ local function person()
 		{ cf = C(0, 1.08, 0) * A(0, 0, math.pi / 4), size = V(0.17, 0.17, 0.46), glow = true, mark = true },
 	}
 	pieces[3] = {
-		strip(V(-0.235, 0.1, -0.04), V(-0.235, 1.0, -0.04), 0.045),
-		strip(V(0.235, 0.1, -0.04), V(0.235, 1.0, -0.04), 0.045),
+		-- All the way round the back of the head, because that is the side its owner looks at.
+		strip(V(-0.235, 0.1, 0.22), V(-0.235, 1.0, 0.22), 0.045),
+		strip(V(0.235, 0.1, 0.22), V(0.235, 1.0, 0.22), 0.045),
+		strip(V(-0.25, 1.0, 0.22), V(0.25, 1.0, 0.22), 0.045),
+		strip(V(-0.25, 0.1, 0.22), V(0.25, 0.1, 0.22), 0.04),
 	}
 	for _, side in { -1, 1 } do
 		local shoulder = #joints + 1
@@ -23749,7 +24477,7 @@ return Rig
 						<Properties>
 							<string name="Name">Ring</string>
 							<ProtectedString name="Source"><![CDATA[--!nonstrict
--- A circle of light drawn with Beams. Each beam is one cubic bezier arc between two attachments.
+-- A chalk circle drawn with Beams. Each beam is one cubic bezier arc between two attachments.
 local Ring = {}
 Ring.__index = Ring
 
@@ -23759,6 +24487,18 @@ local UP = Vector3.yAxis
 local CREST = math.rad(38)
 
 Ring.Park = PARK
+
+-- Chalk dragged over boards skips. Every arc gets one of these, made once, so a broken line costs nothing per frame.
+local function skips(seed: number): NumberSequence
+	local rng = Random.new(seed)
+	local keys = {}
+	for index = 0, 17 do
+		local gap = rng:NextNumber()
+		table.insert(keys, NumberSequenceKeypoint.new(index / 17, if gap > 0.8 then rng:NextNumber(0.75, 1) else gap * 0.4))
+	end
+	return NumberSequence.new(keys)
+end
+local SKIPS = { skips(3), skips(11), skips(29), skips(41), skips(57) }
 
 -- Handle length, as a fraction of the radius, that makes `count` bezier arcs form a circle. 0.5523 for four.
 function Ring.Kappa(count: number): number
@@ -23811,10 +24551,10 @@ function Ring.new(parent: Instance, options)
 		beam.Attachment0 = self._attachments[index]
 		beam.Attachment1 = self._attachments[index % count + 1]
 		beam.FaceCamera = false
-		-- Fully additive, so Brightness alone fades it out and no NumberSequence is built per frame.
+		-- Fully additive, so Brightness alone fades it out and the skips never have to be rebuilt.
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
-		beam.Transparency = NumberSequence.new(0)
+		beam.Transparency = SKIPS[index % #SKIPS + 1]
 		beam.Segments = if options.jagged then 1 else (options.segments or 18)
 		beam.CurveSize0 = 0
 		beam.CurveSize1 = 0
@@ -23918,9 +24658,9 @@ return Ring
 			<float name="FogEnd">260</float>
 			<float name="FogStart">60</float>
 			<bool name="GlobalShadows">true</bool>
+			<token name="LightingStyle">0</token>
 			<string name="Name">Lighting</string>
 			<Color3 name="OutdoorAmbient"><R>0</R><G>0</G><B>0</B></Color3>
-			<token name="Technology">4</token>
 		</Properties>
 	</Item>
 	<Item class="SoundService" referent="RBXEA2245B59300EF1BC53196AE7F84EE01">

@@ -110,11 +110,23 @@ return {
 			local x = across(Config.LobbyOrigin + Vector3.new(math.sin(angle) * 9.4, 3, math.cos(angle) * 9.4))
 			expect(x > 0.4 and x < 1, "guest at " .. x)
 		end
+		-- The camera swings like a pendulum. Nothing in the room may come close to it anywhere along the way.
+		local solid = 0
 		for _, part in workspace.Lobby.Chamber:GetChildren() do
-			if part:IsA("WedgePart") then
-				expect((part.Position - frame.Position).Magnitude > 6, "foam in front of the lens")
+			if part:IsA("BasePart") and part.Transparency < 1 then
+				solid += 1
+				for step = -6, 6 do
+					local angle = step / 6 * 0.6
+					local eye = Config.LobbyOrigin + Vector3.new(math.sin(angle) * 31, frame.Position.Y, math.cos(angle) * 31)
+					local at, half = part.CFrame:PointToObjectSpace(eye), part.Size / 2
+					local gap = Vector3.new(math.max(math.abs(at.X) - half.X, 0), math.max(math.abs(at.Y) - half.Y, 0), math.max(math.abs(at.Z) - half.Z, 0))
+					expect(gap.Magnitude > 4, part.Name .. " in front of the lens")
+				end
 			end
 		end
+		expect(solid > 100, "the room is furnished")
+		local writing = workspace.Lobby.Chamber.Blackboard.Lines
+		expectEq(#writing:GetChildren(), 20, "lines on the board")
 		local seen = {}
 		run(5.9, function()
 			if S.Lobby.Digit then

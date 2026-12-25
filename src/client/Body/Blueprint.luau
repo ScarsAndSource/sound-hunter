@@ -7,8 +7,8 @@ local MapKit = require(Shared.MapKit)
 local Blueprint = {}
 Blueprint.__index = Blueprint
 
-local INK = Color3.fromRGB(84, 92, 94)
-local AMBER = Color3.fromRGB(140, 96, 8)
+local INK = Color3.fromRGB(92, 98, 90)
+local AMBER = Color3.fromRGB(150, 108, 40)
 local THICK = 0.09
 local SHORTEST = 2.6 -- small clutter reads as noise from above
 local PER_FRAME = 70

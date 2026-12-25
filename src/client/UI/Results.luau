@@ -1,5 +1,5 @@
 --!nonstrict
--- What the round came to: your place, taller than the screen, and beside it the bill, added up out loud.
+-- What the round came to: a school report on paper, marked in red pen, and your place in class chalked up beside it.
 local GuiService = game:GetService("GuiService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -8,6 +8,7 @@ local Palette = require(Shared.Palette)
 local Progression = require(Shared.Progression)
 local Signal = require(Shared.Signal)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Fx = require(script.Parent.Screens.Fx)
 
 local Results = {
@@ -101,58 +102,110 @@ local function build(settled: boolean)
 	local won = place == 1
 	local heard = not won and death and death.cause == "Listener"
 	local mine = Palette.Get(S.State.Me.colour)
-	local ink = if won then mine elseif heard then Palette.Listener else Fx.Mix(Palette.Bone, Palette.Void, 0.18)
+	local chalk = if won then mine elseif heard then Palette.Listener else Theme.Color.Text
+	local inked = Fx.Mix(mine, Palette.Ink, 0.42) -- chalk colours are too pale for paper
 
 	local frame = Kit.New("Frame", { Name = "Results", Size = UDim2.fromScale(1, 1), Parent = root })
 	view = { frame = frame, L = L, lines = {} }
 
-	-- A win holds still and breathes. A loss drifts apart. The Listener's version cannot be read comfortably.
-	local edge = L.Right - L.Pick(96, 100) -- the figure stops here, and its "RD" hangs off the shoulder
+	local paperX, paperY = L.Pick(36, 78), L.Pick(20, 8)
+	local pad = L.Pick(34, 46)
+	local left = paperX + pad
+	local width = L.Pick(math.min(610, L.W * 0.47), 800)
+	local paper = Kit.New("Frame", {
+		Name = "Paper",
+		Position = UDim2.fromOffset(paperX, paperY),
+		Size = UDim2.fromOffset(width + pad * 2, L.H - paperY * 2),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.Color.Paper,
+		ZIndex = 0,
+		Parent = frame,
+	})
+	Kit.New("Frame", { Name = "Margin", Position = UDim2.fromOffset(pad - 14, 0), Size = UDim2.new(0, 2, 1, 0), BackgroundTransparency = 0.55, BackgroundColor3 = Theme.Color.Pen, Parent = paper })
+
+	-- Your place in class, on the board beside the paper.
+	local boardFrom = paperX + width + pad * 2
+	local middle = boardFrom + (L.W - boardFrom) * 0.5
 	local art = Kit.New("Frame", { Name = "Place", Size = UDim2.fromScale(1, 1), Parent = frame })
 	local numeral = Fx.Headline(art, {
 		Text = tostring(place),
-		Room = 3,
-		Cap = L.H * (if place < 10 then 1.06 else 0.6),
-		Align = Enum.TextXAlignment.Right,
-		Position = UDim2.fromOffset(edge, L.H * 0.53),
-		Slices = 30,
-		Amp = if won then 5 elseif heard then 26 else 15,
-		Speed = if won then 0.9 elseif heard then 3.4 else 0.55,
-		Waves = if won then 1.1 else 2.6,
-		Color = ink,
+		Cap = L.H * 0.52,
+		Width = (L.W - boardFrom) * 0.5,
+		Weight = 0.085,
+		Position = UDim2.new(),
+		Amp = if heard then 3 else 0,
+		Color = chalk,
 	})
 	view.numeral = numeral
-	Fx.Headline(art, {
+	numeral:Place(UDim2.fromOffset(middle - numeral.Width * 0.5 - L.Pick(24, 30), L.H * 0.5))
+	local shoulder = middle + numeral.Width * 0.5 - L.Pick(4, 6)
+	local suffix = Fx.Headline(art, {
 		Text = Results.Suffix(place),
-		Cap = L.Pick(66, 74),
-		Position = UDim2.fromOffset(edge + L.Pick(14, 16), L.Pick(74, 84)),
-		Color = ink,
-		Slices = 14,
+		Cap = L.Pick(54, 60),
+		Position = UDim2.fromOffset(shoulder, L.H * 0.5 - numeral.Cap * 0.5 + L.Pick(27, 30)),
+		Color = chalk,
 	})
 	Kit.Text({
-		Text = "of " .. total,
-		TextSize = L.Pick(24, 32),
-		Position = UDim2.fromOffset(edge + L.Pick(16, 18), L.Pick(116, 130)),
-		Size = UDim2.fromOffset(120, 34),
+		Name = "Heading",
+		Text = "Place in class",
+		TextSize = L.Pick(28, 40),
+		TextColor3 = Theme.Color.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromOffset(middle, L.H * 0.5 - numeral.Cap * 0.5 - L.Pick(24, 22)),
+		Size = UDim2.fromOffset(L.W - boardFrom, L.Pick(32, 44)),
 		Parent = art,
 	})
-	local left = L.X
-	local width = L.Pick(math.min(600, L.W * 0.48), 800)
+	Kit.Text({
+		Name = "Of",
+		Text = ("out of %d"):format(total),
+		TextSize = L.Pick(28, 40),
+		TextColor3 = Theme.Color.Muted,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromOffset(middle, L.H * 0.5 + numeral.Cap * 0.5 + L.Pick(24, 22)),
+		Size = UDim2.fromOffset(L.W - boardFrom, L.Pick(32, 44)),
+		Parent = art,
+	})
+	if not settled then
+		numeral:Write(0.5, 0.25)
+		suffix:Write(0.25, 0.7)
+	end
+
+	local headX = L.Pick(left, L.HeadX)
+	if not L.Compact then
+		-- What the school printed, as opposed to what somebody wrote on it.
+		for index, text in { "SCHOOL REPORT", "ROUND " .. tostring(S.State.Round.round or 1) } do
+			Kit.Text({
+				Name = "Printed" .. index,
+				FontFace = Kit.Print,
+				Text = text,
+				TextSize = 16,
+				TextColor3 = Theme.Color.PaperMuted,
+				TextXAlignment = if index == 1 then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
+				Position = UDim2.fromOffset(left, paperY + 18),
+				Size = UDim2.fromOffset(width, 20),
+				Parent = frame,
+			})
+		end
+	end
 	local killer = death and death.by and S.State.RosterEntry(death.by)
 	view.title = Fx.Headline(frame, {
 		Text = Results.Headline(result, death and death.cause, killer and killer.name),
-		Cap = L.Pick(46, 48),
-		Width = L.Pick(width, L.W * 0.44),
-		Position = UDim2.fromOffset(L.HeadX, L.Pick(94, 46)),
-		Slices = 14,
+		Cap = L.Pick(38, 42),
+		Width = left + width - headX,
+		Position = UDim2.fromOffset(headX, L.Pick(92, 48)),
+		Color = Theme.Color.Pen,
+		Ground = Theme.Color.Paper,
+		Weight = 0.105,
 	})
 
 	local winnerTop = L.Pick(130, 80)
 	local sigilSize = L.Pick(34, 40)
 	local winner = Kit.New("Frame", {
 		Name = "Winner",
-		Position = UDim2.fromOffset(L.HeadX, winnerTop),
-		Size = UDim2.fromOffset(L.Pick(width, 680), sigilSize),
+		Position = UDim2.fromOffset(headX, winnerTop),
+		Size = UDim2.fromOffset(left + width - headX, sigilSize),
 		Parent = frame,
 	})
 	local line
@@ -164,11 +217,13 @@ local function build(settled: boolean)
 		line = "Nobody won. That takes effort."
 	end
 	if result.winner then
-		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = math.max(1, result.winnerColour or 1) })
+		local colour = math.max(1, result.winnerColour or 1)
+		Kit.Sigil(winner, { Size = sigilSize, Count = 46, Grain = L.Pick(1.8, 2.6), Colour = colour, Color = Fx.Mix(Palette.Get(colour), Palette.Ink, 0.42) })
 	end
 	Kit.Text({
 		Text = line,
-		TextSize = L.Pick(20, 30),
+		TextSize = L.Pick(25, 34),
+		TextColor3 = Theme.Color.PaperText,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = UDim2.fromOffset(if result.winner then sigilSize + 14 else 0, 0),
 		Size = UDim2.new(1, -sigilSize - 14, 1, 0),
@@ -176,10 +231,10 @@ local function build(settled: boolean)
 	})
 
 	-- Bottom up: button, wire, small print, total. The bill takes what is left.
-	local buttonTop = L.H - L.Touch - L.Pick(14, 4)
+	local buttonTop = L.H - paperY - L.Touch - L.Pick(16, 10)
 	local wireTop = buttonTop - L.Pick(48, 46)
 	local notes = Results.Notes(result)
-	local noteLine = L.Pick(21, 31)
+	local noteLine = L.Pick(24, 33)
 	local notesTop = wireTop - math.max(1, #notes) * noteLine - L.Pick(8, 0)
 	local totalHeight = L.Pick(40, 42)
 	local billTop = winnerTop + sigilSize + L.Pick(18, 8)
@@ -194,15 +249,14 @@ local function build(settled: boolean)
 		Size = UDim2.fromOffset(width, pitch * count),
 		Parent = frame,
 	})
-	local textSize = math.floor(math.min(L.Pick(24, 32), pitch * L.Pick(0.7, 0.88)))
-	local function amounts(parent, y, height, size, font)
+	local textSize = math.floor(math.min(L.Pick(26, 34), pitch * L.Pick(0.78, 0.9)))
+	local function amounts(parent, y, height, size)
 		local made = {}
 		for index, x in { coinsAt, xpAt } do
 			made[index] = Kit.Text({
-				FontFace = font,
 				TextSize = size,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				TextColor3 = if index == 1 then Palette.Bone else Palette.Ash,
+				TextColor3 = if index == 1 then Theme.Color.PaperText else Theme.Color.PaperMuted,
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.fromOffset(x, y),
 				Size = UDim2.fromOffset(cell, height),
@@ -213,12 +267,14 @@ local function build(settled: boolean)
 	end
 	for index, entry in result.lines do
 		local y = (index - 1) * pitch
-		local made = amounts(bill, y, pitch, textSize, Kit.Mono)
+		local made = amounts(bill, y, pitch, textSize)
+		Kit.Line({ Name = "Feint", Position = UDim2.fromOffset(0, y + pitch - 1), BackgroundColor3 = Theme.Color.PaperRule, Parent = bill })
 		view.lines[index] = {
 			entry = entry,
 			label = Kit.Text({
 				Text = entry.label,
 				TextSize = textSize,
+				TextColor3 = Theme.Color.PaperText,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Position = UDim2.fromOffset(0, y),
 				Size = UDim2.fromOffset(coinsAt - cell, pitch),
@@ -236,9 +292,15 @@ local function build(settled: boolean)
 		Size = UDim2.fromOffset(width, totalHeight),
 		Parent = frame,
 	})
-	Kit.Line({ BackgroundColor3 = Palette.Soot, Parent = sum })
-	view.total = amounts(sum, 4, totalHeight - 4, L.Pick(28, 36), Kit.MonoBold)
-	view.total[2].TextColor3 = Palette.Bone
+	Kit.Rule(sum, { Width = width, Color = Theme.Color.PaperText, Ground = Theme.Color.Paper })
+	view.total = amounts(sum, 6, totalHeight - 6, L.Pick(34, 40))
+	view.total[2].TextColor3 = Theme.Color.PaperText
+
+	-- The rest of the form is ruled and empty, as they come.
+	local gap = L.Pick(34, 42)
+	for y = totalTop + totalHeight + gap, notesTop - 10, gap do
+		Kit.Line({ Name = "Feint", Position = UDim2.fromOffset(left, y), Size = UDim2.fromOffset(width, 1), BackgroundColor3 = Theme.Color.PaperRule, BackgroundTransparency = 0.35, Parent = frame })
+	end
 
 	-- The winner's figure is stamped on the bill like a seal, in whatever space the bill leaves.
 	local sealTop = totalTop + totalHeight + 8
@@ -251,6 +313,7 @@ local function build(settled: boolean)
 			Position = UDim2.fromOffset(left + width, sealTop),
 		})
 		view.sand:SetColour(S.State.Me.colour, settled)
+		view.sand:SetColor(inked)
 	end
 
 	view.notes = {}
@@ -258,8 +321,8 @@ local function build(settled: boolean)
 		view.notes[index] = Kit.Text({
 			Name = "Note",
 			Text = text,
-			TextSize = L.Pick(17, 26),
-			TextColor3 = Palette.Ash,
+			TextSize = L.Pick(21, 30),
+			TextColor3 = Theme.Color.PaperMuted,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Position = UDim2.fromOffset(left, notesTop + (index - 1) * noteLine),
 			Size = UDim2.fromOffset(width, noteLine),
@@ -275,29 +338,31 @@ local function build(settled: boolean)
 		Size = UDim2.fromOffset(width, 40),
 		Parent = frame,
 	})
-	local run = width - L.Pick(120, 180)
-	Kit.Line({ Position = UDim2.fromOffset(0, 20), Size = UDim2.fromOffset(run, 1), BackgroundColor3 = Palette.Soot, Parent = wire })
-	Kit.Line({ Position = UDim2.fromOffset(run, 10), Size = UDim2.fromOffset(2, 21), BackgroundColor3 = Palette.Ash, Parent = wire })
+	local run = width - L.Pick(176, 230)
+	Kit.Line({ Position = UDim2.fromOffset(0, 20), Size = UDim2.fromOffset(run, 1), BackgroundColor3 = Theme.Color.PaperRule, Parent = wire })
+	Kit.Line({ Position = UDim2.fromOffset(run, 10), Size = UDim2.fromOffset(2, 21), BackgroundColor3 = Theme.Color.PaperMuted, Parent = wire })
 	view.run = run
-	view.wire = Kit.Trace(wire, { Size = UDim2.fromOffset(run, 40), Points = 50, Thickness = L.Pick(2, 3), Color = mine })
+	view.wire = Kit.Trace(wire, { Size = UDim2.fromOffset(run, 40), Points = 50, Thickness = L.Pick(3, 4), Color = inked })
 	view.level = Fx.Headline(wire, {
-		Text = "LV 1",
-		Room = 7,
+		Text = "LEVEL 1",
 		Cap = L.Pick(26, 34),
 		Width = width - run - 16,
 		Position = UDim2.fromOffset(run + 16, 20),
-		Slices = 10,
-		Amp = 0.5,
+		Color = Theme.Color.PaperText,
+		Ground = Theme.Color.Paper,
 	})
 
 	view.rematch = Kit.WordButton(frame, {
 		Name = "Rematch",
 		Text = "REMATCH",
-		TextSize = L.Pick(40, 60),
-		Width = L.Pick(130, 210),
+		Kind = "Primary",
+		LabelColor = Theme.Color.Paper,
+		Ground = Theme.Color.Paper,
+		TextSize = L.Pick(32, 50),
+		Width = L.Pick(170, 270),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(left, buttonTop),
-		Accent = mine,
+		Accent = Theme.Color.PaperText,
 	})
 	view.rematch.Pressed:Connect(function()
 		if not voted then
@@ -309,18 +374,17 @@ local function build(settled: boolean)
 	end)
 	view.wait = Kit.Text({
 		Name = "Next",
-		TextSize = L.Pick(17, 26),
-		TextColor3 = Palette.Ash,
+		TextSize = L.Pick(21, 30),
+		TextColor3 = Theme.Color.PaperMuted,
 		TextWrapped = true,
-		Position = UDim2.fromOffset(left + L.Pick(150, 240), buttonTop),
-		Size = UDim2.fromOffset(width - L.Pick(150, 240), L.Touch - 4),
+		Position = UDim2.fromOffset(left + L.Pick(190, 296), buttonTop),
+		Size = UDim2.fromOffset(width - L.Pick(190, 296), L.Touch - 2),
 		Parent = frame,
 	})
 	Results:_rematch()
 	if not settled then
 		Fx.Settle(frame)
-		view.numeral:Kick(if Kit.ReducedFlash then 60 else 170)
-		view.title:Kick(40)
+		view.title:Write(0.6, 0.35)
 	end
 end
 
@@ -397,7 +461,7 @@ local function animate(dt: number, clock: number)
 			Fx.Sound("Level")
 		end
 		view.shownLevel = level
-		view.level:SetText("LV " .. level)
+		view.level:SetText("LEVEL " .. level)
 	end
 	local fill = math.clamp(into / need, 0, 1)
 	view.wire.Path.Visible = fill > 0.004
@@ -480,7 +544,7 @@ function Results:Start()
 	gui.Enabled = false
 	self.Backdrop = Kit.New("Frame", {
 		Name = "Backdrop",
-		BackgroundColor3 = Palette.Void,
+		BackgroundColor3 = Theme.Color.Surface,
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 0,
 		Active = true,

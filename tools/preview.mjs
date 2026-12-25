@@ -13,6 +13,8 @@ import { mapPage } from "./preview/map.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "preview");
 
+const drawn = (scene, size) => !scene.sizes || scene.sizes.includes(size.name);
+
 const args = process.argv.slice(2);
 const sizeAt = args.indexOf("--size");
 const onlySize = sizeAt >= 0 ? args.splice(sizeAt, 2)[1] : null;
@@ -49,7 +51,7 @@ function exportScene(scene, size) {
     }
   }
   const warn = (message) => problems.includes(message) || problems.push(message);
-  const guis = game.playerGui.children.filter((gui) => gui.className === "ScreenGui").map((gui) => guiTree(gui));
+  const guis = game.playerGui.children.filter((gui) => gui.className === "ScreenGui" && (!scene.only || gui.name === scene.only)).map((gui) => guiTree(gui));
   const gui = renderGuis(guis, { width: size.width, height: size.height, warn });
   const { data, billboards, unsupported } = sceneData(game.workspace, game.lighting);
   for (const [cls, count] of Object.entries(unsupported)) warn(`not drawn in the preview: ${count} ${cls}`);
@@ -77,7 +79,7 @@ h3{font:inherit;color:#80837e;margin:22px 0 8px}p{color:#80837e;max-width:70ch}a
 iframe{border:0;position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;background:#000}span{position:absolute;right:6px;bottom:4px;color:#80837e;font-size:11px}
 .map{height:520px}.map iframe{width:100%;height:100%}@media(max-width:900px){.row{grid-template-columns:1fr}}</style>
 <h1>Every screen</h1><p>The game's own client code, run by the engine simulator and drawn here. Click one to open it full size; there, drag to look around, scroll to zoom, double click to go back.</p>
-${groups.map((group) => `<h2>${group}</h2>${SCENES.filter((scene) => scene.group === group).map((scene) => `<h3>${escapeHtml(scene.title)}</h3><div class="row">${SIZES.map((size) => cell(scene, size)).join("")}</div>`).join("")}`).join("")}
+${groups.map((group) => `<h2>${group}</h2>${SCENES.filter((scene) => scene.group === group).map((scene) => `<h3>${escapeHtml(scene.title)}</h3><div class="row">${SIZES.filter((size) => drawn(scene, size)).map((size) => cell(scene, size)).join("")}</div>`).join("")}`).join("")}
 <h2>Map</h2><h3>The Abandoned School</h3><a class="map" href="map-School.html"><iframe src="map-School.html" loading="lazy" tabindex="-1" title="Map"></iframe></a>
 <script>const fit=()=>{for(const f of document.querySelectorAll(".row iframe"))f.style.transform="scale("+f.parentElement.clientWidth/f.width+")"};addEventListener("resize",fit);fit()</script></html>`;
 }
@@ -106,7 +108,7 @@ if (!onlySize && filter !== "map") {
 }
 for (const size of SIZES.filter((entry) => entry.name === onlySize)) {
   for (const scene of SCENES) {
-    if (filter && !scene.id.includes(filter)) continue;
+    if ((filter && !scene.id.includes(filter)) || !drawn(scene, size)) continue;
     try {
       exportScene(scene, size);
     } catch (error) {

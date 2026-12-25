@@ -5,6 +5,7 @@ local Palette = require(Shared.Palette)
 local Challenges = require(Shared.Challenges)
 local Progression = require(Shared.Progression)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local Strip = require(script.Parent.Strip)
 
@@ -39,12 +40,12 @@ local RECORD = {
 function Contracts.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
 	local colour = Palette.Get(State.Me.colour)
-	local width = L.Pick(math.min(600, L.W * 0.5), L.Right - L.X)
+	local width = L.Pick(L.W * 0.56, L.Right - L.X)
 	local top = L.Pick(146, 104)
 
 	local reset = Kit.Text({
-		TextSize = L.Mono,
-		TextColor3 = Palette.Ash,
+		TextSize = L.Body,
+		TextColor3 = Theme.Color.Muted,
 		Position = UDim2.fromOffset(L.X, top),
 		Size = UDim2.fromOffset(width, L.Pick(22, 32)),
 		Parent = content,
@@ -63,15 +64,14 @@ function Contracts.Open(ctx)
 		rows[index] = {
 			frame = row,
 			text = Kit.Text({
-				TextSize = L.Pick(18, 28),
+				TextSize = L.Pick(23, 32),
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Bottom,
 				Size = UDim2.new(1, -payWidth - 20, 0, L.Pick(42, 52)),
 				Parent = row,
 			}),
 			pay = Kit.Text({
-				FontFace = Kit.MonoBold,
-				TextSize = L.Pick(18, 28),
+				TextSize = L.Type("Label"),
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextYAlignment = Enum.TextYAlignment.Bottom,
 				AnchorPoint = Vector2.new(1, 0),
@@ -79,11 +79,12 @@ function Contracts.Open(ctx)
 				Size = UDim2.fromOffset(payWidth, L.Pick(42, 52)),
 				Parent = row,
 			}),
-			rest = Kit.Line({ Position = UDim2.fromOffset(0, L.Pick(56, 68)), BackgroundColor3 = Palette.Soot, Parent = row }),
+			rest = Kit.Rule(row, { Width = width, Position = UDim2.fromOffset(0, L.Pick(53, 65)), Ground = Theme.Color.Surface, Seed = index * 41 }),
 			trace = Kit.Trace(row, {
 				Position = UDim2.fromOffset(0, L.Pick(46, 58)),
 				Size = UDim2.new(1, 0, 0, 20),
 				Points = 48,
+				Thickness = 4,
 				Color = colour,
 			}),
 			value = 0,
@@ -108,60 +109,65 @@ function Contracts.Open(ctx)
 		end
 	end)
 
-	local recordTop = top + L.Pick(32, 38) + 3 * pitch + L.Pick(12, 2)
+	-- The lifetime record. Beside the detentions where there is room, under them on a phone.
+	local under = top + L.Pick(32, 38) + 3 * pitch + L.Pick(12, 2)
+	local recordX = if L.Compact then L.X else L.X + width + 70
 	local record = Kit.New("Frame", {
 		Name = "Record",
-		Position = UDim2.fromOffset(L.X, recordTop),
-		Size = UDim2.fromOffset(width, L.Pick(50, 66)),
+		Position = UDim2.fromOffset(recordX, if L.Compact then under else top),
+		Size = if L.Compact then UDim2.fromOffset(width, 66) else UDim2.fromOffset(L.Right - recordX, under - top),
 		Parent = content,
 	})
 	local cells = {}
+	if not L.Compact then
+		Kit.Rule(record, { Name = "Divide", Vertical = true, Width = under - top - 24, Position = UDim2.fromOffset(-38, 4), Ground = Theme.Color.Surface })
+	end
 	for index, entry in RECORD do
-		local at = (index - 1) / #RECORD
+		local across, down = (index - 1) % 2, (index - 1) // 2
+		local spot = if L.Compact then UDim2.fromScale((index - 1) / #RECORD, 0) else UDim2.new(across * 0.5, 0, 0, down * 96 + 6)
+		local wide = if L.Compact then 1 / #RECORD else 0.5
 		Kit.Text({
 			Text = entry[1],
 			TextSize = L.Small,
-			TextColor3 = Palette.Ash,
-			Position = UDim2.fromScale(at, 0),
-			Size = UDim2.new(1 / #RECORD, 0, 0, L.Pick(18, 28)),
+			TextColor3 = Theme.Color.Muted,
+			Position = spot,
+			Size = UDim2.new(wide, 0, 0, L.Pick(22, 28)),
 			Parent = record,
 		})
 		cells[index] = Kit.Text({
-			FontFace = Kit.MonoBold,
-			TextSize = L.Pick(26, 34),
-			Position = UDim2.new(at, 0, 0, L.Pick(19, 28)),
-			Size = UDim2.new(1 / #RECORD, 0, 0, L.Pick(30, 38)),
+			TextSize = L.Pick(46, 42),
+			Position = spot + UDim2.fromOffset(0, L.Pick(22, 28)),
+			Size = UDim2.new(wide, 0, 0, L.Pick(48, 42)),
 			Parent = record,
 		})
 	end
 
 	-- Badges ride on the same kind of band as the locker's dial.
-	local stripTop = recordTop + L.Pick(72, 74)
+	local stripTop = under + L.Pick(26, 74)
 	local strip = Strip.new(content, {
 		Name = "Badges",
 		Position = UDim2.fromOffset(0, stripTop),
 		Width = L.W,
-		Height = L.Bottom - stripTop,
+		Height = math.min(L.Bottom - stripTop, L.Pick(120, 200)),
 		Spacing = L.Pick(290, 430),
 		Needle = L.X + L.Pick(145, 215),
 		Make = function(holder)
 			return {
-				mark = Kit.Line({ Size = UDim2.fromOffset(2, L.Pick(70, 76)), Position = UDim2.fromOffset(0, 6), Parent = holder }),
+				mark = Kit.Line({ Size = UDim2.fromOffset(4, L.Pick(70, 76)), Position = UDim2.fromOffset(0, 6), Parent = holder }),
 				name = Kit.Text({
-					FontFace = Kit.Display,
-					TextSize = L.Pick(24, 38),
+					TextSize = L.Pick(27, 40),
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
 					Position = UDim2.fromOffset(12, 0),
-					Size = UDim2.new(1, -30, 0, L.Pick(26, 40)),
+					Size = UDim2.new(1, -30, 0, L.Pick(30, 40)),
 					Parent = holder,
 				}),
 				text = Kit.Text({
 					TextSize = L.Small,
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
-					Position = UDim2.fromOffset(12, L.Pick(28, 42)),
-					Size = UDim2.new(1, -30, 0, L.Pick(52, 54)),
+					Position = UDim2.fromOffset(12, L.Pick(32, 42)),
+					Size = UDim2.new(1, -30, 0, L.Pick(62, 62)),
 					Parent = holder,
 				}),
 			}
@@ -171,11 +177,11 @@ function Contracts.Open(ctx)
 			local has = State.Profile ~= nil and State.Profile.badges ~= nil and State.Profile.badges[badge.id] == true
 			cell.name.Text = badge.name:upper()
 			cell.text.Text = badge.text
-			cell.name.TextColor3 = if has then Palette.Bone else Palette.Ash
-			cell.text.TextColor3 = if has then Palette.Bone else Palette.Ash
-			cell.mark.BackgroundColor3 = if has then colour else Palette.Soot
+			cell.name.TextColor3 = if has then Theme.Color.Text else Theme.Color.Muted
+			cell.text.TextColor3 = if has then Theme.Color.Text else Theme.Color.Muted
+			cell.mark.BackgroundColor3 = if has then colour else Theme.Color.Rule
 			-- Long names need a smaller size to stay on one line.
-			cell.name.TextSize = if #badge.name > 24 then L.Pick(20, 32) else L.Pick(24, 38)
+			cell.name.TextSize = if #badge.name > 24 then L.Pick(23, 34) else L.Pick(27, 40)
 		end,
 		Changed = function()
 			Fx.Sound("Tick")
@@ -195,9 +201,9 @@ function Contracts.Open(ctx)
 			if entry then
 				row.done = entry.done
 				row.text.Text = entry.text
-				row.text.TextColor3 = if entry.done then Palette.Ash else Palette.Bone
+				row.text.TextColor3 = if entry.done then Theme.Color.Muted else Theme.Color.Text
 				row.pay.Text = Contracts.Progress(entry) .. (if entry.done then "" else "  +" .. entry.coins)
-				row.pay.TextColor3 = if entry.done then colour else Palette.Bone
+				row.pay.TextColor3 = if entry.done then colour else Theme.Color.Currency
 				row.target = if entry.done then 1 else math.clamp(entry.progress / math.max(1, entry.goal), 0, 1)
 				if not typed then
 					Fx.Type(row.text, 0.25 + index * 0.22, 55)

@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 
 local Boards = { Title = "BOARDS" }
@@ -56,7 +57,8 @@ function Boards.Open(ctx)
 		local width = L.Pick(#entry[2] * 13 + 16, #entry[2] * 22 + 20)
 		tabs[entry[1]] = Kit.WordButton(content, {
 			Text = entry[2],
-			TextSize = L.Pick(28, 48),
+			Kind = "Tab",
+			TextSize = L.Type("Tab"),
 			Width = width,
 			Height = L.Touch,
 			Position = UDim2.fromOffset(x, tabTop),
@@ -74,8 +76,8 @@ function Boards.Open(ctx)
 		sum += weight
 	end
 	local unit = room / sum
-	local width = L.Pick(math.min(640, L.W * 0.52), L.Right - L.X)
-	local gutter = L.Pick(112, 170) -- numerals live here, the big ones hard against the edge of the screen
+	local width = L.Pick(L.W * 0.72, L.Right - L.X)
+	local gutter = L.Pick(96, 170) -- the numerals live here
 	local rows = {}
 	local y = top
 	for index = 1, ROWS do
@@ -93,32 +95,27 @@ function Boards.Open(ctx)
 			entry.numeral = Fx.Headline(row, {
 				Text = tostring(index),
 				Room = 2,
-				Cap = height * 0.9,
-				Position = UDim2.fromOffset(L.Pick(6 - L.X, 0), height * 0.5),
-				Slices = 22 - index * 4,
-				Amp = 3 - index * 0.6,
+				Cap = height * 0.66,
+				Position = UDim2.fromOffset(0, height * 0.5),
 			})
 		else
 			entry.rank = Kit.Text({
-				FontFace = Kit.MonoBold,
-				TextSize = math.min(L.Pick(20, 28), height * 0.9),
-				TextColor3 = Palette.Ash,
+				TextSize = math.min(L.Pick(24, 32), height * 0.9),
+				TextColor3 = Theme.Color.Muted,
 				TextXAlignment = Enum.TextXAlignment.Right,
-				Size = UDim2.new(0, gutter - 26, 1, 0),
+				Size = UDim2.new(0, gutter - 34, 1, 0),
 				Parent = row,
 			})
 		end
 		entry.name = Kit.Text({
-			FontFace = Kit.Display,
-			TextSize = math.floor(if index <= 3 then size else math.min(height * 0.95, L.Pick(28, 36))),
+			TextSize = math.floor(if index <= 3 then size else math.min(height * 0.95, L.Pick(31, 40))),
 			TextTruncate = Enum.TextTruncate.AtEnd,
 			Position = UDim2.fromOffset(gutter, 0),
 			Size = UDim2.new(1, -gutter - L.Pick(170, 240), 1, 0),
 			Parent = row,
 		})
 		entry.value = Kit.Text({
-			FontFace = Kit.MonoBold,
-			TextSize = math.floor(math.clamp(height * 0.4, L.Pick(18, 26), L.Pick(40, 52))),
+			TextSize = math.floor(math.clamp(height * 0.45, L.Pick(23, 32), L.Pick(44, 58))),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.fromScale(1, 0),
@@ -136,12 +133,13 @@ function Boards.Open(ctx)
 		Size = UDim2.fromOffset(width, L.Pick(190, 230)),
 		Parent = content,
 	})
-	local noticeText = Kit.Text({ TextSize = L.Mono, TextWrapped = true, Size = UDim2.new(1, 0, 0, L.Pick(46, 70)), Parent = notice })
-	local noticeTrace = Kit.Trace(notice, { Position = UDim2.fromOffset(0, L.Pick(54, 76)), Size = UDim2.new(1, 0, 0, 40), Points = 50, Color = Palette.Ash })
+	local noticeText = Kit.Text({ TextSize = L.Body, TextWrapped = true, Size = UDim2.new(1, 0, 0, L.Pick(46, 70)), Parent = notice })
+	local noticeTrace = Kit.Trace(notice, { Position = UDim2.fromOffset(0, L.Pick(54, 76)), Size = UDim2.new(1, 0, 0, 40), Points = 50, Color = Theme.Color.Muted })
 	local retry = Kit.WordButton(notice, {
 		Text = "ASK AGAIN",
-		TextSize = L.Pick(32, 48),
-		Width = L.Pick(150, 240),
+		Kind = "Primary",
+		TextSize = L.Pick(30, 46),
+		Width = L.Pick(190, 300),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(0, L.Pick(110, 130)),
 		Accent = tint,
@@ -175,19 +173,19 @@ function Boards.Open(ctx)
 			local entry = trimmed[index]
 			row.frame.Visible = entry ~= nil
 			if entry then
-				local shade = if entry.you then tint else Palette.Bone
+				local shade = if entry.you then tint else Theme.Color.Text
 				if row.numeral then
 					row.numeral:SetText(tostring(entry.rank))
 					row.numeral:SetColor(shade)
 					row.numeral:Kick(30 / index)
 				else
 					row.rank.Text = tostring(entry.rank)
-					row.rank.TextColor3 = if entry.you then tint else Palette.Ash
+					row.rank.TextColor3 = if entry.you then tint else Theme.Color.Muted
 				end
 				row.name.Text = entry.name:upper()
 				row.name.TextColor3 = shade
 				row.value.Text = suffix(entry.value)
-				row.value.TextColor3 = if index <= 3 then shade else Palette.Ash
+				row.value.TextColor3 = if index <= 3 then shade else Theme.Color.Muted
 			end
 		end
 	end

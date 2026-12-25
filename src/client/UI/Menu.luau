@@ -1,7 +1,7 @@
 --!nonstrict
 --[[
-	The left half of the lobby: a wordmark nailed to the bottom corner, a tuning scale of words above it, and one line
-	about when the dark comes. Screens replace all of it and are built on opening, destroyed on closing.
+	The left half of the lobby: when the dark comes, a list of words, and the name of the game chalked underneath.
+	Screens are a board pulled down over all of it, built on opening and destroyed on closing.
 ]]
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -15,7 +15,9 @@ local Modifiers = require(Shared.Modifiers)
 local Net = require(Shared.Net)
 local Palette = require(Shared.Palette)
 local Progression = require(Shared.Progression)
+local Alphabet = require(script.Parent.Alphabet)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 
 local Folder = script.Parent.Screens
 local Fx = require(Folder.Fx)
@@ -124,18 +126,16 @@ local function dismissHome(animate: boolean)
 end
 
 local function placeWordmark(parts, L)
-	-- The two words share one width, and the lower one is cut off by the bottom of the screen.
-	local crop = parts.mark2.Cap * 0.1
-	local lower = L.H + crop - parts.mark2.Cap * 0.5
-	local gap = L.Pick(9, 9)
+	-- The two words share one width and stand on the bottom of the screen.
+	local lower = L.H - L.Pick(34, 30) - parts.mark2.Cap * 0.5
 	parts.mark2:Place(UDim2.fromOffset(parts.markX, lower))
-	parts.mark1:Place(UDim2.fromOffset(parts.markX, lower - parts.mark2.Cap * 0.5 - gap - parts.mark1.Cap * 0.5))
+	parts.mark1:Place(UDim2.fromOffset(parts.markX, lower - parts.mark2.Cap * 0.5 - L.Pick(16, 14) - parts.mark1.Cap * 0.5))
 end
 
 local function buildRoster(parts, L)
 	-- Hangs from the coins. The corner below belongs to your own figure, which stands there in the dark.
-	local pitch = L.Pick(37, 38)
-	local nameSize = L.Pick(22, 32)
+	local pitch = L.Pick(42, 40)
+	local nameSize = L.Pick(24, 36)
 	local sigilSize = L.Pick(31, 36)
 	local holder = Kit.New("Frame", {
 		Name = "Roster",
@@ -156,7 +156,6 @@ local function buildRoster(parts, L)
 			frame = row,
 			spring = Kit.Spring(0, 5, 0.25),
 			name = Kit.Text({
-				FontFace = Kit.Display,
 				TextSize = nameSize,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -167,12 +166,12 @@ local function buildRoster(parts, L)
 			title = if L.Compact
 				then nil
 				else Kit.Text({
-					TextSize = 14,
-					TextColor3 = Palette.Ash,
+					TextSize = 18,
+					TextColor3 = Theme.Color.Muted,
 					TextXAlignment = Enum.TextXAlignment.Right,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					Position = UDim2.fromOffset(0, 20),
-					Size = UDim2.new(1, -sigilSize - 12, 0, 15),
+					Size = UDim2.new(1, -sigilSize - 12, 0, 17),
 					Parent = row,
 				}),
 			sigil = Kit.Sigil(row, {
@@ -261,13 +260,38 @@ local function buildHome()
 	local frame = Kit.New("Frame", { Name = "Home", Size = UDim2.fromScale(1, 1), Parent = root })
 	local parts = { frame = frame, L = L, loading = loading, buttons = {}, notes = {} }
 
+	-- The writing needs a board behind it; the room starts where that runs out.
+	local function shade(position, size, rotation, solid)
+		local slate = Kit.New("Frame", {
+			Name = "Slate",
+			Position = position,
+			Size = size,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Palette.Void,
+			ZIndex = 0,
+			Parent = frame,
+		})
+		Kit.New("UIGradient", {
+			Rotation = rotation,
+			Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, solid), NumberSequenceKeypoint.new(0.62, math.min(1, solid + 0.12)), NumberSequenceKeypoint.new(1, 1) }),
+			Parent = slate,
+		})
+	end
+	shade(UDim2.new(), UDim2.fromScale(L.Pick(0.5, 0.66), 1), 0, 0.06)
+	-- Behind the register it also thins out downwards, because your own figure stands in that corner.
+	local from, bands = L.Pick(0.58, 0.54), 12
+	shade(UDim2.fromScale(from, 0), UDim2.fromScale(1 - from, 0.5), 180, 0.04)
+	for band = 1, bands do
+		shade(UDim2.fromScale(from, 0.5 + (band - 1) * 0.02), UDim2.new(1 - from, 0, 0.02, 0), 180, 0.04 + 0.84 * band / bands)
+	end
+
 	if not loading then
 		-- The plate itself is the clap button. It lies under everything else on the page.
 		local plate = Kit.New("TextButton", {
 			Name = "Plate",
 			Text = "",
 			Selectable = false,
-			ZIndex = 0,
+			ZIndex = 1,
 			Position = UDim2.fromOffset(L.W * 0.46, 0),
 			Size = UDim2.fromOffset(L.W * 0.54, L.H),
 			Parent = frame,
@@ -279,58 +303,49 @@ local function buildHome()
 		end)
 	end
 
-	local phaseTop = L.Pick(60, 10)
+	local phaseTop = L.Pick(54, 10)
 	parts.phase = Kit.Text({
 		Name = "Phase",
-		FontFace = Kit.Display,
-		TextSize = L.Pick(50, 66),
+		TextSize = L.Pick(54, 70),
 		Position = UDim2.fromOffset(L.HeadX, phaseTop),
 		Size = UDim2.fromOffset(L.Pick(540, 760), L.Pick(48, 62)),
 		Parent = frame,
 	})
 	parts.status = Kit.Text({
 		Name = "Status",
-		TextSize = L.Mono,
-		TextColor3 = Palette.Ash,
-		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(48, 60)),
-		Size = UDim2.fromOffset(L.Pick(560, 900), L.Pick(22, 32)),
+		TextSize = L.Body,
+		TextColor3 = Theme.Color.Muted,
+		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(50, 60)),
+		Size = UDim2.fromOffset(L.Pick(560, 900), L.Pick(24, 32)),
 		Parent = frame,
 	})
 	parts.rule = Kit.Text({
 		Name = "Rule",
-		TextSize = L.Mono,
-		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(70, 92)),
-		Size = UDim2.fromOffset(L.Pick(620, 1100), L.Pick(22, 32)),
+		TextSize = L.Body,
+		Position = UDim2.fromOffset(L.HeadX, phaseTop + L.Pick(76, 92)),
+		Size = UDim2.fromOffset(L.Pick(620, 1100), L.Pick(24, 32)),
 		Visible = not loading,
 		Parent = frame,
 	})
 
-	local listTop = L.Pick(166, 142)
+	local listTop = L.Pick(172, 142)
 	local listBottom = listTop
 	if not loading then
 		local pitch = L.Touch
 		local columns = L.Pick(1, 2)
 		local perColumn = math.ceil(#WORDS / columns)
 		listBottom = listTop + perColumn * pitch
-		local wordX = L.X + L.Pick(34, 0)
+		local wordX = L.X + L.Pick(30, 0)
 
-		-- The tuning scale: a needle slides to whichever word is live.
+		-- A margin line, like the one in an exercise book, and a stick of your own chalk that points at the live word.
 		if not L.Compact then
-			for index = 0, #WORDS * 5 do
-				local major = index % 5 == 2
-				Kit.Line({
-					Name = "Mark",
-					Position = UDim2.fromOffset(L.X, math.floor(listTop + (index + 0.5) * pitch / 5)),
-					Size = UDim2.fromOffset(if major then 14 else 6, 1),
-					BackgroundColor3 = if major then Palette.Ash else Palette.Soot,
-					Parent = frame,
-				})
-			end
+			Kit.Rule(frame, { Name = "Margin", Vertical = true, Width = perColumn * pitch - 6, Position = UDim2.fromOffset(L.X + 6, listTop) })
 			parts.needle = Kit.Line({
 				Name = "Needle",
-				Position = UDim2.fromOffset(L.X - 14, listTop + pitch * 0.5),
-				Size = UDim2.fromOffset(38, 2),
+				Position = UDim2.fromOffset(L.X - 14, listTop + pitch * 0.5 - 3),
+				Size = UDim2.fromOffset(30, 6),
 				BackgroundColor3 = Palette.Get(S.State.Me.colour),
+				ZIndex = 3,
 				Parent = frame,
 			})
 			parts.needleSpring = Kit.Spring(0.5, 4, 0.55)
@@ -343,7 +358,7 @@ local function buildHome()
 			local button = Kit.WordButton(frame, {
 				Name = word.id,
 				Text = word.text,
-				TextSize = L.Pick(38, 60),
+				TextSize = L.Pick(38, 58),
 				Width = L.Pick(178, 236),
 				Height = pitch,
 				Position = UDim2.fromOffset(x, y),
@@ -353,7 +368,7 @@ local function buildHome()
 			parts.notes[index] = Kit.Text({
 				Name = "Note",
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = Theme.Color.Muted,
 				Position = UDim2.fromOffset(x + L.Pick(190, 244), y),
 				Size = UDim2.fromOffset(L.Pick(150, 104), pitch - 4),
 				Parent = frame,
@@ -383,7 +398,7 @@ local function buildHome()
 			stop = Kit.OnStep(self.needle, function(dt)
 				local spring = self.needleSpring
 				spring:Step(dt)
-				self.needle.Position = UDim2.fromOffset(L.X - 14, math.floor(listTop + spring.Value * pitch))
+				self.needle.Position = UDim2.fromOffset(L.X - 14, math.floor(listTop + spring.Value * pitch) - 3)
 				if math.abs(spring.Target - spring.Value) < 0.003 and math.abs(spring.Velocity) < 0.01 then
 					stop()
 					stop = nil
@@ -395,48 +410,46 @@ local function buildHome()
 		parts.hint = Kit.Text({
 			Name = "Hint",
 			TextSize = L.Small,
-			TextColor3 = Palette.Ash,
+			TextColor3 = Theme.Color.Muted,
 			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.fromOffset(0, L.H - L.Pick(22, 16)),
-			Size = UDim2.fromOffset(L.Pick(330, 520), L.Pick(20, 30)),
+			Position = UDim2.fromOffset(0, L.H - L.Pick(30, 26)),
+			Size = UDim2.fromOffset(L.Pick(330, 520), L.Pick(22, 32)),
 			Text = clapHint(),
 			Parent = frame,
 		})
 	end
 
-	-- Whatever height is left belongs to the wordmark. Together the two words are about 0.56 of their width tall.
-	local room = L.H - listBottom - L.Pick(14, 10)
-	local markWidth = math.min(if loading then L.W * 0.62 else L.W * 0.43, room / 0.515)
-	parts.markX = L.Pick(-7, 84)
+	-- Whatever height is left belongs to the wordmark.
+	local marks = { "SOUND", "HUNTER" }
+	local tall = 1 / Alphabet.Measure(marks[1]) + 1 / Alphabet.Measure(marks[2])
+	local room = L.H - listBottom - L.Pick(72, 62)
+	local markWidth = math.min(if loading then L.W * 0.6 else L.W * 0.36, room / tall)
+	parts.markX = L.X
 	if parts.hint then
-		parts.hint.Position = UDim2.fromOffset(parts.markX + markWidth + 36, L.H - L.Pick(22, 16))
+		parts.hint.Position = UDim2.fromOffset(parts.markX + markWidth + 40, L.H - L.Pick(30, 26))
 	end
-	-- In a frame of its own: the arrival moves that frame, while a late font may still move the words inside it.
+	-- In a frame of its own, so that arriving moves the frame and never the words inside it.
 	local corner = Kit.New("Frame", { Name = "Wordmark", Size = UDim2.fromScale(1, 1), Parent = frame })
-	local function fitted()
-		if parts.mark1 and parts.mark2 then
-			placeWordmark(parts, L)
-		end
-	end
-	for index, text in { "SOUND", "HUNTER" } do
-		parts["mark" .. index] = Fx.Headline(corner, {
+	for index, text in marks do
+		local mark = Fx.Headline(corner, {
 			Text = text,
 			Width = markWidth,
 			Position = UDim2.new(),
-			Slices = 30,
-			Amp = 2.2,
-			Speed = 1.3 + index * 0.35,
-			Fitted = fitted,
+			Ground = Palette.Void,
+			Weight = 0.115,
 		})
+		mark:Write(0.7, 0.1 + index * 0.35)
+		parts["mark" .. index] = mark
 	end
-	fitted()
+	placeWordmark(parts, L)
 
 	if loading then
 		local trace = Kit.Trace(frame, {
 			Position = UDim2.fromOffset(L.X, phaseTop + L.Pick(84, 100)),
 			Size = UDim2.fromOffset(L.Pick(420, 700), 60),
 			Points = 50,
-			Color = Palette.Ash,
+			Color = Theme.Color.Muted,
+			Thickness = 3,
 		})
 		Kit.OnStep(trace.Instance, function(_, clock)
 			local tuned = 0.5 + 0.5 * math.sin(clock * 1.3)
@@ -474,7 +487,7 @@ local function buildAside()
 	end
 	local L = Fx.Layout()
 	local width = L.Pick(260, 360)
-	local line = L.Pick(24, 34)
+	local line = L.Pick(27, 36)
 	local frame = Kit.New("Frame", {
 		Name = "Purse",
 		AnchorPoint = Vector2.new(1, 0),
@@ -486,15 +499,15 @@ local function buildAside()
 	aside = { frame = frame }
 	for index, key in { "coins", "level" } do
 		aside[key] = Kit.Text({
-			FontFace = Kit.MonoBold,
-			TextSize = L.Pick(20, 30),
+			TextSize = L.Pick(26, 36),
+			TextColor3 = if key == "coins" then Theme.Color.Currency else Theme.Color.Text,
 			TextXAlignment = Enum.TextXAlignment.Right,
 			Position = UDim2.fromOffset(0, (index - 1) * line),
 			Size = UDim2.new(1, 0, 0, line),
 			Parent = frame,
 		})
 	end
-	Kit.Line({ Position = UDim2.fromOffset(0, line * 2 + 8), BackgroundColor3 = Palette.Soot, Parent = frame })
+	Kit.Rule(frame, { Width = width, Position = UDim2.fromOffset(0, line * 2 + 6) })
 	aside.bar = Kit.Line({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, line * 2 + 7), Size = UDim2.fromOffset(0, 3), Parent = frame })
 end
 
@@ -522,7 +535,7 @@ function Menu:Refresh()
 	if not home.loading then
 		for index, word in WORDS do
 			home.notes[index].Text = noteFor(word.id)
-			home.notes[index].TextColor3 = if word.id == "Tutorial" then Palette.Bone else Palette.Ash
+			home.notes[index].TextColor3 = if word.id == "Tutorial" then Palette.Bone else Theme.Color.Muted
 			if word.id == "Invite" then
 				home.buttons[index]:SetEnabled(invitable == true)
 			end
@@ -556,39 +569,13 @@ local function dismissPage(animate: boolean)
 		GuiService.SelectedObject = nil
 	end
 	if animate then
-		old.Scrim:Destroy() -- the dark lifts at once, only the writing is swept away
+		old.Board:Destroy() -- the board goes up at once, only the writing is wiped away
 		Fx.Scatter(old.Content, function()
 			old:Destroy()
 		end)
 	else
 		old:Destroy()
 	end
-end
-
-local function buildScrim(parent, L)
-	local scrim = Kit.New("Frame", { Name = "Scrim", Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = parent })
-	if L.Compact then
-		scrim.BackgroundTransparency = 0.12
-		scrim.BackgroundColor3 = Palette.Void
-		return
-	end
-	local function shade(position, size, rotation, keys)
-		local frame = Kit.New("Frame", {
-			Position = position,
-			Size = size,
-			BackgroundTransparency = 0,
-			BackgroundColor3 = Palette.Void,
-			ZIndex = 0,
-			Parent = scrim,
-		})
-		local points = {}
-		for _, key in keys do
-			table.insert(points, NumberSequenceKeypoint.new(key[1], key[2]))
-		end
-		Kit.New("UIGradient", { Rotation = rotation, Transparency = NumberSequence.new(points), Parent = frame })
-	end
-	shade(UDim2.new(), UDim2.new(0.68, 0, 1, 0), 0, { { 0, 0.08 }, { 0.72, 0.2 }, { 1, 1 } })
-	shade(UDim2.new(0, 0, 1, -330), UDim2.new(1, 0, 0, 330), 90, { { 0, 1 }, { 0.35, 0.25 }, { 1, 0.08 } })
 end
 
 function Menu:Open(id: string)
@@ -600,31 +587,29 @@ function Menu:Open(id: string)
 	self.Current = id
 	local Screen = require(Folder[id])
 	local L = Fx.Layout()
-	L.Bottom = L.H - L.Pick(72, L.Touch + 8)
+	L.Bottom = L.H - L.Pick(76, L.Touch + 20)
 	pageMaid = Maid.new()
 	page = Kit.New("Frame", { Name = id, Size = UDim2.fromScale(1, 1), Parent = root })
-	buildScrim(page, L)
+	Fx.Board(page, L)
 	local content = Kit.New("Frame", { Name = "Content", Size = UDim2.fromScale(1, 1), Parent = page })
 	local title = Fx.Headline(content, {
 		Text = Screen.Title,
 		Cap = L.Pick(56, 56),
-		Position = UDim2.fromOffset(L.HeadX, L.Pick(98, 48)),
-		Slices = 18,
-		Amp = 1.8,
+		Position = UDim2.fromOffset(L.HeadX, L.Pick(88, 48)),
 	})
-	title:Kick(46)
+	title:Write()
 	Fx.SandLine(content, {
-		Position = UDim2.fromOffset(L.HeadX, L.Pick(130, 84)),
-		Width = L.Pick(L.W * 0.5 - L.HeadX, L.W * 0.62 - L.HeadX),
+		Position = UDim2.fromOffset(L.HeadX, L.Pick(126, 84)),
+		Width = L.Pick(L.Right - L.HeadX, L.W * 0.62 - L.HeadX),
 		Seed = #id,
 	})
 	local back = Kit.WordButton(content, {
 		Name = "Back",
 		Text = "BACK",
-		TextSize = L.Pick(32, 52),
-		Width = L.Pick(66, 120),
+		TextSize = L.Type("Button"),
+		Width = L.Pick(70, 120),
 		Height = L.Touch,
-		Position = UDim2.fromOffset(L.X, L.H - L.Pick(L.Touch + 14, L.Touch + 2)),
+		Position = UDim2.fromOffset(L.X, L.H - L.Pick(L.Touch + 20, L.Touch + 14)),
 		Accent = Palette.Get(S.State.Me.colour),
 	})
 	back.Pressed:Connect(function()
@@ -633,10 +618,10 @@ function Menu:Open(id: string)
 	local device = S.Input and S.Input.Device
 	Kit.Text({
 		Name = "Keys",
-		Text = if device == "Gamepad" then "B goes back. L1 and R1 change page." elseif device == "Touch" then "" else "Backspace goes back. 1 to 5 change page.",
+		Text = if device == "Gamepad" then "B goes back. L1 and R1 change page." elseif device == "Touch" then "" else "Backspace goes back. 1 to 5 open the other pages.",
 		TextSize = L.Small,
-		TextColor3 = Palette.Ash,
-		Position = UDim2.fromOffset(L.X + L.Pick(92, 160), L.H - L.Pick(L.Touch + 14, L.Touch + 2)),
+		TextColor3 = Theme.Color.Muted,
+		Position = UDim2.fromOffset(L.X + L.Pick(92, 160), L.H - L.Pick(L.Touch + 20, L.Touch + 14)),
 		Size = UDim2.fromOffset(L.Pick(420, 700), L.Touch - 4),
 		Parent = content,
 	})
@@ -810,7 +795,7 @@ end
 function Menu:Start()
 	gui, root = Kit.Screen("Menu", 20)
 	gui.Enabled = false
-	Kit.ReducedFlash = S.State.Settings.reducedFlash
+	Kit.Reduce(S.State.Settings)
 
 	S.State.MeChanged:Connect(function()
 		self:Update()
@@ -823,7 +808,7 @@ function Menu:Start()
 	end)
 	local mode = S.State.Settings.palette
 	S.State.SettingsChanged:Connect(function(settings)
-		Kit.ReducedFlash = settings.reducedFlash
+		Kit.Reduce(settings)
 		if settings.palette ~= mode then
 			mode = settings.palette
 			self:Refresh()

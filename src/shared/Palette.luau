@@ -1,34 +1,41 @@
 --!nonstrict
--- World and interface colour. Cool hues belong to players, red to the Listener, amber to hazards. Never mix them.
+-- World and interface colour: sticks of chalk on a blackboard. Chalk hues belong to players, red pen to the Listener,
+-- orange chalk to hazards. Never mix them. See docs/art-direction.md.
 local Palette = {}
 
 local rgb = Color3.fromRGB
 
-Palette.Void = rgb(0, 0, 0)
-Palette.Ink = rgb(6, 7, 8)
-Palette.Bone = rgb(237, 230, 214)
-Palette.Ash = rgb(128, 131, 126)
-Palette.Soot = rgb(38, 40, 40)
-Palette.Signal = rgb(61, 245, 255)
-Palette.Listener = rgb(255, 38, 56)
-Palette.Hazard = rgb(255, 176, 0)
-Palette.Neutral = rgb(196, 206, 204)
+Palette.Void = rgb(17, 19, 18) -- black as it looks after grading: the board with nothing on it
+Palette.Board = rgb(25, 34, 30)
+Palette.Ink = rgb(30, 33, 40)
+Palette.Bone = rgb(238, 234, 222)
+Palette.Ash = rgb(150, 160, 152)
+Palette.Soot = rgb(58, 70, 63)
+Palette.Signal = Palette.Bone
+Palette.Listener = rgb(233, 52, 43)
+Palette.Hazard = rgb(243, 178, 72)
+Palette.Gilt = rgb(232, 208, 138)
+Palette.Neutral = rgb(206, 208, 198)
+Palette.Paper = rgb(233, 224, 200)
+Palette.PaperRule = rgb(178, 190, 190)
+Palette.PaperAsh = rgb(104, 102, 98)
+Palette.Wood = rgb(112, 80, 52)
 
 -- Colour indexes sent over the network: 0 neutral, 1-12 players, 13 Listener, 14 hazard.
 -- `mode` is the Chladni figure (n, m) that identifies the colour without relying on hue.
 Palette.Players = {
-	{ name = "Cyan", color = rgb(61, 245, 255), mode = { 2, 5 } },
-	{ name = "Mint", color = rgb(88, 255, 178), mode = { 1, 3 } },
-	{ name = "Violet", color = rgb(158, 110, 255), mode = { 2, 3 } },
-	{ name = "Azure", color = rgb(52, 138, 255), mode = { 1, 4 } },
-	{ name = "Orchid", color = rgb(255, 120, 240), mode = { 1, 2 } },
-	{ name = "Frost", color = rgb(222, 244, 255), mode = { 3, 4 } },
-	{ name = "Lime", color = rgb(186, 255, 74), mode = { 1, 5 } },
-	{ name = "Indigo", color = rgb(92, 84, 255), mode = { 3, 5 } },
-	{ name = "Lagoon", color = rgb(0, 196, 178), mode = { 2, 4 } },
-	{ name = "Iris", color = rgb(196, 168, 255), mode = { 4, 5 } },
-	{ name = "Fern", color = rgb(58, 224, 92), mode = { 1, 6 } },
-	{ name = "Glacier", color = rgb(140, 206, 255), mode = { 3, 6 } },
+	{ name = "Cyan", color = rgb(118, 212, 222), mode = { 2, 5 } },
+	{ name = "Mint", color = rgb(142, 226, 176), mode = { 1, 3 } },
+	{ name = "Violet", color = rgb(170, 140, 232), mode = { 2, 3 } },
+	{ name = "Azure", color = rgb(98, 152, 230), mode = { 1, 4 } },
+	{ name = "Orchid", color = rgb(238, 150, 210), mode = { 1, 2 } },
+	{ name = "Frost", color = rgb(228, 238, 240), mode = { 3, 4 } },
+	{ name = "Lime", color = rgb(204, 228, 112), mode = { 1, 5 } },
+	{ name = "Indigo", color = rgb(124, 116, 226), mode = { 3, 5 } },
+	{ name = "Lagoon", color = rgb(62, 176, 160), mode = { 2, 4 } },
+	{ name = "Iris", color = rgb(206, 186, 242), mode = { 4, 5 } },
+	{ name = "Fern", color = rgb(112, 196, 112), mode = { 1, 6 } },
+	{ name = "Glacier", color = rgb(160, 204, 238), mode = { 3, 6 } },
 }
 Palette.ListenerIndex = 13
 Palette.HazardIndex = 14

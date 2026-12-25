@@ -18,7 +18,7 @@
       "$properties": {
         "Ambient": [0, 0, 0], "OutdoorAmbient": [0, 0, 0], "Brightness": 0, "ClockTime": 0,
         "EnvironmentDiffuseScale": 0, "EnvironmentSpecularScale": 0, "GlobalShadows": true,
-        "FogColor": [0, 0, 0], "FogStart": 60, "FogEnd": 260, "Technology": "Future"
+        "FogColor": [0, 0, 0], "FogStart": 60, "FogEnd": 260, "LightingStyle": "Realistic"
       }
     },
     "SoundService": { "$properties": { "RolloffScale": 1, "DistanceFactor": 3.33, "RespectFilteringEnabled": true } }

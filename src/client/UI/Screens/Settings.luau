@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local String = require(script.Parent.String)
 
@@ -28,7 +29,7 @@ function Settings.Open(ctx)
 	local L, State, content = ctx.Layout, ctx.State, ctx.Content
 	local tint = Palette.Get(State.Me.colour)
 	local top = L.Pick(144, 106)
-	local width = L.Pick(math.min(700, L.W * 0.56), L.Right - L.X)
+	local width = L.Pick(L.W * 0.76, L.Right - L.X)
 	local first, sigils
 	local buttons = {}
 
@@ -45,6 +46,7 @@ function Settings.Open(ctx)
 			local optionWidth = math.max(L.Pick(46, 86), #option[2] * size * 0.42 + 6)
 			local button = Kit.WordButton(parent, {
 				Text = option[2],
+				Kind = "Tab",
 				TextSize = size,
 				Width = optionWidth,
 				Height = L.Touch,
@@ -75,11 +77,10 @@ function Settings.Open(ctx)
 	local function build(row, position, size, labelWidth)
 		local frame = Kit.New("Frame", { Name = row.key, Position = position, Size = size, Parent = content })
 		local height = size.Y.Offset
-		local tall = L.Pick(28, 40)
+		local tall = L.Pick(30, 44)
 		Kit.Text({
-			FontFace = Kit.Display,
 			Text = row.name,
-			TextSize = L.Pick(26, 40),
+			TextSize = L.Pick(28, 42),
 			Position = UDim2.fromOffset(0, (height - tall) * 0.5),
 			Size = UDim2.fromOffset(labelWidth, tall),
 			Parent = frame,
@@ -88,7 +89,7 @@ function Settings.Open(ctx)
 			Kit.Text({
 				Text = row.hint,
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = Theme.Color.Muted,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 				Position = UDim2.new(0, labelWidth + 160, 0, 0),
 				Size = UDim2.new(1, -labelWidth - 160, 1, 0),
@@ -123,7 +124,7 @@ function Settings.Open(ctx)
 			Width = size.X.Offset - labelWidth,
 			Height = math.max(L.Touch, 46),
 			Readout = L.Pick(76, 110),
-			TextSize = L.Pick(19, 28),
+			TextSize = L.Type("Label"),
 			Bead = L.Pick(20, 34),
 			Min = row.low,
 			Max = row.high,
@@ -164,7 +165,7 @@ function Settings.Open(ctx)
 				row,
 				UDim2.fromOffset(L.X, top + (index - 1) * pitch + (if index > 1 then sigilRoom else 0)),
 				UDim2.fromOffset(width, pitch),
-				210
+				270
 			)
 		end
 	end

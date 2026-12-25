@@ -1,5 +1,5 @@
 --!nonstrict
--- Sound made visible. A noise is a ring of light, and every edge it washes over glows for a second and goes out.
+-- Sound made visible. A noise is a chalk ring, and every edge it washes over is drawn for a second and wiped off.
 -- Everything is pooled: after start-up nothing here creates or destroys an instance until the quality tier changes.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -24,6 +24,8 @@ local PARK = Ring.Park
 local AMBER = 14
 local BUCKETS = 160 -- one per stud travelled; the longest radius is 95
 local SCORE_BINS = 64
+local CHALK = 0.42 -- how bright a ring is next to the old numbers below; chalk reflects, it does not glow
+local THIN = 0.72
 
 --[[
 	The figure each noise draws. rings = { delay, speed, width, brightness, wobble, mode }. Modes:
@@ -38,7 +40,7 @@ local FIGURES = {
 	[KIND.Elim] = { rings = { { 0, 1, 0.8, 4, 0.01 }, { 0.12, 0.7, 0.3, 2, 0.03 }, { 0, 0.5, 0.35, 3, 0.02, "collapse" } }, reveal = 0.95, share = 0.7, light = 1.7, fade = 1.5 },
 	[KIND.Flare] = { rings = { { 0, 1.3, 1, 4, 0.004 }, { 0.14, 1.3, 0.5, 2.4, 0.008 }, { 0.28, 1.3, 0.25, 1.4, 0.012 } }, reveal = 0, share = 0, light = 2, fade = 1.5 },
 	[KIND.ListenerStep] = { rings = { { 0, 0.85, 0.75, 2.2, 0.015 }, { 0.16, 0.85, 0.22, 1, 0.03, trail = true } }, reveal = 0.8, share = 0.45, light = 1.1, fade = 1 },
-	[KIND.Scream] = { rings = { { 0, 1.05, 1.1, 4.2, 0.09, "jag" }, { 0.1, 0.95, 0.5, 2.4, 0.13, "jag" }, { 0.2, 0.85, 0.2, 1.4, 0.03 } }, reveal = 1, share = 0.85, light = 2, fade = 1.6 },
+	[KIND.Scream] = { rings = { { 0, 1.05, 0.44, 4.2, 0.09, "jag" }, { 0.1, 0.95, 0.26, 2.4, 0.13, "jag" }, { 0.2, 0.85, 0.2, 1.4, 0.03 } }, reveal = 1, share = 0.85, light = 2, fade = 1.6 },
 	[KIND.Hazard] = { rings = { { 0, 1, 0.45, 2.6, 0.02 }, { 0.09, 0.95, 0.2, 1.4, 0.04 }, { 0.18, 0.9, 0.1, 0.9, 0.06, trail = true } }, reveal = 0.85, share = 0.5, light = 1.1, fade = 1.2, colour = AMBER },
 	[KIND.Hum] = { rings = { { 0, 0.14, 0.14, 1, 0.01, "breathe" } }, reveal = 0.22, share = 0.05, light = 0.3, fade = 1.4 },
 	[KIND.Heartbeat] = { rings = { { 0, 0.75, 0.36, 2, 0.004 }, { 0.24, 0.75, 0.2, 1.2, 0.004 } }, reveal = 0.45, share = 0.2, light = 0.5, fade = 0.7 },
@@ -73,12 +75,15 @@ local reducedFlash = false
 -- Edges of the current map, laid out as parallel arrays so that waves touch no tables of tables.
 local segmentCount = 0
 local segMid, segFrame, segLength, segHazard = {}, {}, {}, {}
+local segTwin = {} -- where the second, lighter pass of the stroke lies
 local grid = {}
 local slotOf = {} -- [segment] = slot, or 0
 
 -- Slots: one neon part each.
 local parts = {}
+local twins = {} -- [slot] = the second pass, for as many slots as the machine can afford
 local slotSegment, slotBorn, slotHold, slotFade, slotFirst, slotLevel, slotClass, slotRamp = {}, {}, {}, {}, {}, {}, {}, {}
+local slotFine = {} -- 0.3 to 1: strokes close to the eye are drawn finer, or they turn into planks
 local free, freeCount = {}, 0
 local active, activeCount = {}, 0
 local parkParts, parkFrames, parkCount = {}, {}, 0
@@ -89,9 +94,9 @@ local lights = {}
 local waves, idleWaves = {}, {}
 local pending = {} -- rings waiting for their delay
 
--- Glow class by ramp level: thick and whole at the wavefront, then thin, then cracked short.
-local THICK = { 0.3, 0.2, 0.13, 0.085, 0.05 }
-local REACH = { 1, 1, 1, 0.97, 0.82 }
+-- Stroke class by ramp level: pressed hard at the wavefront, then thin, then half wiped.
+local THICK = { 0.17, 0.13, 0.1, 0.07, 0.045 }
+local REACH = { 1, 1, 1, 0.95, 0.76 }
 local CLASS = table.create(LAST)
 for level = 1, LAST do
 	CLASS[level] = if level <= 2 then 1 elseif level <= 5 then 2 elseif level <= 9 then 3 elseif level <= 14 then 4 else 5
@@ -140,6 +145,31 @@ local function release(at: number)
 	parkCount += 1
 	parkParts[parkCount] = parts[slot]
 	parkFrames[parkCount] = PARK
+	if twins[slot] then
+		parkCount += 1
+		parkParts[parkCount] = twins[slot]
+		parkFrames[parkCount] = PARK
+	end
+end
+
+-- Colour and thickness of a slot at one moment of its life.
+local function shade(slot: number, level: number)
+	local color = slotRamp[slot][level]
+	local part, twin = parts[slot], twins[slot]
+	part.Color = color
+	if twin then
+		twin.Color = color:Lerp(Color3.new(), 0.5)
+	end
+	local class = CLASS[level]
+	if class ~= slotClass[slot] then
+		slotClass[slot] = class
+		local length = segLength[slotSegment[slot]] * REACH[class]
+		local thick = THICK[class] * slotFine[slot]
+		part.Size = Vector3.new(thick, thick, length)
+		if twin then
+			twin.Size = Vector3.new(thick * 0.55, thick * 0.55, length * 0.86)
+		end
+	end
 end
 
 -- Looks at a few lit edges and takes over the dimmest, if it is dimmer than the newcomer.
@@ -180,6 +210,10 @@ local function light(segment: number, ramp, first: number, fade: number, hold: n
 		slotOf[segment] = slot
 		slotSegment[slot] = segment
 		parts[slot].CFrame = segFrame[segment]
+		if twins[slot] then
+			twins[slot].CFrame = segTwin[segment]
+		end
+		slotFine[slot] = math.clamp((segMid[segment] - workspace.CurrentCamera.CFrame.Position).Magnitude / 26, 0.3, 1)
 		slotClass[slot] = 0
 	end
 	slotRamp[slot] = ramp
@@ -188,12 +222,7 @@ local function light(segment: number, ramp, first: number, fade: number, hold: n
 	slotFade[slot] = fade
 	slotFirst[slot] = first
 	slotLevel[slot] = first
-	parts[slot].Color = ramp[first]
-	local class = CLASS[first]
-	if class ~= slotClass[slot] then
-		slotClass[slot] = class
-		parts[slot].Size = Vector3.new(THICK[class], THICK[class], segLength[segment] * REACH[class])
-	end
+	shade(slot, first)
 end
 
 local function stepEdges()
@@ -213,15 +242,16 @@ local function stepEdges()
 			release(at)
 		elseif level ~= slotLevel[slot] then
 			slotLevel[slot] = level
-			parts[slot].Color = slotRamp[slot][level]
-			local class = CLASS[level]
-			if class ~= slotClass[slot] then
-				slotClass[slot] = class
-				parts[slot].Size = Vector3.new(THICK[class], THICK[class], segLength[slotSegment[slot]] * REACH[class])
-			end
+			shade(slot, level)
 		end
 	end
 	flushParked()
+end
+
+-- Repeatable noise from -0.5 to 0.5.
+local function rough(n: number): number
+	local v = math.sin(n * 127.1 + 311.7) * 43758.5453
+	return v - math.floor(v) - 0.5
 end
 
 function Echo:SetSegments(segments)
@@ -229,6 +259,7 @@ function Echo:SetSegments(segments)
 	segmentCount = #segments
 	table.clear(segMid)
 	table.clear(segFrame)
+	table.clear(segTwin)
 	table.clear(segLength)
 	table.clear(segHazard)
 	table.clear(grid)
@@ -240,8 +271,15 @@ function Echo:SetSegments(segments)
 		local up = if math.abs(direction.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
 		local mid = segment.mid or (segment.a + segment.b) * 0.5
 		segMid[index] = mid
-		segFrame[index] = if along.Magnitude > 0.01 then CFrame.lookAt(mid, mid + direction, up) else CFrame.new(mid)
-		segLength[index] = length
+		-- Drawn by hand: a degree or so off true, a little past the corner, and never the same way twice along a wall.
+		-- The error is fixed per edge, so a wall looks the same every time it is heard.
+		local a, b, c = rough(index), rough(index + 0.37), rough(index + 0.71)
+		local slack = math.min(0.011, 0.05 / length) -- a long edge may not wander off its wall
+		local frame = if along.Magnitude > 0.01 then CFrame.lookAt(mid, mid + direction, up) else CFrame.new(mid)
+		frame *= CFrame.Angles(a * slack * 2, b * slack * 2, 0)
+		segFrame[index] = frame
+		segTwin[index] = frame * CFrame.new(a * 0.12 + 0.05, b * 0.12 + 0.04, c * 0.3) * CFrame.Angles(b * slack * 3, c * slack * 3, 0)
+		segLength[index] = length + math.min(0.34, length * 0.08) * (0.5 + c)
 		segHazard[index] = segment.hazard == true
 		local key = math.floor(mid.X / CELL) * STRIDE + math.floor(mid.Z / CELL)
 		local cell = grid[key]
@@ -390,7 +428,7 @@ local function startRing(pool, spec, origin, radius, yaw, colour, gain)
 	if not slot then
 		return
 	end
-	local faint = gain * spec[4]
+	local faint = gain * spec[4] * CHALK
 	if slot.live and slot.gain * (1 - slot.x) > faint then
 		return -- every ring on screen matters more than this one
 	end
@@ -405,7 +443,7 @@ local function startRing(pool, spec, origin, radius, yaw, colour, gain)
 	slot.seed = (origin.X + origin.Z + clock * 7) % 6.28
 	slot.ring:Place(origin + Vector3.new(0, 0.12 + spec[3] * 0.3, 0), yaw, Ramp.Sequence(colour), if slot.mode == "crescent" then 2 else nil)
 	slot.ring:Set(0.1, 0, 0)
-	slot.ring:SetLook(faint, spec[3])
+	slot.ring:SetLook(faint, spec[3] * THIN)
 end
 
 local TAIL = 0.22 -- seconds a ring lingers once it has gone as far as it can
@@ -435,7 +473,7 @@ local function stepRings(pool)
 					fade = (0.3 + 0.7 * (1 - slot.x) ^ 1.6) * math.clamp((travel + TAIL - age) / TAIL, 0, 1)
 				end
 				slot.ring:Set(math.max(reach, 0.05), spec[5], slot.seed + age * 16)
-				slot.ring:SetLook(slot.gain * fade, spec[3] * (0.45 + 0.55 * fade))
+				slot.ring:SetLook(slot.gain * fade, spec[3] * THIN * (0.45 + 0.55 * fade))
 			end
 		end
 	end
@@ -459,7 +497,7 @@ local function pulse(origin: Vector3, colour: number, radius: number, strength: 
 	best.live = true
 	best.born = clock
 	best.reach = math.min(radius * 0.9, 58)
-	best.peak = strength * 2.6 * (if reducedFlash then 0.35 else 1)
+	best.peak = strength * 1.7 * (if reducedFlash then 0.35 else 1)
 	best.now = best.peak
 	best.attachment.Position = origin + Vector3.new(0, 1.7, 0)
 	best.light.Color = Ramp.Get(colour, 2)[4]
@@ -496,6 +534,15 @@ local function build(tier)
 	end
 	while #parts > limit do
 		table.remove(parts):Destroy()
+	end
+	local doubled = math.min(tier.twins, limit)
+	while #twins < doubled do
+		local twin = newEdge()
+		twin.Name = "Second"
+		table.insert(twins, twin)
+	end
+	while #twins > doubled do
+		table.remove(twins):Destroy()
 	end
 	table.clear(free)
 	for slot = 1, limit do

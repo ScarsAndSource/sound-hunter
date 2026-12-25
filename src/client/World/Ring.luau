@@ -1,5 +1,5 @@
 --!nonstrict
--- A circle of light drawn with Beams. Each beam is one cubic bezier arc between two attachments.
+-- A chalk circle drawn with Beams. Each beam is one cubic bezier arc between two attachments.
 local Ring = {}
 Ring.__index = Ring
 
@@ -9,6 +9,18 @@ local UP = Vector3.yAxis
 local CREST = math.rad(38)
 
 Ring.Park = PARK
+
+-- Chalk dragged over boards skips. Every arc gets one of these, made once, so a broken line costs nothing per frame.
+local function skips(seed: number): NumberSequence
+	local rng = Random.new(seed)
+	local keys = {}
+	for index = 0, 17 do
+		local gap = rng:NextNumber()
+		table.insert(keys, NumberSequenceKeypoint.new(index / 17, if gap > 0.8 then rng:NextNumber(0.75, 1) else gap * 0.4))
+	end
+	return NumberSequence.new(keys)
+end
+local SKIPS = { skips(3), skips(11), skips(29), skips(41), skips(57) }
 
 -- Handle length, as a fraction of the radius, that makes `count` bezier arcs form a circle. 0.5523 for four.
 function Ring.Kappa(count: number): number
@@ -61,10 +73,10 @@ function Ring.new(parent: Instance, options)
 		beam.Attachment0 = self._attachments[index]
 		beam.Attachment1 = self._attachments[index % count + 1]
 		beam.FaceCamera = false
-		-- Fully additive, so Brightness alone fades it out and no NumberSequence is built per frame.
+		-- Fully additive, so Brightness alone fades it out and the skips never have to be rebuilt.
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
-		beam.Transparency = NumberSequence.new(0)
+		beam.Transparency = SKIPS[index % #SKIPS + 1]
 		beam.Segments = if options.jagged then 1 else (options.segments or 18)
 		beam.CurveSize0 = 0
 		beam.CurveSize1 = 0

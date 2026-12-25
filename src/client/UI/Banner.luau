@@ -1,16 +1,17 @@
 --!nonstrict
 --[[
-	The loud moments. Every line of a banner is cut to the same width, like wood type locked in a frame, and the frame fits
-	inside a 9:16 crop of the screen because that is where clips end up. One at a time; the rest wait or go stale.
+	The loud moments, chalked across the dark. Every line of a banner has the same width, and the block fits inside a 9:16
+	crop of the screen because that is where clips end up. With the lights on they are written on a slip of paper instead.
+	One at a time; the rest wait or go stale.
 ]]
-local TextService = game:GetService("TextService")
-
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Chladni = require(Shared.Chladni)
 local Config = require(Shared.Config)
 local Modifiers = require(Shared.Modifiers)
 local Palette = require(Shared.Palette)
+local Alphabet = require(script.Parent.Alphabet)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Hud = require(script.Parent.Hud)
 
 local S
@@ -18,32 +19,15 @@ local Banner = {}
 
 local LINES = 3
 local SIZE = 100 -- lines are set at this size and scaled to the column
-local EM = 0.675 -- letter size as a part of TextSize, which counts the whole line height
 local CAP_TOP, CAP_HEIGHT = 0.255, 0.55 -- where capitals sit inside a line, as parts of TextSize
-local GAP = 18
+local GAP = 22
 local SAND = 150
 local ENTER, LEAVE = 0.14, 0.34
 local LIVE = { Hunt = true, Silence = true, Overtime = true }
 
--- Rough widths of the headline face in ems, used until the engine has measured the real ones.
-local WIDTHS = {
-	I = 0.27, J = 0.3, M = 0.66, W = 0.74, L = 0.4, E = 0.41, F = 0.39, T = 0.42, S = 0.49, Y = 0.48,
-	["1"] = 0.37, ["."] = 0.23, [" "] = 0.2, ["'"] = 0.2, [","] = 0.23,
-}
-
-local measured = {} -- [text] = width in pixels at SIZE
-
-function Banner.Estimate(text: string): number
-	local ems = 0
-	for _, code in utf8.codes(text) do
-		local char = utf8.char(code)
-		ems += WIDTHS[char] or (if code > 0x2E80 then 1 else 0.51)
-	end
-	return math.max(ems, 0.3) * SIZE * EM
-end
-
+-- Width of a line in pixels when it is set at SIZE.
 function Banner.Width(text: string): number
-	return measured[text] or Banner.Estimate(text)
+	return Alphabet.Measure(text) * SIZE * CAP_HEIGHT
 end
 
 local function ordinal(n: number): string
@@ -133,28 +117,6 @@ end
 
 -- ---------------------------------------------------------------- drawing
 
-function Banner:_measure(entry)
-	for _, line in entry.lines do
-		local text = line.fit or line.text
-		if measured[text] == nil then
-			task.spawn(function()
-				local params = Instance.new("GetTextBoundsParams")
-				params.Text = text
-				params.Font = Kit.Display
-				params.Size = SIZE
-				params.Width = 4000
-				local ok, bounds = pcall(TextService.GetTextBoundsAsync, TextService, params)
-				if ok and typeof(bounds) == "Vector2" and bounds.X > 4 then
-					measured[text] = bounds.X
-					if self._now == entry then
-						self:_place(entry)
-					end
-				end
-			end)
-		end
-	end
-end
-
 function Banner:_place(entry)
 	local size = Hud.Canvas()
 	local k = Hud.TypeScale()
@@ -163,32 +125,37 @@ function Banner:_place(entry)
 	local sand = if entry.colour then math.min(230, size.Y * 0.3) else 0
 	-- During the replay the picture owns the middle of the screen, so captions keep to the bottom third.
 	local low = entry.place == "Low"
-	local room = size.Y * (if low then 0.3 elseif entry.colour then 0.3 else 0.46)
+	if low then
+		width *= 0.74 -- a caption, not a poster: the people are what the replay is about
+	end
+	local room = size.Y * (if low then 0.21 elseif entry.colour then 0.3 else 0.46)
 	local placed, height = Banner.Lockup(entry.lines, width, room)
-	local noteHeight = 44 * k
+	local noteHeight = 48 * k
 	local top
 	if low then
-		top = size.Y - insetBottom - height - 24 - (if entry.note and entry.note ~= "" then 26 * k else 0)
+		top = size.Y - insetBottom - height - 54 - (if entry.note and entry.note ~= "" then 30 * k else 0)
 	else
 		top = size.Y * (if entry.colour then 0.2 else 0.22) + (if sand > 0 then sand + 26 else 0)
 	end
 	self.Block.Position = UDim2.fromOffset((size.X - width) / 2, top)
 	self.Block.Size = UDim2.fromOffset(width, height)
-	for index, slit in self.Lines do
+	for index, word in self.Lines do
 		local spot = placed[index]
-		slit.Instance.Visible = spot ~= nil
+		word.Instance.Visible = spot ~= nil
 		if spot then
-			slit.scale.Scale = spot.scale
-			slit.Instance.Position = UDim2.fromOffset(0, spot.y)
-			-- Distortion is in unscaled pixels, so big lines need less of it to look equally disturbed.
-			slit.even = 1 / spot.scale
+			word:SetCap(spot.scale * SIZE * CAP_HEIGHT)
+			word.Instance.Position = UDim2.fromOffset(0, spot.y + spot.scale * SIZE * CAP_TOP)
 		end
 	end
+	local margin = 26
+	local noted = if entry.note and entry.note ~= "" then 58 * k else 34
+	self.Slip.Position = UDim2.fromOffset(-margin, -margin)
+	self.Slip.Size = UDim2.fromOffset(width + margin * 2, height + margin + noted)
 	self.String.Instance.Position = UDim2.fromOffset(0, height + 6)
 	self.String.Instance.Size = UDim2.fromOffset(width, 26)
 	self.Note.Position = UDim2.fromOffset(0, height + 32)
 	self.Note.Size = UDim2.fromOffset(width, noteHeight)
-	self.Note.TextSize = 15 * k
+	self.Note.TextSize = Theme.Type.Body[1] * k
 	self.Plate.Size = UDim2.fromOffset(sand, sand)
 	self.Plate.Position = UDim2.fromOffset(0, -sand - 26)
 end
@@ -197,33 +164,53 @@ function Banner:_show(entry)
 	self._now = entry
 	entry.age, entry.leaving = 0, nil
 	self.Block.Visible = true
-	self:_place(entry)
-	self:_measure(entry)
-	for index, slit in self.Lines do
+	for index, word in self.Lines do
 		local line = entry.lines[index]
 		if line then
-			slit:SetText(line.text)
-			slit:SetColor(line.color or Palette.Bone)
-			slit:SetTransparency(1)
-			for _, label in slit._labels do
-				label.TextStrokeColor3 = if entry.lit then Palette.Bone else Palette.Void
-			end
-			slit:Kick(130 * slit.even)
+			word:SetText(line.text)
+		end
+	end
+	self:_place(entry)
+	for index, word in self.Lines do
+		if entry.lines[index] then
+			word:Wipe(0)
+			word:Write(0.34, (index - 1) * 0.14)
+			word:Kick(60)
 		end
 	end
 	self.Note.Text = entry.note or ""
-	-- With the lights on, type is ink on a wall instead of light in the dark.
-	self.Note.TextColor3 = if entry.lit then Palette.Ink else Palette.Bone
-	self.Note.TextStrokeColor3 = if entry.lit then Palette.Bone else Palette.Void
-	self.String:SetColor(Hud.Dim(entry.accent or Palette.Bone, 0.7))
+	self._paper = nil
+	self:_ink(entry)
 	self._ring = 1
-	self._tear.Value, self._tear.Velocity, self._tear.Target = 0, 0, 0
 	self.Plate.Visible = entry.colour ~= nil
 	if entry.colour then
 		self:_pour(entry.colour)
 	end
 	if S.Audio and S.Audio.UI then
 		S.Audio:UI("Banner")
+	end
+end
+
+-- Chalk in the dark; ink on a slip of paper once the lights are on, because nothing pale reads against a lit floor.
+function Banner:_ink(entry)
+	local paper = entry.lit == true or (S.World ~= nil and S.World.LightsOn == true)
+	if paper == self._paper then
+		return
+	end
+	self._paper = paper
+	self.Slip.Visible = paper
+	for index, word in self.Lines do
+		local line = entry.lines[index]
+		if line then
+			word:SetColor(if paper then Theme.Color.PaperText else line.color or Palette.Bone, if paper then Theme.Color.Paper else Palette.Void)
+		end
+	end
+	self.Note.TextColor3 = if paper then Theme.Color.PaperText else Palette.Bone
+	self.Note.TextStrokeColor3 = if paper then Theme.Color.Paper else Palette.Void
+	if entry.colour then
+		for _, grain in self._sand do
+			grain.dot.BackgroundColor3 = if paper then Palette.Get(entry.colour):Lerp(Palette.Ink, 0.35) else Palette.Get(entry.colour)
+		end
 	end
 end
 
@@ -263,14 +250,14 @@ function Banner:_stepSand(dt, clock)
 end
 
 function Banner:_setAlpha(alpha: number)
-	for _, slit in self.Lines do
-		if slit.Instance.Visible then
-			slit:SetTransparency(1 - alpha)
-			for _, label in slit._labels do
-				label.TextStrokeTransparency = 1 - alpha * 0.6
+	if self._now and self._now.leaving then
+		for _, word in self.Lines do
+			if word.Instance.Visible then
+				word:Wipe(1 - alpha)
 			end
 		end
 	end
+	self.Slip.BackgroundTransparency = 1 - alpha
 	self.Note.TextTransparency = 1 - alpha
 	if self.Plate.Visible and self._now and self._now.leaving then
 		for _, grain in self._sand do
@@ -303,18 +290,12 @@ function Banner:Step(dt)
 	if entry.leaving then
 		entry.leaving += dt
 		alpha = 1 - math.clamp(entry.leaving / LEAVE, 0, 1)
-		self._tear.Target = if Kit.ReducedFlash then 12 else 90
 	else
 		alpha = math.clamp(entry.age / ENTER, 0, 1)
 	end
-	local tear = self._tear:Step(dt)
-	for index, slit in self.Lines do
-		local rest = 1.6
-		if index == 2 and entry.count then
-			rest = if entry.frozen then 0.3 else 5
-		end
-		slit.Amp = (rest + tear) * slit.even
-	end
+	self:_ink(entry)
+	-- The number is still being worked out until it stops.
+	self.Lines[2].Amp = if entry.count and not entry.frozen then 1.6 else 0
 	if alpha ~= self._alpha then
 		self:_setAlpha(alpha)
 	end
@@ -324,7 +305,8 @@ function Banner:Step(dt)
 	self.String:Draw(function(x)
 		return math.sin(x * math.pi) * math.sin(x * math.pi * 9) * math.sin(clock * 38) * ring
 	end)
-	self.String:SetColor(Hud.Dim(entry.accent or Palette.Bone, alpha * 0.7))
+	local accent = entry.accent or Palette.Bone
+	self.String:SetColor(if self._paper then Theme.Color.Paper:Lerp(accent:Lerp(Palette.Ink, 0.35), alpha) else Hud.Dim(accent, alpha * 0.8))
 	if entry.colour then
 		self:_stepSand(dt, clock)
 	end
@@ -348,9 +330,9 @@ function Banner:_layoutToast()
 	local playing = S.State.Me.state ~= "Lobby" and (phase == "Drop" or LIVE[phase] == true) or S.State.Me.state == "Tutorial"
 	self.Toast.BackgroundTransparency = if playing then 1 else 0
 	self.Toast.Position = UDim2.fromOffset(left + 40, if playing then top + math.max(76, 66 / Kit.Scale) else size.Y - bottom - 40 * k)
-	self.Toast.Size = UDim2.fromOffset(math.min(820 * k, size.X - left - 80), 30 * k)
-	self.ToastTitle.TextSize = 21 * k
-	self.ToastBody.TextSize = 14 * k
+	self.Toast.Size = UDim2.fromOffset(math.min(820 * k, size.X - left - 80), 34 * k)
+	self.ToastTitle.TextSize = 26 * k
+	self.ToastBody.TextSize = Theme.Type.Small[1] * k
 	self.ToastTitle.Size = UDim2.new(1, 0, 1, -4)
 	self._toastK = k
 end
@@ -368,7 +350,7 @@ function Banner:_stepToast(dt)
 		self.Toast.Visible = true
 		self.ToastTitle.Text = clean(now.title)
 		self.ToastBody.Text = now.body or ""
-		local offset = Banner.Estimate(self.ToastTitle.Text) * self.ToastTitle.TextSize / SIZE + 18 * self._toastK
+		local offset = (utf8.len(self.ToastTitle.Text) or 1) * self.ToastTitle.TextSize * 0.4 + 14 * self._toastK
 		self.ToastBody.Position = UDim2.fromOffset(offset, 3)
 		self.ToastBody.Size = UDim2.new(1, -offset, 1, -4)
 		self.ToastTitle.TextColor3 = if now.kind == "Error" then Palette.Hazard else Palette.Bone
@@ -694,7 +676,6 @@ function Banner:Init(services)
 	S = services
 	self._queue, self._toasts, self._dead = {}, {}, {}
 	self._ring = 0
-	self._tear = Kit.Spring(0, 1.5, 1)
 	self._settle = Kit.Spring(0, 0.75, 1)
 	self._toastLine = Kit.Spring(0, 2, 1)
 	self._poured = true
@@ -706,21 +687,11 @@ function Banner:Start()
 	self.Gui = gui
 	self.Block = Kit.New("Frame", { Name = "Block", Visible = false, Parent = root })
 	self.Lines = {}
+	self.Slip = Kit.New("Frame", { Name = "Slip", BackgroundColor3 = Theme.Color.Paper, Visible = false, ZIndex = 0, Parent = self.Block })
 	for index = 1, LINES do
-		local slit = Kit.Slit(self.Block, { Text = "", TextSize = SIZE, Width = 1100, Slices = 20, Amp = 1.6 })
-		slit.scale = Instance.new("UIScale")
-		slit.scale.Parent = slit.Instance
-		slit.even = 1
-		-- A headline nobody can see should not move sixty strips every frame.
-		local update = slit._update
-		slit._update = function(this, dt, clock)
-			if self._now and this.Instance.Visible then
-				update(this, dt, clock)
-			end
-		end
-		self.Lines[index] = slit
+		self.Lines[index] = Kit.Lettering(self.Block, { Text = "", Ground = Palette.Void, Weight = 0.115 })
 	end
-	self.String = Kit.Trace(self.Block, { Points = 46, Thickness = 1.5 })
+	self.String = Kit.Trace(self.Block, { Points = 46, Thickness = 2.5 })
 	self.Note = Hud.Label({ TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = self.Block })
 	self.Plate = Kit.New("Frame", { Name = "Plate", Visible = false, Parent = self.Block })
 	self._sand = {}
@@ -731,7 +702,7 @@ function Banner:Start()
 	end
 
 	self.Toast = Kit.New("Frame", { Name = "Toast", BackgroundColor3 = Palette.Void, Visible = false, Parent = root })
-	self.ToastTitle = Hud.Label({ FontFace = Kit.Display, Parent = self.Toast })
+	self.ToastTitle = Hud.Label({ Parent = self.Toast })
 	self.ToastBody = Hud.Label({ TextColor3 = Palette.Ash, TextTruncate = Enum.TextTruncate.AtEnd, Parent = self.Toast })
 	self.ToastLine = Kit.Line({ AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), BackgroundColor3 = Palette.Ash, Parent = self.Toast })
 	self:_layoutToast()

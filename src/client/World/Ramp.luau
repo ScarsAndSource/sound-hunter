@@ -1,5 +1,5 @@
 --!nonstrict
--- Colour ramps: the lifetime of a glowing edge, from the hot wavefront to black, baked into 22 steps.
+-- Colour ramps: the lifetime of a chalk edge, from freshly drawn to wiped off, baked into 22 steps.
 -- Edges fade by darkening instead of by transparency. On black it looks the same, stays opaque, and allocates nothing.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
@@ -13,13 +13,13 @@ local cache = {}
 local sequences = {}
 local soft = false
 
-function Ramp.Build(base: Color3): { Color3 }
+function Ramp.Build(base: Color3, heat: number?): { Color3 }
 	local ramp = table.create(Ramp.Steps)
 	for step = 1, Ramp.Steps do
 		local x = (step - 1) / (Ramp.Steps - 1)
-		local heat = math.max(0, 1 - x / 0.18)
-		local color = base:Lerp(WHITE, heat * (if soft then 0.12 else 0.7))
-		local value = (1 - x) ^ 1.9 * (if soft then 0.72 else 1)
+		local fresh = math.max(0, 1 - x / 0.18) * (heat or 1)
+		local color = base:Lerp(WHITE, fresh * (if soft then 0.1 else 0.34))
+		local value = (1 - x) ^ 1.7 * (if soft then 0.66 else 0.86)
 		ramp[step] = Color3.new(color.R * value, color.G * value, color.B * value)
 	end
 	return ramp
@@ -30,8 +30,10 @@ function Ramp.Get(colour: number, band: number?): { Color3 }
 	local key = colour * 8 + band
 	local ramp = cache[key]
 	if not ramp then
-		local cooled = Palette.Get(colour):Lerp(Palette.Bone, (band - 1) / (Ramp.Bands - 1) * 0.62)
-		ramp = Ramp.Build(cooled)
+		-- The Listener is pen, not chalk: it neither pales when fresh nor mixes with anything on the way.
+		local pen = colour == Palette.ListenerIndex
+		local cooled = Palette.Get(colour):Lerp(Palette.Bone, if pen then 0 else (band - 1) / (Ramp.Bands - 1) * 0.62)
+		ramp = Ramp.Build(cooled, if pen then 0 else 1)
 		cache[key] = ramp
 	end
 	return ramp

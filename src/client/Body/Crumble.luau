@@ -39,7 +39,7 @@ function Crumble.Burst(parts: { BasePart }, color: Color3, floorY: number, count
 			grain.CanTouch = false
 			grain.CastShadow = false
 			grain.Material = Enum.Material.Neon
-			grain.Color = color:Lerp(Color3.new(), rng:NextNumber(0, 0.55))
+			grain.Color = color:Lerp(Color3.new(), rng:NextNumber(0.12, 0.6))
 			grain.Size = GRAIN * rng:NextNumber(0.6, 1.3)
 			grain.CFrame = CFrame.new(at)
 			grain.Parent = folder

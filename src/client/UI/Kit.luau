@@ -1,9 +1,9 @@
 --!nonstrict
 --[[
-	The interface kit. Everything on screen is built from five things a sound lab would own:
-	a slit-scanned headline, a live trace, a Chladni sigil, a tally of strokes, and mono readouts.
-	No cards, no pills, no rounded panels. Type sits straight on the dark.
+	The interface kit. Everything on screen is one of a few things you can do with a stick of chalk: write a word,
+	rule a line, drag a ring, rub a block, shake sand into a figure. Colours, fonts and sizes come from Theme.
 ]]
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
@@ -11,13 +11,13 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Chladni = require(Shared.Chladni)
 local Signal = require(Shared.Signal)
+local Alphabet = require(script.Parent.Alphabet)
+local Theme = require(script.Parent.Theme)
 
 local Kit = {}
 
-Kit.Display = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Bold)
-Kit.DisplayLight = Font.new("rbxasset://fonts/families/Oswald.json", Enum.FontWeight.Light)
-Kit.Mono = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Medium)
-Kit.MonoBold = Font.new("rbxasset://fonts/families/RobotoMono.json", Enum.FontWeight.Bold)
+Kit.Hand = Theme.Hand
+Kit.Print = Theme.Print
 
 Kit.Base = Vector2.new(1280, 720) -- the canvas every offset is designed against
 Kit.Scale = 1
@@ -28,6 +28,21 @@ Kit.ReducedFlash = false
 
 local steppers = {}
 local screens = {}
+
+-- The game's own setting, or the player's device asking for less movement.
+function Kit.Reduce(settings)
+	local ok, asked = pcall(function()
+		return GuiService.ReducedMotionEnabled
+	end)
+	Kit.ReducedFlash = settings.reducedFlash == true or (ok and asked == true)
+end
+
+-- Repeatable noise in [0, 1): a crooked line has to be crooked the same way every time it is drawn.
+local function hash(n: number): number
+	local v = math.sin(n * 127.1 + 311.7) * 43758.5453
+	return v - math.floor(v)
+end
+Kit.Hash = hash
 
 -- Runs fn(dt, clock) every frame until `owner` is destroyed or the returned function is called.
 function Kit.OnStep(owner: Instance?, fn)
@@ -121,9 +136,9 @@ end
 
 function Kit.Text(props)
 	local defaults = {
-		FontFace = Kit.Mono,
-		TextColor3 = Palette.Bone,
-		TextSize = 16,
+		FontFace = Theme.Hand,
+		TextColor3 = Theme.Color.Text,
+		TextSize = 18,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
 		Text = "",
@@ -178,108 +193,319 @@ function Spring:Kick(velocity: number)
 end
 
 --[[
-	Slit-scan headline: the word is cut into horizontal slits and each slides sideways on a travelling wave.
-	title.Amp is the resting distortion in pixels; title:Kick(n) jolts it like a loud sound.
+	Chalk lettering. A word is written with Alphabet's strokes, and a stroke is a bundle of dry streaks side by side: solid in
+	the middle, faint and broken at the edges. Still until something shakes it, so a page of headlines costs nothing.
+	options: Text, Cap (capital height in pixels), Color, Ground (what is behind it), Position, AnchorPoint, ZIndex, LayoutOrder,
+	Weight, Amp (resting shake in pixels)
 ]]
-local Slit = {}
-Slit.__index = Slit
+local Lettering = {}
+Lettering.__index = Lettering
 
-function Kit.Slit(parent: Instance, options)
-	local height = options.Height or math.floor(options.TextSize * 1.02)
-	local count = options.Slices or math.clamp(math.floor(height / 5), 8, 30)
+function Kit.Lettering(parent: Instance, options)
 	local holder = Kit.New("Frame", {
-		Name = "Slit",
-		Size = UDim2.new(0, options.Width or 600, 0, height),
-		Position = options.Position or UDim2.new(),
+		Name = options.Name or "Lettering",
 		AnchorPoint = options.AnchorPoint or Vector2.zero,
+		Position = options.Position or UDim2.new(),
 		LayoutOrder = options.LayoutOrder or 0,
 		ZIndex = options.ZIndex or 1,
 	})
 	local self = setmetatable({
 		Instance = holder,
-		Amp = options.Amp or 1.5,
-		Speed = options.Speed or 1.7,
-		Waves = options.Waves or 2.2,
+		Cap = options.Cap or 40,
+		Width = 0,
+		Amp = options.Amp or 0,
+		Weight = options.Weight or Theme.Stroke.Weight,
+		Color = options.Color or Theme.Color.Text,
+		Ground = options.Ground or Palette.Void,
+		_pool = {},
+		_strokes = {},
+		_from = 0,
+		_to = 1,
 		_kick = 0,
-		_strips = {},
-		_labels = {},
-		_seed = math.random() * 50,
-	}, Slit)
-	local stripHeight = height / count
-	for index = 1, count do
-		local top = math.floor((index - 1) * stripHeight + 0.5)
-		local bottom = math.floor(index * stripHeight + 0.5)
-		local strip = Kit.New("Frame", {
-			ClipsDescendants = true,
-			Position = UDim2.fromOffset(-60, top),
-			Size = UDim2.new(1, 120, 0, bottom - top),
-			ZIndex = holder.ZIndex,
-			Parent = holder,
-		})
-		local label = Kit.Text({
-			FontFace = options.Font or Kit.Display,
-			Text = options.Text or "",
-			TextSize = options.TextSize,
-			TextColor3 = options.Color or Palette.Bone,
-			TextXAlignment = options.Align or Enum.TextXAlignment.Left,
-			Position = UDim2.fromOffset(60, -top),
-			Size = UDim2.new(1, -120, 0, height),
-			ZIndex = holder.ZIndex,
-			Parent = strip,
-		})
-		self._strips[index] = strip
-		self._labels[index] = label
-	end
-	Kit.OnStep(holder, function(dt, clock)
-		self:_update(dt, clock)
+		_tick = 0,
+		_shaken = false,
+	}, Lettering)
+	self:SetText(options.Text or "")
+	Kit.OnStep(holder, function(dt)
+		self:_step(dt)
 	end)
 	holder.Parent = parent
 	return self
 end
 
-function Slit:_update(dt, clock)
+-- Where each streak of a stroke lies: how far across it (-0.5 to 0.5), which part of its length, and how much it has faded.
+local function streaks(count: number, seed: number)
+	local out = table.create(count)
+	for index = 1, count do
+		local across = (index - 0.5) / count - 0.5
+		local edge = math.abs(across) * 2
+		local a, b, c = hash(seed + index * 3.1), hash(seed + index * 7.7), hash(seed + index * 5.3)
+		local rim = count > 3 and (index == 1 or index == count)
+		out[index] = {
+			across = across,
+			from = if rim then a * 0.3 else a * 0.035,
+			to = if rim then 1 - b * 0.35 else 1 - b * 0.035,
+			fade = if rim then 0.3 + c * 0.25 else c * 0.2 + edge * 0.08,
+		}
+	end
+	return out
+end
+
+function Lettering:_layout()
+	local cap = self.Cap
+	self.Width = Alphabet.Measure(self.Text) * cap
+	self.Instance.Size = UDim2.fromOffset(self.Width, cap)
+	local written = Alphabet.Knows(self.Text)
+	if self._label then
+		self._label.Visible = not written
+	end
+	local strokes = if written then Alphabet.Strokes(self.Text) else {}
+	if not written then
+		-- Names may use any script on earth. Those are set in the hand instead.
+		if not self._label then
+			self._label = Kit.Text({ Name = "Hand", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Parent = self.Instance })
+		end
+		self._label.Text = self.Text
+		self._label.TextSize = math.min(100, cap / Theme.CapHeight)
+		self._label.TextColor3 = self.Color
+		self._label.Size = UDim2.fromOffset(self.Width, cap / Theme.CapHeight)
+	end
+	local thick = math.max(Theme.Stroke.Thinnest, cap * self.Weight)
+	local count = math.clamp(math.floor(thick / 2.4 + 0.5), 2, 9)
+	local total = 0
+	for index, stroke in strokes do
+		-- No two letters sit quite level.
+		local seed = stroke.letter * 7.3 + #self.Text
+		local lean = (hash(seed) - 0.5) * 0.05
+		local lift = (hash(seed + 3) - 0.5) * 0.045 * cap
+		local points = stroke.points
+		local whole = #points / 2
+		for at = 1, #points, 2 do
+			local x, y = points[at], points[at + 1]
+			points[at] = (x + (0.5 - y) * lean) * cap
+			points[at + 1] = y * cap + lift
+		end
+		-- Which way is across, at every point.
+		local normals, length = table.create(#points), 0
+		for at = 1, whole do
+			local before, after = math.max(at - 1, 1), math.min(at + 1, whole)
+			local dx, dy = points[after * 2 - 1] - points[before * 2 - 1], points[after * 2] - points[before * 2]
+			local size = math.max(math.sqrt(dx * dx + dy * dy), 1e-3)
+			normals[at * 2 - 1], normals[at * 2] = -dy / size, dx / size
+			if at > 1 then
+				length += math.sqrt((points[at * 2 - 1] - points[at * 2 - 3]) ^ 2 + (points[at * 2] - points[at * 2 - 2]) ^ 2)
+			end
+		end
+		stroke.normals, stroke.length, stroke.starts = normals, length, total
+		stroke.streaks = streaks(count, seed + index * 1.3)
+		total += length
+		local paths = self._pool[index]
+		if not paths then
+			paths = {}
+			self._pool[index] = paths
+		end
+		stroke.paths = paths
+		for n = 1, math.max(count, #paths) do
+			local path = paths[n]
+			if not path then
+				path = Instance.new("Path2D")
+				path.Parent = self.Instance
+				paths[n] = path
+			end
+			path.Visible = false
+			-- A little wider than its share, so the middle of the stroke closes up.
+			path.Thickness = math.max(1, thick / count * 1.3)
+		end
+	end
+	for index = #strokes + 1, #self._pool do
+		for _, path in self._pool[index] do
+			path.Visible = false
+		end
+	end
+	self._strokes = strokes
+	self._length = math.max(total, 1)
+	self._thick = thick
+	self:_paint()
+	self:_draw(0)
+end
+
+function Lettering:_paint()
+	for _, stroke in self._strokes do
+		for index, streak in stroke.streaks do
+			stroke.paths[index].Color3 = self.Color:Lerp(self.Ground, streak.fade)
+		end
+	end
+	if self._label then
+		self._label.TextColor3 = self.Color
+	end
+end
+
+-- Draws one streak from `from` to `to`, both parts of the stroke's length.
+local function drag(path, stroke, across: number, from: number, to: number, amp: number, seed: number)
+	local points, normals = stroke.points, stroke.normals
+	local whole = #points / 2
+	local control = {}
+	local function put(at: number)
+		local base = math.clamp(math.floor(at), 1, whole - 1)
+		local part = at - base
+		local a, b = base * 2 - 1, base * 2 + 1
+		local x = points[a] + (points[b] - points[a]) * part + (normals[a] + (normals[b] - normals[a]) * part) * across
+		local y = points[a + 1] + (points[b + 1] - points[a + 1]) * part + (normals[a + 1] + (normals[b + 1] - normals[a + 1]) * part) * across
+		if amp > 0 then
+			x += math.sin(at * 0.9 + seed) * amp
+			y += math.cos(at * 0.7 + seed * 1.7) * amp
+		end
+		table.insert(control, Path2DControlPoint.new(UDim2.fromOffset(x, y)))
+	end
+	local first, last = 1 + from * (whole - 1), 1 + to * (whole - 1)
+	put(first)
+	for at = math.floor(first) + 1, math.ceil(last) - 1 do
+		put(at)
+	end
+	put(last)
+	path:SetControlPoints(control)
+end
+
+function Lettering:_draw(amp: number)
+	local reach = self._length * self._to
+	local wiped = self.Width * self._from
+	local spread = self._thick * 0.86
+	for index, stroke in self._strokes do
+		local shown = math.clamp((reach - stroke.starts) / math.max(stroke.length, 0.01), 0, 1)
+		if self._from > 0 and stroke.points[1] < wiped then
+			shown = 0
+		end
+		local seed = if amp > 0 then self._tick * 2.3 + index * 1.9 else 0
+		for n, streak in stroke.streaks do
+			local path = stroke.paths[n]
+			local to = math.min(streak.to, shown)
+			local visible = to > streak.from + 0.01
+			path.Visible = visible
+			if visible then
+				drag(path, stroke, streak.across * spread, streak.from, to, amp, seed)
+			end
+		end
+	end
+	if self._label then
+		self._label.TextTransparency = 1 - math.clamp(self._to, 0, 1) * (1 - math.clamp(self._from, 0, 1))
+	end
+end
+
+function Lettering:_step(dt)
+	if self._writing then
+		self._writing += dt
+		self._to = math.clamp(self._writing / self._writeTime, 0, 1)
+		if self._to >= 1 then
+			self._writing = nil
+		end
+		self:_draw(0)
+	end
 	self._kick *= math.exp(-dt * 5)
-	local amp = self.Amp + (if Kit.ReducedFlash then self._kick * 0.25 else self._kick)
-	local count = #self._labels
-	for index, label in self._labels do
-		local at = index / count
-		local wave = math.sin(at * math.pi * 2 * self.Waves + clock * self.Speed + self._seed)
-			+ 0.5 * math.sin(at * math.pi * 7.3 - clock * self.Speed * 2.3)
-		-- A narrow glitch band drifts down the word, so the motion never looks like a plain sine.
-		local band = math.max(0, 1 - math.abs(((clock * 0.23 + self._seed) % 1.6) - at) * 14)
-		label.Position = UDim2.fromOffset(60 + math.round(amp * wave + band * amp * 3), label.Position.Y.Offset)
+	local amp = math.min(self.Amp + self._kick * (if Kit.ReducedFlash then 0.25 else 1), self.Cap * 0.09)
+	if amp < 0.25 then
+		if self._shaken then
+			self._shaken = false
+			self:_draw(0)
+		end
+		return
+	end
+	self._shaken = true
+	self._clock = (self._clock or 0) + dt
+	if self._clock >= 1 / Theme.Motion.Boil then
+		self._clock %= 1 / Theme.Motion.Boil
+		self._tick += 1
+		self:_draw(amp)
 	end
 end
 
-function Slit:Kick(pixels: number)
-	self._kick = math.max(self._kick, pixels)
+-- Writes the word from nothing. Skipped when the player has asked for less movement.
+function Lettering:Write(seconds: number?, delay: number?)
+	self._from = 0
+	if Kit.ReducedFlash then
+		self._to, self._writing = 1, nil
+	else
+		self._writing, self._writeTime, self._to = -(delay or 0), seconds or Theme.Motion.Write, 0
+	end
+	self:_draw(0)
 end
 
-function Slit:SetText(text: string)
-	for _, label in self._labels do
-		label.Text = text
+-- How much an eraser has taken off, from the left: 0 none, 1 all.
+function Lettering:Wipe(amount: number)
+	if amount ~= self._from then
+		self._from = amount
+		self:_draw(0)
 	end
 end
 
-function Slit:SetColor(color: Color3)
-	for _, label in self._labels do
-		label.TextColor3 = color
+function Lettering:Kick(pixels: number)
+	self._kick = math.max(self._kick, pixels * 0.12)
+end
+
+function Lettering:SetText(text: string)
+	text = text:upper()
+	if text ~= self.Text then
+		self.Text = text
+		self:_layout()
 	end
 end
 
-function Slit:SetTransparency(value: number)
-	for _, label in self._labels do
-		label.TextTransparency = value
+function Lettering:SetCap(cap: number)
+	if math.abs(cap - self.Cap) > 0.01 then
+		self.Cap = cap
+		self:_layout()
 	end
 end
 
-function Slit:Destroy()
+function Lettering:SetColor(color: Color3, ground: Color3?)
+	if color ~= self.Color or (ground and ground ~= self.Ground) then
+		self.Color = color
+		self.Ground = ground or self.Ground
+		self:_paint()
+	end
+end
+
+function Lettering:Destroy()
 	self.Instance:Destroy()
+end
+
+-- A line ruled by hand: two passes that do not quite agree. `Width` is in pixels; `Vertical` turns it.
+function Kit.Rule(parent: Instance, options)
+	local width = options.Width
+	local holder = Kit.New("Frame", {
+		Name = options.Name or "Rule",
+		Position = options.Position or UDim2.new(),
+		AnchorPoint = options.AnchorPoint or Vector2.zero,
+		Size = if options.Vertical then UDim2.fromOffset(6, width) else UDim2.fromOffset(width, 6),
+		ZIndex = options.ZIndex or 1,
+	})
+	local rule = { Instance = holder, _paths = {} }
+	local seed = options.Seed or width
+	for pass = 1, 2 do
+		local path = Instance.new("Path2D")
+		path.Thickness = (options.Thickness or Theme.Stroke.Rule) * (if pass == 1 then 1 else 0.6)
+		path.Parent = holder
+		local control = {}
+		local from, to = hash(seed + pass) * 6 * (pass - 1), width - hash(seed + pass * 5) * 14 * (pass - 1)
+		for index = 0, 7 do
+			local along = from + (to - from) * index / 7
+			local off = 3 + (hash(seed + index * 3.3 + pass * 11) - 0.5) * 2 * Theme.Stroke.Crooked + (pass - 1) * 1.6
+			table.insert(control, Path2DControlPoint.new(if options.Vertical then UDim2.fromOffset(off, along) else UDim2.fromOffset(along, off)))
+		end
+		path:SetControlPoints(control)
+		rule._paths[pass] = path
+	end
+	function rule:SetColor(color: Color3)
+		self._paths[1].Color3 = color
+		self._paths[2].Color3 = color:Lerp(options.Ground or Palette.Void, 0.45)
+	end
+	rule:SetColor(options.Color or Theme.Color.Rule)
+	holder.Parent = parent
+	return rule
 end
 
 --[[
 	A live trace, like an oscilloscope. trace:Draw(fn) samples fn(x) for x in [0, 1]; the result is in [-1, 1].
-	Uses one Path2D, so it stays cheap on phones.
+	Uses one Path2D, so it stays cheap on phones. Even at rest it wanders like a line somebody drew.
 ]]
 local Trace = {}
 Trace.__index = Trace
@@ -299,14 +525,18 @@ function Kit.Trace(parent: Instance, options)
 	path.ZIndex = options.ZIndex or 1
 	path.Parent = holder
 	holder.Parent = parent
-	return setmetatable({ Instance = holder, Path = path, Points = points }, Trace)
+	local wear = table.create(points)
+	for index = 1, points do
+		wear[index] = (hash(index * 1.7 + points) - 0.5) * Theme.Stroke.Crooked
+	end
+	return setmetatable({ Instance = holder, Path = path, Points = points, _wear = wear }, Trace)
 end
 
 function Trace:Draw(sample)
 	local control = table.create(self.Points)
 	for index = 1, self.Points do
 		local x = (index - 1) / (self.Points - 1)
-		control[index] = Path2DControlPoint.new(UDim2.fromScale(x, 0.5 - sample(x) * 0.5))
+		control[index] = Path2DControlPoint.new(UDim2.new(x, 0, 0.5 - sample(x) * 0.5, self._wear[index]))
 	end
 	self.Path:SetControlPoints(control)
 end
@@ -315,7 +545,8 @@ function Trace:SetColor(color: Color3)
 	self.Path.Color3 = color
 end
 
--- A circle, or part of one, drawn with Path2D. `from` and `to` are turns (0 to 1), clockwise from the top.
+-- A circle, or part of one, drawn freehand. `from` and `to` are turns (0 to 1), clockwise from the top.
+-- A whole one runs past its own start and misses it.
 function Kit.Arc(parent: Instance, options)
 	local path = Instance.new("Path2D")
 	path.Thickness = options.Thickness or 2
@@ -331,10 +562,16 @@ function Kit.Arc(parent: Instance, options)
 			return
 		end
 		path.Visible = true
+		local whole = span >= 0.999
+		if whole then
+			span = 1.035
+		end
 		local count = math.max(2, math.ceil(span * 40) + 1)
 		local control = table.create(count)
 		for index = 1, count do
-			local angle = (from + span * (index - 1) / (count - 1)) * 2 * math.pi
+			local part = (index - 1) / (count - 1)
+			local angle = (from + span * part) * 2 * math.pi
+			local r = r * (1 + math.sin(angle * 2 + 0.6) * 0.012 + (if whole then (part - 0.5) * 0.045 else 0))
 			control[index] = Path2DControlPoint.new(UDim2.fromScale(0.5 + math.sin(angle) * r, 0.5 - math.cos(angle) * r))
 		end
 		path:SetControlPoints(control)
@@ -388,10 +625,12 @@ function Kit.Sigil(parent: Instance, options)
 end
 
 --[[
-	A word you can press. No box: a hairline underneath starts to vibrate on hover or selection, like a plucked string.
-	Works with mouse, touch and gamepad selection.
+	A word you can press. Kind "Word" (the default) and "Tab" have a line underneath that shakes on hover or selection; a tab
+	keeps its line while chosen. Kind "Primary" is a block rubbed with the side of the chalk, and is what the screen is for.
+	Works with mouse, touch and gamepad selection. Presses sink a little and come back.
 ]]
 function Kit.WordButton(parent: Instance, options)
+	local primary = options.Kind == "Primary"
 	local size = options.TextSize or 30
 	local width = options.Width or 260
 	local height = options.Height or math.max(math.floor(size * 1.45), 44) -- never smaller than a thumb
@@ -407,34 +646,62 @@ function Kit.WordButton(parent: Instance, options)
 		SelectionImageObject = Kit.New("Frame", {}), -- the string is the focus indicator
 	})
 	local label = Kit.Text({
-		FontFace = options.Font or Kit.Display,
 		Text = options.Text,
 		TextSize = size,
-		TextColor3 = options.Color or Palette.Bone,
-		TextXAlignment = options.Align or Enum.TextXAlignment.Left,
-		Size = UDim2.new(1, 0, 1, -6),
-		ZIndex = button.ZIndex,
+		TextColor3 = if primary then options.LabelColor or Theme.Color.OnChalk else options.Color or Theme.Color.Text,
+		TextXAlignment = if primary then Enum.TextXAlignment.Center else options.Align or Enum.TextXAlignment.Left,
+		Size = if primary then UDim2.fromScale(1, 1) else UDim2.new(1, 0, 1, -6),
+		ZIndex = 3,
 		Parent = button,
 	})
+	local accent = options.Accent or Theme.Color.Text
+	local onBlock = options.LabelColor or Theme.Color.OnChalk
+	-- The block is a few broad strokes laid side by side, so its ends are ragged.
+	local rubbed = {}
+	if primary then
+		local rows = 7
+		for index = 1, rows do
+			local path = Instance.new("Path2D")
+			path.Thickness = height / rows + 1.5
+			path.ZIndex = 1
+			path.Parent = button
+			local y = (index - 0.5) / rows
+			path:SetControlPoints({
+				Path2DControlPoint.new(UDim2.new(0, hash(index * 3 + width) * 10, y, -1)),
+				Path2DControlPoint.new(UDim2.new(0.5, 0, y, (hash(index + width) - 0.5) * 3)),
+				Path2DControlPoint.new(UDim2.new(1, -hash(index * 7 + width) * 11, y, 1)),
+			})
+			rubbed[index] = path
+		end
+	end
 	local trace = Kit.Trace(button, {
 		Position = UDim2.new(0, 0, 1, -13),
 		Size = UDim2.new(1, 0, 0, 14),
 		Thickness = 1.5,
 		Points = 30,
-		Color = Palette.Soot,
-		ZIndex = button.ZIndex,
+		Color = Theme.Color.Rule,
+		ZIndex = 2,
 	})
+	trace.Instance.Visible = not primary
 	local self = { Instance = button, Label = label, Pressed = Signal.new(), Hovered = Signal.new(), Enabled = true, Active = false }
-	local energy, target = 0, 0
+	local energy, target, press = 0, 0, 0
 	local function flat()
 		return 0
 	end
 	trace:Draw(flat)
-	local accent = options.Accent or Palette.Signal
 	local function refresh()
-		target = if self.Enabled and (self._hover or self.Active) then 0.55 else 0
-		label.TextTransparency = if self.Enabled then 0 else 0.6
-		trace:SetColor(if target > 0 then accent else Palette.Soot)
+		target = if self.Enabled and self._hover then 0.5 elseif self.Active then 0.12 else 0
+		trace:SetColor(if self.Active or (self.Enabled and self._hover) then accent else Theme.Color.Rule)
+		trace.Path.Thickness = if self.Active then 3 else 1.6
+		if primary then
+			label.TextColor3 = if self.Enabled then onBlock else Theme.Color.Muted
+			local face = if not self.Enabled then Theme.Color.Rule elseif self._hover then accent:Lerp(Palette.Ash, 0.3) else accent
+			for index, path in rubbed do
+				path.Color3 = face:Lerp(options.Ground or Palette.Void, (if self.Enabled then 0 else 0.35) + hash(index * 2.9 + width) * 0.13)
+			end
+		else
+			label.TextTransparency = if self.Enabled then 0 else 0.6
+		end
 	end
 	local function setHover(on)
 		if on and not self._hover then
@@ -459,11 +726,19 @@ function Kit.WordButton(parent: Instance, options)
 	button.Activated:Connect(function()
 		if self.Enabled then
 			energy = 1.6
+			press = 1
 			self.Pressed:Fire()
 		end
 	end)
 	local resting = true
 	Kit.OnStep(button, function(dt, clock)
+		if press > 0 then
+			press = math.max(0, press - dt * Theme.Motion.Press)
+			label.Position = UDim2.fromOffset(0, math.ceil(press * 3))
+		end
+		if primary then
+			return
+		end
 		energy += (target - energy) * math.min(1, dt * 6)
 		if energy < 0.01 then
 			if not resting then
@@ -477,6 +752,7 @@ function Kit.WordButton(parent: Instance, options)
 			return math.sin(x * math.pi) * math.sin(x * math.pi * 6) * math.sin(clock * 34) * energy
 		end)
 	end)
+	refresh()
 	function self:SetText(text: string)
 		label.Text = text
 	end

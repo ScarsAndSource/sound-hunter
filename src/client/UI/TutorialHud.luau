@@ -4,15 +4,16 @@ local ContextActionService = game:GetService("ContextActionService")
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
+local Alphabet = require(script.Parent.Alphabet)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Hud = require(script.Parent.Hud)
 
 local S
 local TutorialHud = { Shown = false }
 
 local STEPS = 4
-local SIZE = 100 -- the headline is set at this size and scaled to fit
-local EM_WIDTH = 0.36 -- average letter width of the headline face, as a part of TextSize
+local CAP = 46 -- the tallest an instruction is written
 local GLYPH_FOR = { Strike = "Strike", Clap = "Clap", Throw = "Bottle", Crouch = "Crouch", Sprint = "Sprint" }
 
 -- Which control each step is about, and what it is called on each device. Touch points at the button itself.
@@ -53,22 +54,21 @@ function TutorialHud:_layout()
 	local width = math.min(620 * k, size.X * (if self:_device() == "Touch" then 0.56 else 0.7))
 	self.Block.Size = UDim2.fromOffset(width, 150 * k)
 	self._blockAt = Vector2.new(math.min((size.X - width) / 2, size.X * 0.2), size.Y * 0.17)
-	local scale = math.min(0.84 * math.min(k, 1.25), width / math.max(1, utf8.len(self._text) or #self._text) / (SIZE * EM_WIDTH))
-	self._scale.Scale = scale
-	self.Line.even = 1 / scale
-	local height = SIZE * scale
+	local cap = math.min(CAP * math.min(k, 1.25), width / Alphabet.Measure(self._text:upper()))
+	self.Line:SetCap(cap)
+	local height = cap + 10 * k
 	self.String.Instance.Size = UDim2.fromOffset(width, 34 * k)
 	self.String.Instance.Position = UDim2.fromOffset(0, height + 2)
-	self.Key.TextSize = 18 * k
+	self.Key.TextSize = Theme.Type.Label[1] * k
 	self.Key.Position = UDim2.fromOffset(0, height + 38 * k)
-	self.Key.Size = UDim2.fromOffset(width, 24 * k)
+	self.Key.Size = UDim2.fromOffset(width, 28 * k)
 	self.Plate.Size = UDim2.fromOffset(40 * k, 40 * k)
 	self.Plate.Position = UDim2.fromOffset(20 * k, height + 58 * k)
 	self.Glyph.Instance.Size = UDim2.fromOffset(20 * k, 20 * k)
 	local tall = math.max(46, 45 / Kit.Scale)
 	self.Skip.Instance.Size = UDim2.fromOffset(170 * k, tall)
 	self.Skip.Instance.Position = UDim2.fromOffset(size.X - right - 40, top + 24)
-	self.Skip.Label.TextSize = 22 * k
+	self.Skip.Label.TextSize = Theme.Type.Label[1] * k
 end
 
 function TutorialHud:_control()
@@ -91,7 +91,7 @@ function TutorialHud:_say(step: number, text: string?)
 	self._step = step
 	self._text = text or ""
 	self.Line:SetText(self._text:upper())
-	self.Line:Kick(120)
+	self.Line:Write(0.7)
 	self._ring = 1
 	self._fill.Target = math.clamp((step - 1) / STEPS, 0, 1)
 	self._since = 0
@@ -114,20 +114,11 @@ function TutorialHud:Start()
 	local gui, root = Kit.Screen("TutorialHud", 13)
 	self.Gui = gui
 	self.Block = Kit.New("Frame", { Name = "Instruction", Parent = root })
-	self.Line = Kit.Slit(self.Block, { Text = "", TextSize = SIZE, Width = 2600, Slices = 18, Amp = 1.2 })
-	self._scale = Instance.new("UIScale")
-	self._scale.Parent = self.Line.Instance
-	self.Line.even = 1
-	local update = self.Line._update
-	self.Line._update = function(this, dt, clock)
-		if self.Shown then
-			update(this, dt, clock)
-		end
-	end
-	self.String = Kit.Trace(self.Block, { Points = 50, Thickness = 1.5 })
-	self.Key = Hud.Label({ FontFace = Kit.MonoBold, TextColor3 = Palette.Ash, Parent = self.Block })
+	self.Line = Kit.Lettering(self.Block, { Text = "", Cap = CAP, Weight = 0.12, Ground = Palette.Void })
+	self.String = Kit.Trace(self.Block, { Points = 50, Thickness = 2.5 })
+	self.Key = Hud.Label({ TextColor3 = Palette.Ash, Parent = self.Block })
 	self.Plate = Kit.New("Frame", { Name = "Key", AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = self.Block })
-	Kit.Arc(self.Plate, { Thickness = 1.5, Color = Palette.Ash, From = 0.06, To = 0.94 })
+	Kit.Arc(self.Plate, { Thickness = 2, Color = Palette.Ash })
 	self.Glyph = Kit.Glyph(self.Plate, { Thickness = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) })
 	self.Skip = Kit.WordButton(root, { Name = "Skip", Text = "SKIP", TextSize = 22, Align = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Color = Palette.Ash, Accent = Palette.Bone })
 	self.Skip.Pressed:Connect(function()
@@ -181,7 +172,6 @@ function TutorialHud:Step(dt)
 	end
 	local clock = os.clock()
 	self.Block.Position = UDim2.fromOffset(self._blockAt.X, self._blockAt.Y - (1 - show) * Hud.Canvas().Y * 0.6)
-	self.Line.Amp = 1.2 * self.Line.even
 
 	-- Progress inside a step is shown when the tutorial can measure it.
 	local progress = S.Tutorial and S.Tutorial.Progress

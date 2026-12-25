@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 
 local Vignettes = {}
@@ -35,7 +36,7 @@ function Vignettes.Steps(parent: Instance, size: number, color: Color3)
 	local self = { Instance = frame }
 	local value, step, wait, heard = nil, 0, 0, 0
 	local function tint(print, amount)
-		local shade = Fx.Mix(Palette.Void, color, amount)
+		local shade = Fx.Mix(Theme.Color.Surface, color, amount)
 		for _, part in print.parts do
 			part.shape.BackgroundColor3 = shade
 			part.rim.Color = shade
@@ -169,7 +170,7 @@ local HOLD, BREAK, REST = 0.8, 1.7, 0.5
 
 function Vignettes.Effect(parent: Instance, size: number, color: Color3)
 	local frame = Kit.New("Frame", { Name = "Effect", Size = UDim2.fromOffset(size, size), Parent = parent })
-	Kit.Line({ Position = UDim2.new(0, 0, FLOOR, 4), BackgroundColor3 = Palette.Soot, Parent = frame })
+	Kit.Line({ Position = UDim2.new(0, 0, FLOOR, 4), BackgroundColor3 = Theme.Color.Rule, Parent = frame })
 	local dots = {}
 	local grain = math.max(3, size / 72)
 	for index = 1, GRAINS do
@@ -200,7 +201,7 @@ function Vignettes.Effect(parent: Instance, size: number, color: Color3)
 			end
 			dot.Visible = light > 0.02
 			dot.Position = UDim2.fromScale(x, y)
-			dot.BackgroundColor3 = Fx.Mix(Palette.Void, color, light)
+			dot.BackgroundColor3 = Fx.Mix(Theme.Color.Surface, color, light)
 		end
 	end
 	return self
@@ -231,7 +232,7 @@ function Vignettes.Plate(parent: Instance, size: number, colour: number)
 			end
 			local out = 1 - (1 - t) ^ 2
 			ring:Set(0, if t > 0 then 1 else 0, 0.37 + out * 0.13)
-			ring.Path.Color3 = Fx.Mix(tint, Palette.Void, t)
+			ring.Path.Color3 = Fx.Mix(tint, Theme.Color.Surface, t)
 		end
 	end
 	return self

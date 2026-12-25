@@ -7,6 +7,7 @@ local Palette = require(Shared.Palette)
 local Net = require(Shared.Net)
 local Cosmetics = require(Shared.Cosmetics)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local Strip = require(script.Parent.Strip)
 local Vignettes = require(script.Parent.Vignettes)
@@ -60,7 +61,8 @@ function Locker.Open(ctx)
 	for index, name in Cosmetics.Slots do
 		local tab = Kit.WordButton(content, {
 			Text = name:upper(),
-			TextSize = L.Pick(28, 48),
+			Kind = "Tab",
+			TextSize = L.Type("Tab"),
 			Width = tabWidth - L.Pick(18, 30),
 			Height = L.Touch,
 			Position = UDim2.fromOffset(L.X + (index - 1) * tabWidth, L.Pick(144, 108)),
@@ -94,7 +96,7 @@ function Locker.Open(ctx)
 
 	-- What it is and what it costs.
 	local infoX = L.X + box + L.Pick(34, 50)
-	local infoWidth = L.Pick(math.min(440, L.W * 0.62 - infoX), L.Right - infoX)
+	local infoWidth = L.Pick(L.W * 0.65 - infoX, L.Right - infoX)
 	local info = Kit.New("Frame", {
 		Name = "Info",
 		Position = UDim2.fromOffset(infoX, boxTop),
@@ -103,7 +105,7 @@ function Locker.Open(ctx)
 	})
 	local over = Kit.Text({
 		TextSize = L.Small,
-		TextColor3 = Palette.Ash,
+		TextColor3 = Theme.Color.Muted,
 		Size = UDim2.new(1, 0, 0, L.Pick(20, 30)),
 		Parent = info,
 	})
@@ -113,10 +115,9 @@ function Locker.Open(ctx)
 		Cap = L.Pick(44, 56),
 		Width = infoWidth,
 		Position = UDim2.fromOffset(0, L.Pick(58, 70)),
-		Slices = 14,
 	})
 	local blurb = Kit.Text({
-		TextSize = L.Mono,
+		TextSize = L.Body,
 		TextWrapped = true,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		Position = UDim2.fromOffset(0, L.Pick(96, 112)),
@@ -125,23 +126,54 @@ function Locker.Open(ctx)
 	})
 	local action = Kit.WordButton(info, {
 		Text = "WAIT",
-		TextSize = L.Pick(38, 56),
-		Width = L.Pick(230, 380),
+		Kind = "Primary",
+		TextSize = L.Pick(30, 48),
+		Width = L.Pick(270, 420),
 		Height = L.Touch,
 		Position = UDim2.fromOffset(0, L.Pick(148, 150)),
 		Accent = Palette.Get(colour),
 	})
 	local status = Kit.Text({
 		TextSize = L.Small,
-		TextColor3 = Palette.Ash,
+		TextColor3 = Theme.Color.Muted,
 		TextWrapped = true,
 		TextYAlignment = if compact then Enum.TextYAlignment.Center else Enum.TextYAlignment.Top,
-		Position = if compact then UDim2.fromOffset(410, 150) else UDim2.fromOffset(0, 200),
-		Size = if compact then UDim2.new(1, -410, 0, L.Touch) else UDim2.new(1, 0, 0, 40),
+		Position = if compact then UDim2.fromOffset(450, 150) else UDim2.fromOffset(0, 206),
+		Size = if compact then UDim2.new(1, -450, 0, L.Touch) else UDim2.new(1, 0, 0, 40),
 		Parent = info,
 	})
 
+	-- What you already have on, so a choice can be compared with something.
+	local outfit = {}
+	if not compact then
+		local outfitX = L.W * 0.7
+		local list = Kit.New("Frame", {
+			Name = "Outfit",
+			Position = UDim2.fromOffset(outfitX, boxTop),
+			Size = UDim2.fromOffset(L.Right - outfitX, box),
+			Parent = content,
+		})
+		Kit.Rule(list, { Name = "Divide", Vertical = true, Width = box, Position = UDim2.fromOffset(-38, 0), Ground = Theme.Color.Surface })
+		Kit.Text({ Text = "You have on", TextSize = L.Small, TextColor3 = Theme.Color.Muted, Size = UDim2.new(1, 0, 0, 22), Parent = list })
+		for index, key in Cosmetics.Slots do
+			outfit[key] = Kit.Text({
+				Name = key,
+				TextSize = L.Type("Label"),
+				TextTruncate = Enum.TextTruncate.AtEnd,
+				Position = UDim2.fromOffset(0, 34 + (index - 1) * 42),
+				Size = UDim2.new(1, 0, 0, 32),
+				Parent = list,
+			})
+		end
+	end
+
 	local function refresh()
+		local worn = State.Profile and State.Profile.equipped or {}
+		for key, label in outfit do
+			local item = worn[key] and Cosmetics.Get(worn[key])
+			label.Text = if item then item.name else "Nothing"
+			label.TextColor3 = if key == slot then Theme.Color.Text else Theme.Color.Muted
+		end
 		local entry = entries[selected]
 		if not entry then
 			return
@@ -175,7 +207,7 @@ function Locker.Open(ctx)
 		end
 		name:SetText(if slot == "Title" then entry.value:upper() else entry.name:upper())
 		name:Kick(16)
-		name:SetColor(if slot == "Colour" then Palette.Get(entry.value) else Palette.Bone)
+		name:SetColor(if slot == "Colour" then Palette.Get(entry.value) else Theme.Color.Text)
 		blurb.Text = entry.blurb
 		if slot == "Title" then
 			views.Colour:Set(colour)
@@ -195,7 +227,7 @@ function Locker.Open(ctx)
 	})
 	local gap = spacing / perCell
 	for index = 1, math.ceil(L.W / gap) + 2 do
-		strokes[index] = Kit.Line({ Size = UDim2.fromOffset(1, 10), BackgroundColor3 = Palette.Soot, Parent = strokeHolder })
+		strokes[index] = Kit.Line({ Size = UDim2.fromOffset(1, 10), BackgroundColor3 = Theme.Color.Rule, Parent = strokeHolder })
 	end
 	Kit.Line({
 		Name = "Needle",
@@ -217,7 +249,6 @@ function Locker.Open(ctx)
 			return {
 				tick = Kit.Line({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(2, 30), Parent = holder }),
 				name = Kit.Text({
-					FontFace = Kit.Display,
 					TextXAlignment = Enum.TextXAlignment.Center,
 					TextWrapped = true,
 					TextYAlignment = Enum.TextYAlignment.Top,
@@ -227,7 +258,7 @@ function Locker.Open(ctx)
 				}),
 				mark = Kit.Text({
 					TextSize = L.Small,
-					TextColor3 = Palette.Ash,
+					TextColor3 = Theme.Color.Muted,
 					TextXAlignment = Enum.TextXAlignment.Center,
 					Position = UDim2.new(0, 0, 0, labelTop + L.Pick(50, 56)),
 					Size = UDim2.new(1, 0, 0, L.Pick(20, 30)),
@@ -246,16 +277,17 @@ function Locker.Open(ctx)
 			cell.name.Text = short
 			cell.mark.Text = state.mark
 			cell.state = state
-			cell.tint = if slot == "Colour" then Palette.Get(entry.value) else Palette.Bone
+			cell.priced = state.act == "Buy" or state.short == true
+			cell.tint = if slot == "Colour" then Palette.Get(entry.value) else Theme.Color.Text
 		end,
 		Paint = function(cell, distance)
 			local near = math.clamp(1 - math.abs(distance), 0, 1)
 			cell.tick.Size = UDim2.fromOffset(2, 28 + near * 34)
 			cell.tick.BackgroundColor3 = cell.tint
-			cell.name.TextSize = math.floor(L.Pick(21, 38) + near * L.Pick(5, 4))
+			cell.name.TextSize = math.floor(L.Pick(24, 40) + near * L.Pick(6, 5))
 			local has = cell.state.on or cell.state.owned
-			cell.name.TextColor3 = Fx.Mix(if has then Palette.Bone else Palette.Ash, cell.tint, near)
-			cell.mark.TextColor3 = if cell.state.on then Palette.Bone else Palette.Ash
+			cell.name.TextColor3 = Fx.Mix(if has then Theme.Color.Text else Theme.Color.Muted, cell.tint, near)
+			cell.mark.TextColor3 = if cell.state.on then Theme.Color.Text elseif cell.priced then Theme.Color.Currency else Theme.Color.Muted
 		end,
 		Moved = function(position)
 			-- The minor marks are a spectrum that swells around the needle.
@@ -269,7 +301,7 @@ function Locker.Open(ctx)
 				local close = math.exp(-((x - needle) / (spacing * 0.8)) ^ 2)
 				stroke.Position = UDim2.fromOffset(math.floor(x), 0)
 				stroke.Size = UDim2.fromOffset(1, 6 + Fx.Hash(mark) * 10 + close * 34 * Fx.Hash(mark + 40))
-				stroke.BackgroundColor3 = Fx.Mix(Palette.Soot, Palette.Ash, close)
+				stroke.BackgroundColor3 = Fx.Mix(Theme.Color.Rule, Theme.Color.Muted, close)
 			end
 		end,
 		Changed = function(index)
@@ -368,7 +400,8 @@ function Locker.Open(ctx)
 	for index, amount in offers do
 		local buy = Kit.WordButton(content, {
 			Text = "+" .. Fx.Commas(amount) .. " COINS",
-			TextSize = L.Pick(24, 40),
+			TextSize = L.Pick(26, 42),
+			Color = Theme.Color.Currency,
 			Width = L.Pick(130, 220),
 			Height = L.Touch,
 			Align = Enum.TextXAlignment.Right,

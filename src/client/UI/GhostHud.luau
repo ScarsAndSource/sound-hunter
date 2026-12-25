@@ -8,6 +8,7 @@ local Config = require(Shared.Config)
 local Net = require(Shared.Net)
 local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Kit)
+local Theme = require(script.Parent.Theme)
 local Hud = require(script.Parent.Hud)
 
 local S
@@ -143,36 +144,36 @@ function GhostHud:_layout()
 	self._betsWidth = 250 * k
 	self.Bets.Size = UDim2.fromOffset(self._betsWidth, size.Y)
 	self.Bets.Position = UDim2.fromOffset(size.X - right - 40, 0)
-	self.BetTitle.Size = UDim2.fromOffset(self._betsWidth, 20 * k)
-	self.BetTitle.TextSize = 14 * k
+	self.BetTitle.Size = UDim2.fromOffset(self._betsWidth, 24 * k)
+	self.BetTitle.TextSize = Theme.Type.Small[1] * k
 	for _, row in self._rows do
 		row.word.Instance.Size = UDim2.fromOffset(self._betsWidth, self._rowHeight)
-		row.word.Label.TextSize = 22 * k
+		row.word.Label.TextSize = 27 * k
 		row.word.Label.Size = UDim2.new(1, -46 * k, 1, -8)
 		row.sigil.Instance.Size = UDim2.fromOffset(32 * k, 32 * k)
 	end
-	self.Clock.TextSize = 16 * k
-	self.Clock.Size = UDim2.fromOffset(300 * k, 22 * k)
+	self.Clock.TextSize = Theme.Type.Label[1] * k
+	self.Clock.Size = UDim2.fromOffset(300 * k, 28 * k)
 	self.Clock.Position = UDim2.new(0.5, 0, 0, 14 * k)
 
 	self._liesAt = Vector2.new(left + 40, size.Y - bottom - 34)
 	self.Lies.Size = UDim2.fromOffset(460 * k, 70 * k)
-	self.LieCount.TextSize = 26 * k
+	self.LieCount.TextSize = 32 * k
 	self.LieCount.Position = UDim2.fromOffset(0, 0)
-	self.LieCount.Size = UDim2.fromOffset(200 * k, 30 * k)
-	self.LieHow.TextSize = 14 * k
+	self.LieCount.Size = UDim2.fromOffset(240 * k, 32 * k)
+	self.LieHow.TextSize = Theme.Type.Small[1] * k
 	self.LieHow.Position = UDim2.fromOffset(0, 50 * k)
-	self.LieHow.Size = UDim2.fromOffset(460 * k, 20 * k)
+	self.LieHow.Size = UDim2.fromOffset(460 * k, 22 * k)
 	for index, wave in self._waves do
 		wave.trace.Instance.Size = UDim2.fromOffset(74 * k, 18 * k)
 		wave.trace.Instance.Position = UDim2.fromOffset((index - 1) * 88 * k, 32 * k)
 	end
 	self._storeyAt = Vector2.new(left + 40, self._liesAt.Y - 84 * k)
 	self.Storey.Instance.Size = UDim2.fromOffset(150 * k, self._rowHeight)
-	self.Storey.Label.TextSize = 22 * k
+	self.Storey.Label.TextSize = 27 * k
 	self.Watch.Size = UDim2.fromOffset(350 * k, self._rowHeight)
 	self._watchAt = Vector2.new(size.X / 2, size.Y - bottom - 22)
-	self.WatchName.TextSize = 20 * k
+	self.WatchName.TextSize = 27 * k
 	for _, arrow in { self.Previous, self.Next } do
 		arrow.Label.TextSize = 26 * k
 		arrow.Instance.Size = UDim2.fromOffset(self._rowHeight, self._rowHeight)
@@ -200,18 +201,18 @@ function GhostHud:Start()
 	end
 
 	self.Lies = Kit.New("Frame", { Name = "Lies", AnchorPoint = Vector2.new(0, 1), Parent = root })
-	self.LieCount = Hud.Label({ FontFace = Kit.Display, Parent = self.Lies })
+	self.LieCount = Hud.Label({ Parent = self.Lies })
 	self.LieHow = Hud.Label({ TextColor3 = Palette.Ash, Parent = self.Lies })
 	self._waves = {}
 	for index = 1, Config.Ghost.Fakes do
 		self._waves[index] = {
-			trace = Kit.Trace(self.Lies, { Points = 24, Thickness = 1.5 }),
+			trace = Kit.Trace(self.Lies, { Points = 24, Thickness = 2.5 }),
 			power = Kit.Spring(0, 2.4, 0.8),
 		}
 	end
 
 	self.Watch = Kit.New("Frame", { Name = "Watch", AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = root })
-	self.WatchName = Hud.Label({ FontFace = Kit.Display, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = self.Watch })
+	self.WatchName = Hud.Label({ TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), Parent = self.Watch })
 	self.Previous = Kit.WordButton(self.Watch, { Name = "Previous", Text = "<", TextSize = 26, Width = 48, Align = Enum.TextXAlignment.Center, Accent = Palette.Bone })
 	self.Next = Kit.WordButton(self.Watch, { Name = "Next", Text = ">", TextSize = 26, Width = 48, Align = Enum.TextXAlignment.Center, Accent = Palette.Bone, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0) })
 	-- Keyboards and pads have keys for this; a thumb only has this word.
@@ -296,7 +297,7 @@ function GhostHud:_stepBets(dt, away)
 	self._closed.Target = if closing then 1 else 0
 	local shut = self._closed:Step(dt)
 	local slide = (away + shut) * (self._betsWidth + 80)
-	self.BetTitle.Position = UDim2.new(1, slide, 0, top - 26 * self._k)
+	self.BetTitle.Position = UDim2.new(1, slide, 0, top - 30 * self._k)
 	for index, row in self._rows do
 		row.x.Target = if row.entry then 0 else 1
 		local x = row.x:Step(dt)

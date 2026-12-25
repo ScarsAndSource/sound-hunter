@@ -9,6 +9,7 @@ import { fail, LuaTable } from "./vm.mjs";
 const FAMILY = {
 	Oswald: { scale: 0.675, wide: 0.86 }, RobotoMono: { scale: 0.758, mono: 0.6 }, Inconsolata: { scale: 0.93, mono: 0.5 }, BuilderMono: { scale: 0.8, mono: 0.6 }, NotoSansMono: { scale: 0.75, mono: 0.6 },
 	PressStart2P: { scale: 1, mono: 1 },
+	PatrickHand: { scale: 0.739, wide: 0.79 }, Merriweather: { scale: 0.796, wide: 1.08 }, // measured from the fonts themselves
 	default: { scale: 0.82, wide: 1 },
 };
 const families = new Map();

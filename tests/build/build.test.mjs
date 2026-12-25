@@ -164,7 +164,7 @@ export default {
     };
     check("Workspace", "StreamingEnabled", "bool", "false");
     check("Workspace", "FallenPartsDestroyHeight", "float", "-400");
-    check("Lighting", "Technology", "token", "4");
+    check("Lighting", "LightingStyle", "token", "0");
     check("Lighting", "TimeOfDay", "string", "00:00:00");
     check("Lighting", "Ambient", "Color3");
     check("Lighting", "Brightness", "float", "0");

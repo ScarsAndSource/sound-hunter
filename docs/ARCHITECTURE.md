@@ -230,19 +230,23 @@ Replay:Playing, Replay.ClipStarted(clip), Replay.ClipEnded(clip), Replay.Focus(c
 
 UI reads `Services.State` and calls `Net.Fire("Act", ...)`.
 
-## 7. Art direction: "Anechoic"
+## 7. Art direction: "Lines"
 
-The game looks like instruments in a dark acoustics lab, scratched by something alive. The signature shape is the **Chladni figure**:
-sand on a vibrating plate. Player identity is a sigil, not only a hue.
+`docs/art-direction.md` is the rulebook: the school is a blackboard, sound is chalk, the dark is the eraser, the Listener is
+the teacher's red pen. In code:
 
-- True black. Light exists only because something made a sound.
-- Type: Oswald Bold for words, Roboto Mono for readouts. Two families, big contrast in size. Headlines are slit-scanned (`Kit.Slit`).
-- Bone (`Palette.Bone`) for text, Ash for secondary, Soot for hairlines. Player colour, Listener red and hazard amber appear only when they mean something.
-- No cards, pills, drop shadows, rounded panels, emoji, purple-blue gradients, or centred stacks of boxes. Align left, use hairlines and space.
-- Motion comes from sound: things vibrate, ring and settle. Use `Kit.Spring`, `Kit.Trace`, `slit:Kick`. Nothing bounces for decoration.
-- Copy is short, dry and slightly unkind. Plain words. Never explains a joke.
+- `Palette` holds every colour. `UI/Theme` gives interface colours, fonts, sizes and timings their jobs. Screens name the job.
+- `UI/Alphabet` is our chalk capitals as strokes: pure data, `Measure(text)` in capital heights, `Strokes(text)`.
+- `Kit.Lettering(parent, { Text, Cap, Color, Ground })` writes them: `:Write(seconds, delay)`, `:Wipe(0..1)`, `:Kick(pixels)`, `:SetText`,
+  `:SetCap`, `:SetColor(color, ground)`. Text the alphabet cannot write falls back to a label. `Fx.Headline` fits one to a width.
+- `Kit.WordButton` takes `Kind = "Primary" | "Tab"`; without one it is a plain word. At most one Primary per screen.
+- `Kit.Rule`, `Kit.Arc` and `Kit.Trace` are never quite straight. The crookedness is fixed per line, so nothing crawls.
+- `Fx.Board` is the surface of every menu page; `Fx.Settle` writes a page in and `Fx.Scatter` wipes it off.
+- `Kit.Reduce(settings)` combines the game's reduced flashing with the device's reduced motion. Read `Kit.ReducedFlash`.
+- In the world, `Ramp` is the life of a stroke, `Ring` a dragged circle with skips, and `Echo` draws each edge a little crooked, with a
+  second pass beside the strongest (`tier.twins`). `World` lifts black to slate evenly, so it gives nobody away.
+- The lobby set is `Body/Chamber`: the detention room.
 - Touch targets are at least 44 px. Every screen works at 1280x720, 1920x1080 and 812x375, with gamepad selection.
-- `State.Settings.reducedFlash` softens flashes, `cameraShake` scales shake, `soundCompass` turns on direction arcs, `quality` picks pool sizes.
 
 ## 8. Shared content modules (meta agent writes, menu agent reads)
 

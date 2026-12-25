@@ -35,11 +35,13 @@ local LIGHTING = {
 	ExposureCompensation = { 0, 0.15 },
 }
 local GRADE = {
-	Contrast = { 0.14, 0.1 },
-	Saturation = { 0.12, -0.04 },
-	TintColor = { rgb(255, 255, 255), rgb(255, 242, 224) },
+	-- The dark is a blackboard, not a hole: every pixel is lifted by the same amount, so nothing is given away.
+	Brightness = { 0.072, 0 },
+	Contrast = { 0, 0.08 },
+	Saturation = { 0, -0.06 },
+	TintColor = { rgb(242, 255, 247), rgb(255, 242, 224) },
 }
-local BLOOM = { Intensity = { 1, 0.3 }, Size = { 28, 20 }, Threshold = { 0.85, 1.7 } }
+local BLOOM = { Intensity = { 0.12, 0.2 }, Size = { 14, 18 }, Threshold = { 2.4, 2 } }
 local DUSK = LIGHTING.FogColor[2]
 
 local grade, bloom, depth, rays
@@ -74,12 +76,24 @@ local function colourOf(box, lit: boolean): Color3
 	return Color3.new(math.min(1, bare.R * 0.24), math.min(1, bare.G * 0.24), math.min(1, bare.B * 0.26))
 end
 
+-- What the surfaces turn out to be made of once somebody finds the switch. In the dark they stay as MapKit built them.
+local MATERIAL = {
+	Wood = Enum.Material.Wood,
+	Concrete = Enum.Material.Plaster,
+	Carpet = Enum.Material.Carpet,
+}
+local plain = {} -- [box index] = the material it has in the dark
+
 local function dress(index: number)
 	local box, part = World.Data.boxes[index], World.Parts[index]
 	if not box or not part then
 		return
 	end
 	part.Color = colourOf(box, recolourTo)
+	local material = recolourTo and MATERIAL[box.surface] or plain[index]
+	if material and part.Material ~= material then
+		part.Material = material
+	end
 	if box.kind == "ceiling" then
 		part.Transparency = if World.CeilingsHidden then 1 else 0
 		part.CastShadow = not World.CeilingsHidden
@@ -100,6 +114,7 @@ local function adopt(part: Instance)
 	local index = tonumber(part.Name)
 	if index and part:IsA("BasePart") then
 		World.Parts[index] = part
+		plain[index] = part.Material
 		dress(index)
 	end
 end
@@ -341,6 +356,9 @@ function World:Start()
 	self.Holder = Instance.new("Folder")
 	self.Holder.Name = "World"
 	self.Holder.Parent = workspace
+	pcall(function() -- newer than some Studio builds
+		Lighting.LightingStyle = Enum.LightingStyle.Realistic
+	end)
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.35
 	Lighting.ClockTime = 0

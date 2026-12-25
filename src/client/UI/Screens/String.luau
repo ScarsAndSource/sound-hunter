@@ -3,9 +3,8 @@
 -- high-pitched when full. Drag it (it bends under your finger), let go and it rings.
 local UserInputService = game:GetService("UserInputService")
 
-local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
-local Palette = require(Shared.Palette)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 
 local String = {}
@@ -26,19 +25,18 @@ function String.new(parent: Instance, options)
 		Kit.Line({
 			Position = UDim2.new(0, x, 0.5, -8),
 			Size = UDim2.fromOffset(2, 16),
-			BackgroundColor3 = Palette.Ash,
+			BackgroundColor3 = Theme.Color.Muted,
 			Parent = button,
 		})
 	end
-	local trace = Kit.Trace(button, { Size = UDim2.new(0, run, 1, 0), Thickness = 2, Points = 40 })
+	local trace = Kit.Trace(button, { Size = UDim2.new(0, run, 1, 0), Thickness = 3, Points = 40 })
 	local bead = Kit.Line({
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(3, options.Bead or 20),
+		Size = UDim2.fromOffset(9, options.Bead or 20),
 		Parent = button,
 	})
 	local label = Kit.Text({
-		FontFace = Kit.MonoBold,
-		TextSize = options.TextSize or 18,
+		TextSize = options.TextSize or 24,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Position = UDim2.fromOffset(run, 0),
 		Size = UDim2.new(0, readout, 1, 0),
@@ -114,11 +112,11 @@ function String.new(parent: Instance, options)
 	end)
 	button.SelectionGained:Connect(function()
 		energy = 0.4
-		trace:SetColor(Palette.Signal)
+		trace:SetColor(Theme.Color.Text)
 		wake()
 	end)
 	button.SelectionLost:Connect(function()
-		trace:SetColor(Palette.Bone)
+		trace:SetColor(Theme.Color.Text)
 	end)
 
 	local function follow(input)
@@ -131,7 +129,7 @@ function String.new(parent: Instance, options)
 	button.InputBegan:Connect(function(input)
 		if Fx.IsPress(input) then
 			drag = input
-			trace:SetColor(Palette.Signal)
+			trace:SetColor(Theme.Color.Text)
 			follow(input)
 		end
 	end)
@@ -145,7 +143,7 @@ function String.new(parent: Instance, options)
 			drag = nil
 			energy = math.max(0.35, math.abs(pluck))
 			pluck = 0
-			trace:SetColor(Palette.Bone)
+			trace:SetColor(Theme.Color.Text)
 			wake()
 			options.Released(self.Value)
 		end

@@ -1,12 +1,12 @@
 --!nonstrict
--- Motion and type shared by the menu, its screens and the results: big slit headlines, wandering sand,
--- the wave that carries old text off and the shake that settles new text in.
-local TextService = game:GetService("TextService")
-
+-- Shared by the menu, its screens and the results: headlines that fit, the board they are written on, wandering sand,
+-- a page that is written in line by line and an eraser that takes it off again.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Palette = require(Shared.Palette)
 local Chladni = require(Shared.Chladni)
+local Alphabet = require(script.Parent.Parent.Alphabet)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 
 local Fx = {}
 
@@ -32,7 +32,8 @@ function Fx.Layout()
 	local scale = Kit.Scale
 	local compact = Kit.Compact
 	local width, height = Kit.Viewport.X / scale, Kit.Viewport.Y / scale
-	local margin = if compact then 96 else 40 -- a phone's notch lives in the left margin
+	local margin = if compact then Theme.Space.MarginCompact else Theme.Space.Margin -- a phone's notch lives in the left margin
+	local column = if compact then 2 else 1
 	return {
 		W = width,
 		H = height,
@@ -40,8 +41,11 @@ function Fx.Layout()
 		X = margin,
 		Right = width - margin,
 		HeadX = if compact then 290 else margin, -- Roblox keeps its own buttons in the top left corner
-		Mono = if compact then 27 else 17,
-		Small = if compact then 25 else 15,
+		Body = Theme.Type.Body[column],
+		Small = Theme.Type.Small[column],
+		Type = function(name)
+			return Theme.Type[name][column]
+		end,
 		Touch = math.max(46, math.ceil(44 / scale) + 1),
 		Pick = function(wide, narrow)
 			return if compact then narrow else wide
@@ -62,134 +66,137 @@ function Fx.Commas(value: number): string
 	return if value < 0 then "-" .. out else out
 end
 
--- Repeatable noise in [0, 1) for textures that must not change between frames.
-function Fx.Hash(n: number): number
-	local v = math.sin(n * 127.1 + 311.7) * 43758.5453
-	return v - math.floor(v)
-end
+Fx.Hash = Kit.Hash
 
 --[[
-	A slit headline of any size. Roblox stops growing glyphs at TextSize 100, so the word is set at 100 and a UIScale
-	does the rest. `Cap` is the height of the capitals, `Width` the widest it may get; `Position` is the vertical middle
-	of the capitals at the word's left (or right) edge.
+	A headline that fits. `Cap` is the height of the capitals, `Width` the widest it may get; `Position` is the vertical
+	middle of the capitals at the word's left (or right) edge. The alphabet is ours, so its width is known at once.
 ]]
-local CAP = 54.7 -- capital height of Oswald at TextSize 100
-
--- Word widths at TextSize 100. Asked of TextService and not of a label, because a label's TextBounds may or may not
--- include the UIScales above it, and a size that depends on itself never settles.
-local widths = {}
-
-local function measure(text: string, font: Font, ready)
-	local key = font.Weight.Name .. text
-	if widths[key] then
-		return widths[key]
-	end
-	task.spawn(function()
-		local ok, bounds = pcall(function()
-			local params = Instance.new("GetTextBoundsParams")
-			params.Text = text
-			params.Font = font
-			params.Size = 100
-			params.Width = 100000
-			return TextService:GetTextBoundsAsync(params)
-		end)
-		if ok and bounds.X > 1 then
-			widths[key] = bounds.X
-			ready()
-		end
-	end)
-	-- Already there if nothing had to load. Otherwise a fair guess until `ready`.
-	return widths[key] or math.max(1, #text) * 36
-end
-
 local Headline = {}
 Headline.__index = Headline
 
 function Fx.Headline(parent: Instance, options)
 	local right = options.Align == Enum.TextXAlignment.Right
-	local room = math.max(#options.Text, options.Room or 0, 4) * 62 + 40
-	local frame = Kit.New("Frame", {
-		Name = options.Name or "Headline",
-		AnchorPoint = Vector2.new(if right then 1 else 0, 0.5),
-		Size = UDim2.fromOffset(room, 102),
-		ZIndex = options.ZIndex or 1,
-	})
-	local scale = Kit.New("UIScale", { Parent = frame })
-	local slit = Kit.Slit(frame, {
-		Text = options.Text,
-		TextSize = 100,
-		Width = room,
-		Height = 102,
-		Slices = options.Slices or 20,
-		Color = options.Color,
-		Align = options.Align,
-		Font = options.Font,
-		Speed = options.Speed,
-		Waves = options.Waves,
-		ZIndex = options.ZIndex or 1,
-	})
+	local text = options.Text:upper()
 	local self = setmetatable({
-		Instance = frame,
-		Slit = slit,
-		Text = options.Text,
+		Text = text,
 		Position = options.Position,
 		MaxCap = options.Cap or 1000,
 		MaxWidth = options.Width,
-		Amp = options.Amp or 1.5,
-		Font = options.Font or Kit.Display,
-		Fitted = options.Fitted,
 		Scale = 1,
-		_scale = scale,
 	}, Headline)
+	self.Lettering = Kit.Lettering(parent, {
+		Name = options.Name or "Headline",
+		Text = text,
+		Cap = 40,
+		Color = options.Color,
+		Ground = options.Ground or Theme.Color.Surface,
+		Weight = options.Weight,
+		Amp = options.Amp,
+		AnchorPoint = Vector2.new(if right then 1 else 0, 0.5),
+		ZIndex = options.ZIndex or 1,
+	})
+	self.Instance = self.Lettering.Instance
 	self:Fit()
-	frame.Parent = parent
 	return self
 end
 
 function Headline:Fit()
-	local text = self.Text
-	local fitting = true
-	local bounds = measure(text, self.Font, function()
-		if not fitting and self.Text == text and self.Instance.Parent then
-			self:Fit()
-			if self.Fitted then
-				self.Fitted(self)
-			end
-		end
-	end)
-	fitting = false
-	local scale = self.MaxCap / CAP
+	local cap = self.MaxCap
 	if self.MaxWidth then
-		scale = math.min(scale, self.MaxWidth / bounds)
+		cap = math.min(cap, self.MaxWidth / Alphabet.Measure(self.Text))
 	end
-	self.Scale = scale
-	self.Cap = scale * CAP
-	self.Width = bounds * scale
-	self._scale.Scale = scale
-	self.Slit.Amp = self.Amp / scale
+	self.Scale, self.Cap = cap, cap
+	self.Lettering:SetCap(cap)
+	self.Width = self.Lettering.Width
 	self:Place(self.Position)
 end
 
 function Headline:Place(position: UDim2)
 	self.Position = position
-	-- Capitals sit a little below the middle of their line.
-	self.Instance.Position = position - UDim2.fromOffset(0, 3.2 * self.Scale)
+	self.Instance.Position = position
 end
 
 function Headline:Kick(pixels: number)
-	self.Slit:Kick(pixels / self.Scale)
+	self.Lettering:Kick(pixels)
+end
+
+function Headline:Write(seconds: number?, delay: number?)
+	self.Lettering:Write(seconds, delay)
 end
 
 function Headline:SetText(text: string)
+	text = text:upper()
 	if text ~= self.Text then
 		self.Text = text
-		self.Slit:SetText(text)
+		self.Lettering:SetText(text)
 		self:Fit()
 	end
 end
 
 function Headline:SetColor(color: Color3)
-	self.Slit:SetColor(color)
+	self.Lettering:SetColor(color)
+end
+
+--[[
+	The surface behind a page: slate, the cloudy sweeps an eraser leaves, and the wooden rail with the chalk on it.
+	Everything on it is a still frame.
+]]
+function Fx.Board(parent: Instance, L)
+	local board = Kit.New("Frame", {
+		Name = "Board",
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Theme.Color.Surface,
+		BackgroundTransparency = 0.03,
+		ZIndex = 0,
+		Parent = parent,
+	})
+	for index = 1, 6 do
+		local sweep = Kit.New("Frame", {
+			Name = "Sweep",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.08 + Fx.Hash(index * 3) * 0.9, 0.1 + Fx.Hash(index * 7) * 0.75),
+			Size = UDim2.fromOffset(L.W * (0.45 + Fx.Hash(index) * 0.4), L.Pick(70, 90)),
+			Rotation = -9 + Fx.Hash(index * 5) * 14,
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Theme.Color.Text,
+			ZIndex = 0,
+			Parent = board,
+		})
+		Kit.New("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1),
+				NumberSequenceKeypoint.new(0.3, 0.978),
+				NumberSequenceKeypoint.new(0.6, 0.986),
+				NumberSequenceKeypoint.new(0.8, 0.976),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+			Parent = sweep,
+		})
+	end
+	local height = L.Pick(11, 12)
+	local rail = Kit.New("Frame", {
+		Name = "Rail",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, height),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.Color.Rail,
+		Parent = board,
+	})
+	Kit.New("Frame", { Name = "Lip", Size = UDim2.new(1, 0, 0, 2), BackgroundTransparency = 0, BackgroundColor3 = Theme.Color.Rail:Lerp(Theme.Color.Text, 0.35), Parent = rail })
+	for index, stick in { { 0.71, 58, 6 }, { 0.765, 34, 3 }, { 0.83, 46, 5 }, { 0.9, 22, 7 } } do
+		Kit.New("Frame", {
+			Name = "Stick" .. index,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.fromScale(stick[1], 0),
+			Size = UDim2.fromOffset(stick[2], 7),
+			BackgroundTransparency = 0,
+			BackgroundColor3 = Palette.Get(stick[3]):Lerp(Theme.Color.Surface, 0.18),
+			Parent = rail,
+		})
+	end
+	return board
 end
 
 --[[
@@ -303,47 +310,35 @@ function Fx.Grains(parent: Instance, options)
 end
 
 --[[
-	Arrival: every block drops in from just above and shivers until it finds its place, top lines first.
+	Arrival: the page is written from the top down, a block at a time, the way it would go up on a board.
 	Blocks wait far off to the left instead of being hidden, so a screen may toggle Visible whenever it likes.
 ]]
 function Fx.Settle(frame: Instance, done)
 	local blocks = {}
 	local height = Kit.Viewport.Y / Kit.Scale
+	local spread = if Kit.ReducedFlash then 0 else 0.26
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
 			table.insert(blocks, {
 				object = child,
 				rest = child.Position,
-				delay = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1) * 0.2,
-				seed = math.random() * 20,
+				delay = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1) * spread,
 				out = true,
 			})
 			child.Position = child.Position - UDim2.fromOffset(6000, 0)
 		end
 	end
 	local clock = 0
-	local length = if Kit.ReducedFlash then 0.2 else 0.5
-	local reach = if Kit.ReducedFlash then 4 else 22
 	local stop
 	stop = Kit.OnStep(frame, function(dt)
 		clock += dt
 		local busy = false
 		for _, block in blocks do
-			if block.out then
-				local t = (clock - block.delay) / length
-				if t >= 1 then
-					block.out = false
-					block.object.Position = block.rest
-				elseif t > 0 then
-					local left = 1 - t
-					block.object.Position = block.rest
-						+ UDim2.fromOffset(
-							math.sin(clock * 74 + block.seed) * reach * left * left,
-							-reach * 1.4 * left * left * left
-						)
-				end
-				busy = busy or block.out
+			if block.out and clock >= block.delay then
+				block.out = false
+				block.object.Position = block.rest
 			end
+			busy = busy or block.out
 		end
 		if not busy then
 			stop()
@@ -354,33 +349,43 @@ function Fx.Settle(frame: Instance, done)
 	end)
 end
 
--- Departure: a wave passes down the page and throws each block off the left edge. Destroys the frame afterwards.
+-- Departure: an eraser crosses the page and takes each block with it. Destroys the frame afterwards.
 function Fx.Scatter(frame: Instance, done)
 	local blocks = {}
 	local width = Kit.Viewport.X / Kit.Scale
-	local height = Kit.Viewport.Y / Kit.Scale
 	if frame:IsA("GuiObject") then
 		frame.Interactable = false
 	end
 	for _, child in frame:GetChildren() do
 		if child:IsA("GuiObject") then
-			table.insert(blocks, {
-				object = child,
-				from = child.Position,
-				y = math.clamp((child.AbsolutePosition.Y / Kit.Scale) / height, 0, 1),
-			})
+			table.insert(blocks, { object = child, x = math.clamp((child.AbsolutePosition.X + child.AbsoluteSize.X * 0.35) / Kit.Scale / width, 0, 0.92) })
 		end
 	end
+	local felt = Kit.New("Frame", {
+		Name = "Eraser",
+		AnchorPoint = Vector2.new(1, 0),
+		Size = UDim2.new(0, 260, 1, 0),
+		BackgroundTransparency = 0,
+		BackgroundColor3 = Theme.Color.Text,
+		ZIndex = 20,
+		Parent = frame,
+	})
+	Kit.New("UIGradient", {
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.9, 0.9), NumberSequenceKeypoint.new(1, 0.96) }),
+		Parent = felt,
+	})
 	local clock = 0
 	local stop
 	stop = Kit.OnStep(frame, function(dt)
 		clock += dt
+		local at = clock / Theme.Motion.Wipe
+		felt.Position = UDim2.fromOffset(at * (width + 260), 0)
 		for _, block in blocks do
-			local t = math.max(0, clock - block.y * 0.1) / 0.24
-			local x = -t * t * t * width * 1.1 + math.sin(block.y * 9 - clock * 26) * 34 * math.min(1, t * 2)
-			block.object.Position = block.from + UDim2.fromOffset(x, 0)
+			if block.object.Visible and at > block.x then
+				block.object.Visible = false
+			end
 		end
-		if clock > 0.36 then
+		if at >= 1 then
 			stop()
 			frame:Destroy()
 			if done then
@@ -438,24 +443,23 @@ function Fx.Focus(button: GuiButton, nudge)
 	button.Destroying:Connect(release)
 end
 
--- A hairline with sand lying along it.
+-- A ruled line with chalk dust lying along it.
 function Fx.SandLine(parent: Instance, options)
 	local holder = Kit.New("Frame", {
 		Name = "SandLine",
 		Position = options.Position,
 		Size = UDim2.fromOffset(options.Width, 7),
 	})
-	Kit.Line({ Position = UDim2.fromOffset(0, 5), BackgroundColor3 = Palette.Soot, Parent = holder })
-	local count = options.Count or 46
-	for index = 1, count do
-		-- Sand gathers in heaps, so the spread is bent towards a few nodes.
+	Kit.Rule(holder, { Width = options.Width, Position = UDim2.fromOffset(0, 2), Color = options.Color or Theme.Color.Muted, Ground = Theme.Color.Surface, Seed = options.Seed })
+	for index = 1, options.Count or 26 do
+		-- Dust gathers in heaps, so the spread is bent towards a few nodes.
 		local at = Fx.Hash(index * 11 + (options.Seed or 0))
 		at = math.clamp(at + math.sin(at * math.pi * 10) * 0.032, 0, 1)
-		local size = 1.4 + Fx.Hash(index * 13) * 1.6
+		local size = 1.4 + Fx.Hash(index * 13) * 1.4
 		Kit.New("Frame", {
 			BackgroundTransparency = 0,
-			BackgroundColor3 = options.Color or Palette.Ash,
-			Position = UDim2.new(at, 0, 0, 5 - size - Fx.Hash(index * 17) ^ 3 * 4),
+			BackgroundColor3 = Theme.Color.Muted,
+			Position = UDim2.new(at, 0, 0, 9 + Fx.Hash(index * 17) ^ 2 * 12),
 			Size = UDim2.fromOffset(size, size),
 			Parent = holder,
 		})

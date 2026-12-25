@@ -6,6 +6,7 @@ local Net = require(Shared.Net)
 local Cosmetics = require(Shared.Cosmetics)
 local Progression = require(Shared.Progression)
 local Kit = require(script.Parent.Parent.Kit)
+local Theme = require(script.Parent.Parent.Theme)
 local Fx = require(script.Parent.Fx)
 local Strip = require(script.Parent.Strip)
 
@@ -49,8 +50,8 @@ function Season.Open(ctx)
 
 	local top = L.Pick(146, 104)
 	local summary = Kit.Text({
-		TextSize = L.Mono,
-		TextColor3 = Palette.Ash,
+		TextSize = L.Body,
+		TextColor3 = Theme.Color.Muted,
 		Position = UDim2.fromOffset(L.X, top),
 		Size = UDim2.fromOffset(L.Pick(620, 1100), L.Pick(22, 32)),
 		Parent = content,
@@ -63,33 +64,30 @@ function Season.Open(ctx)
 	local detail = Kit.New("Frame", {
 		Name = "Detail",
 		Position = UDim2.fromOffset(L.X, detailTop),
-		Size = UDim2.fromOffset(L.Pick(math.min(680, L.W * 0.58), L.Right - L.X), stripTop - detailTop),
+		Size = UDim2.fromOffset(L.Right - L.X, stripTop - detailTop),
 		Parent = content,
 	})
 	local numeral = Fx.Headline(detail, {
 		Text = "00",
 		Room = 3,
-		Cap = L.Pick(152, 130),
-		Position = UDim2.fromOffset(-6, L.Pick(84, 74)),
-		Slices = 26,
-		Amp = 2.5,
+		Cap = L.Pick(138, 124),
+		Position = UDim2.fromOffset(0, L.Pick(84, 74)),
 	})
 	local offers = {}
-	local columnX = L.Pick(226, 230)
-	local columnWidth = L.Pick(226, 470)
+	local columnX = L.Pick(250, 230)
+	local columnWidth = L.Pick((L.Right - L.X - 280) * 0.5, 470)
 	for index, track in { "free", "premium" } do
 		local x = columnX + (index - 1) * (columnWidth + 14)
 		offers[track] = {
 			head = Kit.Text({
-				Text = if track == "free" then "FOR EVERYONE" else "WITH THE PASS",
+				Text = if track == "free" then "For everyone" else "With the pass",
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = if track == "free" then Theme.Color.Muted else Theme.Color.Premium,
 				Position = UDim2.fromOffset(x, 0),
 				Size = UDim2.fromOffset(columnWidth, L.Pick(20, 30)),
 				Parent = detail,
 			}),
 			name = Kit.Text({
-				FontFace = Kit.Display,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
 				Position = UDim2.fromOffset(x, L.Pick(24, 32)),
@@ -98,7 +96,7 @@ function Season.Open(ctx)
 			}),
 			note = Kit.Text({
 				TextSize = L.Small,
-				TextColor3 = Palette.Ash,
+				TextColor3 = Theme.Color.Muted,
 				TextWrapped = true,
 				TextYAlignment = Enum.TextYAlignment.Top,
 				Position = UDim2.fromOffset(x, L.Pick(106, 96)),
@@ -116,11 +114,12 @@ function Season.Open(ctx)
 	end
 	pass = Kit.WordButton(detail, {
 		Text = "GET THE PASS",
-		TextSize = L.Pick(32, 46),
-		Width = L.Pick(190, 300),
+		Kind = "Primary",
+		TextSize = L.Pick(29, 44),
+		Width = L.Pick(210, 320),
 		Height = L.Touch,
-		Position = if L.Compact then UDim2.new(1, -300, 0, 96) else UDim2.fromOffset(columnX, 128),
-		Accent = tint,
+		Position = if L.Compact then UDim2.new(1, -320, 0, 96) else UDim2.fromOffset(columnX, 128),
+		Accent = Theme.Color.Premium,
 	})
 	pass.Pressed:Connect(function()
 		Fx.Sound("Press")
@@ -153,7 +152,6 @@ function Season.Open(ctx)
 				})
 			end
 			cell.number = Kit.Text({
-				FontFace = Kit.MonoBold,
 				TextSize = L.Small,
 				Position = UDim2.fromOffset(4, middle - reach - L.Pick(20, 30)),
 				Size = UDim2.fromOffset(60, L.Pick(18, 28)),
@@ -161,8 +159,7 @@ function Season.Open(ctx)
 			})
 			for index, track in { "free", "premium" } do
 				cell[track] = Kit.Text({
-					FontFace = Kit.Display,
-					TextSize = L.Pick(20, 34),
+					TextSize = L.Pick(24, 37),
 					TextWrapped = true,
 					TextYAlignment = if index == 1 then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Top,
 					Position = UDim2.fromOffset(4, if index == 1 then 0 else middle + reach + 4),
@@ -178,13 +175,13 @@ function Season.Open(ctx)
 			local mine = season()
 			local played = (mine.xp or 0) / math.max(1, mine.xpPerTier or 1) - (index - 1)
 			cell.number.Text = ("%02d"):format(index)
-			cell.shade = if played >= 1 then Palette.Bone else Palette.Ash
+			cell.shade = if played >= 1 then Theme.Color.Text else Theme.Color.Muted
 			for track, row in { free = cell.free, premium = cell.premium } do
 				local reward = tiers[index][track]
 				local name, kind = Season.Reward(reward)
 				row.Text = if type(reward) == "number" then "+" .. name elseif #name > 18 then kind else name
 				local _, owned = Season.Status(index, track, mine)
-				row.TextColor3 = if owned then Palette.Bone else Palette.Ash
+				row.TextColor3 = if owned then Theme.Color.Text else Theme.Color.Muted
 			end
 			for at, bar in cell.bars do
 				local seed = (index - 1) * BARS + at
@@ -193,13 +190,13 @@ function Season.Open(ctx)
 				local size = 6 + (Fx.Hash(seed) * 0.6 + Fx.Hash(seed * 3) * 0.4) * swell * reach * 1.9
 				bar.Size = UDim2.fromOffset(L.Pick(3, 5), size)
 				local lit = played * BARS >= at
-				bar.BackgroundColor3 = if lit then Fx.Mix(tint, Palette.Void, 0.45 - 0.45 * Fx.Hash(seed * 5)) else Palette.Soot
+				bar.BackgroundColor3 = if lit then Fx.Mix(tint, Theme.Color.Surface, 0.45 - 0.45 * Fx.Hash(seed * 5)) else Theme.Color.Rule
 			end
 		end,
 		Paint = function(cell, distance)
 			local near = math.clamp(1 - math.abs(distance), 0, 1)
 			cell.number.TextSize = math.floor(L.Small + near * L.Pick(9, 7))
-			cell.number.TextColor3 = Fx.Mix(cell.shade, Palette.Bone, near)
+			cell.number.TextColor3 = Fx.Mix(cell.shade, Theme.Color.Text, near)
 		end,
 		Moved = function(position)
 			if head then
@@ -216,7 +213,7 @@ function Season.Open(ctx)
 	head = Kit.Line({
 		Name = "Playhead",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.fromOffset(2, reach * 2 + 16),
+		Size = UDim2.fromOffset(4, reach * 2 + 16),
 		ZIndex = 4,
 		Parent = content,
 	})
@@ -227,21 +224,21 @@ function Season.Open(ctx)
 		local mine = season()
 		numeral:SetText(("%02d"):format(index))
 		numeral:Kick(18)
-		numeral:SetColor(if index <= (mine.tier or 0) then tint else Palette.Bone)
+		numeral:SetColor(if index <= (mine.tier or 0) then tint else Theme.Color.Text)
 		for track, offer in offers do
 			local name, kind = Season.Reward(tier[track])
 			local text = Season.Status(index, track, mine)
 			if name == "" then
 				offer.name.Text = "NOTHING"
-				offer.name.TextColor3 = Palette.Ash
+				offer.name.TextColor3 = Theme.Color.Muted
 				offer.note.Text = if track == "free" then "Not every week is interesting." else "Not even with the pass."
 			else
 				offer.name.Text = if kind == "COINS" then name .. " COINS" else name
-				offer.name.TextColor3 = Palette.Bone
+				offer.name.TextColor3 = Theme.Color.Text
 				offer.note.Text = (if kind == "COINS" then "" else kind:sub(1, 1) .. kind:sub(2):lower() .. ". ") .. text
 			end
 			local long = #offer.name.Text > 18
-			offer.name.TextSize = if long then L.Pick(30, 44) else L.Pick(42, 58)
+			offer.name.TextSize = if long then L.Pick(33, 46) else L.Pick(44, 60)
 			offer.note.Position = UDim2.fromOffset(offer.note.Position.X.Offset, if long and not L.Compact then 90 else L.Pick(72, 96))
 		end
 		pass.Instance.Visible = passFits()
